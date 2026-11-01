@@ -2,7 +2,7 @@ from functools import lru_cache
 from typing import Literal, Optional
 from urllib.parse import urlsplit
 
-from pydantic import Field, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -78,6 +78,7 @@ class Settings(BaseSettings):
     AI_MAX_SNAPSHOT_AGE_SECONDS: int = Field(default=120, ge=1, le=3600)
     AI_SEARCH_TIMEOUT_SECONDS: int = Field(default=120, ge=1, le=600)
     AI_BROWSER_ORIGINS: tuple[str, ...] = (
+        "https://www.google.com",
         "https://www.amazon.in", "https://amazon.in", "https://www.flipkart.com", "https://flipkart.com",
     )
     AI_MUTATIONS_ENABLED: bool = False
@@ -93,6 +94,13 @@ class Settings(BaseSettings):
     AI_TTS_API_KEY: Optional[str] = Field(default=None, repr=False)
     AI_TTS_VOICE: str = ""
     AI_TTS_FORMAT: Literal["mp3", "wav"] = "mp3"
+    AI_LOCAL_VOICE_ENABLED: bool = False
+    AI_LOCAL_STT_MODEL_PATH: str = ""
+    AI_VOICE_OUTPUT_PROVIDER: Literal["windows", "inworld"] = "windows"
+    INWORLD_API_KEY: SecretStr | None = Field(default=None, repr=False)
+    INWORLD_VOICE_ID: str = Field(default="", max_length=200)
+    INWORLD_VOICE_NAME: str = Field(default="Aarav", min_length=1, max_length=100)
+    INWORLD_MODEL_ID: str = Field(default="inworld-tts-2", min_length=1, max_length=100)
     CORS_ALLOWED_ORIGINS: tuple[str, ...] = ()
     MAX_SPEECH_CALLS_PER_USER_PER_DAY: int = Field(default=100, ge=1, le=10000)
     CHAT_RECENT_MESSAGES_COUNT: int = Field(default=10, ge=1, le=50)

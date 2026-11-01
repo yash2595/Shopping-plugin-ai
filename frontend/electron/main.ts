@@ -1,7 +1,7 @@
 import { app, BrowserWindow, WebContentsView, ipcMain, session } from 'electron'
 import * as path from 'path'
 import * as fs from 'fs'
-import { extractStructuredOffers } from '../src/utils/offerExtractor.js'
+import { extractStructuredOffers, extractOfferCandidates, readProductPricing, highlightObservedLink } from '../src/utils/offerExtractor.js'
 
 // Keep Electron's runtime profile in the writable project workspace. The host
 // profile can be access-denied in managed environments, which breaks Chromium
@@ -303,7 +303,8 @@ function waitForBrowserStop(view: WebContentsView, timeout = 15000) {
       clearTimeout(timer)
       view.webContents.removeListener('did-stop-loading', onStop)
       view.webContents.removeListener('did-fail-load', onFail)
-      error ? reject(error) : resolve()
+      if (error) reject(error)
+      else resolve()
     }
     const onStop = () => finish()
     const onFail = (_event: Electron.Event, errorCode: number, description: string, _url: string, isMainFrame: boolean) => {
@@ -653,7 +654,7 @@ function ensureOrbOverlay(): BrowserWindow {
       orbOverlayReady = false
     }
   })
-  loadRendererPage(overlay, '/orb-overlay.html', path.join(process.cwd(), 'dist', 'orb-overlay.html'), 'OrbOverlay')
+  loadRendererPage(overlay, '/orb-overlay.html', path.join(__dirname, '..', 'dist', 'orb-overlay.html'), 'OrbOverlay')
 
   return overlay
 }
@@ -728,7 +729,7 @@ function createWindow() {
     console.error(`[MainRenderer] Renderer gone: ${details.reason} ${details.exitCode}`)
   })
 
-  loadRendererPage(mainWindow, '/', path.join(process.cwd(), 'dist', 'index.html'), 'MainRenderer')
+  loadRendererPage(mainWindow, '/', path.join(__dirname, '..', 'dist', 'index.html'), 'MainRenderer')
 
   // Create the overlay independently of the React bounds handshake so its
   // renderer/target exists even if the main renderer is still recovering.
@@ -862,6 +863,15 @@ ipcMain.on('orb:update-state', (event, payload: { state: string; isPanelOpen: bo
   }
 })
 
+ipcMain.handle('browser:restore-tabs', (event) => {
+  assertTrustedUi(event)
+  return { activeTabId, tabs: [...views.entries()].filter(([, view]) => !view.webContents.isDestroyed()).map(([id, view]) => ({
+    id, title: view.webContents.getTitle(), url: view.webContents.getURL(), isActive: id === activeTabId,
+    isLoading: view.webContents.isLoadingMainFrame(), canGoBack: view.webContents.navigationHistory.canGoBack(),
+    canGoForward: view.webContents.navigationHistory.canGoForward(),
+  })) }
+})
+
 const conversationNavigationCancels = new Map<string, () => void>()
 // Conversation navigation accepts bounded commands from the trusted UI only.
 function navigationContext() {
@@ -954,6 +964,15 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
     } catch { return { success: false, message: 'This destination is not allowed for assistant navigation.' } }
   }
   const history = wc.navigationHistory
+  if (destination) {
+    const version = documentVersions.get(data.tabId) || 0
+    const source = wc.getURL()
+    try {
+      const highlighted = await wc.executeJavaScript(`(${highlightObservedLink.toString()})(${JSON.stringify(destination.href)})`)
+      if (highlighted) await new Promise((resolve) => setTimeout(resolve, 650))
+    } catch { /* The guarded native load still verifies its result. */ }
+    if (activeTabId !== data.tabId || !mainWindow?.isFocused() || wc.getURL() !== source || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'The page changed or work stopped before opening the highlighted result.' }
+  }
   if (data.kind === 'back' && !history.canGoBack() || data.kind === 'forward' && !history.canGoForward()) return { success: false, message: 'No page is available in that direction.' }
   conversationNavigationCancels.get(data.tabId)?.()
   return await new Promise<{ success: boolean; message: string }>((resolve) => {
@@ -965,14 +984,19 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
       conversationNavigationCancels.delete(data.tabId)
       wc.removeListener('did-finish-load', loaded)
       wc.removeListener('did-fail-load', failed)
+      wc.removeListener('did-navigate', navigated)
       resolve({ success, message })
     }
     const loaded = () => finish(true, 'Page loaded. What would you like to do here?')
+    const navigated = (_event: unknown, _url: string, status: number) => {
+      if (status >= 400) finish(false, `The website returned HTTP ${status}. Its content is unavailable; remaining navigation steps were stopped.`)
+    }
     const failed = (_event: unknown, _code: number, _description: string, _url: string, isMainFrame: boolean) => { if (isMainFrame) finish(false, 'The page did not load. Please retry or choose another website.') }
     const timer = setTimeout(() => { finish(false, 'Navigation timed out. Please check the page before retrying.'); wc.stop() }, 30000)
     conversationNavigationCancels.set(data.tabId, () => finish(false, 'Navigation stopped.'))
     wc.on('did-finish-load', loaded)
     wc.on('did-fail-load', failed)
+    wc.on('did-navigate', navigated)
     if (destination) void wc.loadURL(destination.href).catch(() => finish(false, 'The page did not load.'))
     else if (data.kind === 'back') history.goBack()
     else if (data.kind === 'forward') history.goForward()
@@ -1133,12 +1157,13 @@ ipcMain.handle('browser:extract-offers', async (event, tabId: string) => {
     const source = new URL(address)
     if (source.protocol !== 'https:' || source.username || source.password || source.port ||
         !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(source.hostname) ||
-        !(source.hostname.endsWith('amazon.in') ? source.pathname === '/s' : source.pathname === '/search')) return { success: false }
+        !(source.hostname.endsWith('amazon.in') ? source.pathname === '/s' || /\/(?:dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/i.test(source.pathname) : source.pathname === '/search' || /\/p\/itm[a-z0-9]+(?:\/|$)/i.test(source.pathname))) return { success: false }
     const offers = await wc.executeJavaScript(`(${extractStructuredOffers.toString()})(document, window.location.href)`)
+    const candidates = await wc.executeJavaScript(`(${extractOfferCandidates.toString()})(document, window.location.href)`)
     if (wc.isDestroyed() || wc.getURL() !== address || (documentVersions.get(tabId) || 0) !== version || activeTabId !== tabId || !mainWindow?.isFocused()) return { success: false }
-    if (!Array.isArray(offers) || offers.length > 20 || JSON.stringify(offers).length > 100000) return { success: false }
+    if (!Array.isArray(offers) || offers.length > 20 || JSON.stringify(offers).length > 100000 || !Array.isArray(candidates) || candidates.length > 3) return { success: false }
     const observed_at = new Date().toISOString()
-    return { success: true, document_id: `document-${wc.id}-${version}`, offers: offers.map((offer) => ({ ...offer,
+    return { success: true, document_id: `document-${wc.id}-${version}`, candidates, offers: offers.map((offer) => ({ ...offer,
       offer_id: crypto.randomUUID(), snapshot_id: crypto.randomUUID(), observed_at })) }
   } catch { return { success: false } }
 })
@@ -1168,11 +1193,6 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
       (() => {
         try {
           const clip = (text, limit) => Array.from(text).slice(0, limit).join('');
-          const parsePrice = (value) => {
-            const text = String(value).trim();
-            const match = text.match(/^(?:₹|INR|Rs\\.?)?\\s*((?:[0-9]+|[0-9]{1,3}(?:,[0-9]{3})+|[0-9]{1,2}(?:,[0-9]{2})*,[0-9]{3})(?:\\.[0-9]{1,2})?)$/i);
-            return match ? match[1].replace(/,/g, '') : null;
-          };
           const pageSource = new URL(window.location.href);
           const url = pageSource.origin + pageSource.pathname;
           const hostname = window.location.hostname || '';
@@ -1198,58 +1218,10 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
             }
           }
 
-          let price = null;
-          let currency = 'INR';
-          let inStock = null;
-
-          // 1. Try structured JSON-LD (<script type="application/ld+json">)
-          const scripts = document.querySelectorAll('script[type="application/ld+json"]');
-          for (const s of Array.from(scripts).slice(0, 20)) {
-            try {
-              const source = s.textContent || '';
-              if (source.length > 100000) continue;
-              const parsed = JSON.parse(source);
-              const items = Array.isArray(parsed) ? parsed : [parsed];
-              for (const item of items) {
-                if (item && (item['@type'] === 'Product' || item['@type'] === 'http://schema.org/Product')) {
-                  const offer = Array.isArray(item.offers) ? (item.offers.length === 1 ? item.offers[0] : null) : item.offers;
-                  if (offer) {
-                    if (offer.price !== undefined) price = parsePrice(offer.price);
-                    if (offer.priceCurrency) currency = String(offer.priceCurrency).toUpperCase();
-                    if (offer.availability) {
-                      const availability = String(offer.availability).toLowerCase();
-                      inStock = (availability === 'instock' || availability.endsWith('/instock')) ? true : (availability === 'outofstock' || availability.endsWith('/outofstock')) ? false : null;
-                    }
-                  }
-                  break;
-                }
-              }
-            } catch (_) {}
-            if (price) break;
-          }
-
-          // 2. Fallback to OpenGraph / Product Meta Tags
-          if (!price) {
-            const priceMeta = document.querySelector('meta[property="product:price:amount"], meta[property="og:price:amount"]');
-            if (priceMeta) price = parsePrice(priceMeta.getAttribute('content') || '');
-            const currMeta = document.querySelector('meta[property="product:price:currency"], meta[property="og:price:currency"]');
-            if (currMeta) currency = currMeta.getAttribute('content')?.toUpperCase() || 'INR';
-          }
-
-          // 3. Fallback to DOM elements for known shopping sites
-          if (!price && retailer === 'amazon_in') {
-            const amazonPriceElem = document.querySelector('#corePriceDisplay_desktop_feature_div .a-offscreen, #corePrice_feature_div .a-offscreen, #priceblock_ourprice, #priceblock_dealprice');
-            if (amazonPriceElem && amazonPriceElem.textContent) {
-              price = parsePrice(amazonPriceElem.textContent);
-            }
-          }
-
-          const visiblePriceNode = document.querySelector('#corePriceDisplay_desktop_feature_div .a-offscreen, #corePrice_feature_div .a-offscreen, #priceblock_ourprice, #priceblock_dealprice');
-          const visibleText = visiblePriceNode?.textContent || '';
-          const visiblePrice = parsePrice(visibleText);
-          if (visiblePrice && price && (Number(visiblePrice) !== Number(price) || (visibleText.includes('₹') && currency !== 'INR'))) {
-            price = null; currency = null;
-          }
+          const pricing = (${readProductPricing.toString()})(document, window.location.href);
+          const price = pricing.price;
+          const currency = pricing.currency || '';
+          const inStock = pricing.in_stock;
           if (!asinMatch && !url.match(/\\/p\\/(itm[a-zA-Z0-9]+)/i)) {
             return { success: false, error: 'This is not an identified product page' };
           }
@@ -1362,10 +1334,16 @@ ipcMain.handle('browser:analysis-skill', async (event, data: {
 })
 
 app.whenReady().then(() => {
-  const permittedMedia = (contents: Electron.WebContents | null, permission: string) =>
-    permission === 'media' && !!mainWindow && mainWindow.isFocused() && contents === mainWindow.webContents
-  session.defaultSession.setPermissionCheckHandler((contents, permission) => permittedMedia(contents, permission))
-  session.defaultSession.setPermissionRequestHandler((contents, permission, callback) => callback(permittedMedia(contents, permission)))
+  // Speech needs audio only. Never grant camera access (including mixed or
+  // unspecified media requests), retailer frames, or background documents.
+  const permittedMedia = (contents: Electron.WebContents | null, permission: string, mediaTypes: readonly string[], isMainFrame: boolean, requestingUrl?: string) =>
+    permission === 'media' && mediaTypes.length > 0 && mediaTypes.every((type) => type === 'audio') &&
+    !!mainWindow && mainWindow.isFocused() && contents === mainWindow.webContents &&
+    isMainFrame && requestingUrl === mainWindow.webContents.getURL()
+  session.defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) =>
+    permittedMedia(contents, permission, details.mediaType ? [details.mediaType] : [], details.isMainFrame, details.requestingUrl))
+  session.defaultSession.setPermissionRequestHandler((contents, permission, callback, details) =>
+    callback(permittedMedia(contents, permission, 'mediaTypes' in details ? details.mediaTypes || [] : [], details.isMainFrame, details.requestingUrl)))
   createWindow()
 
   app.on('activate', () => {

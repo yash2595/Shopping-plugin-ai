@@ -6,6 +6,7 @@ executes each search in the user's visible browser. Store content is data only.
 
 from datetime import datetime, timedelta
 from decimal import Decimal
+from hashlib import sha256
 from typing import Annotated, Literal
 from urllib.parse import urlencode, urlsplit
 
@@ -205,7 +206,24 @@ class OfferExclusion(Contract):
     reasons: tuple[ExclusionReason, ...] = Field(min_length=1, max_length=9)
 
 
+class ObservedOffer(Contract):
+    store_id: Identifier
+    offer: Offer
+    identity_match: bool
+    reasons: tuple[ExclusionReason, ...] = ()
+
+
+class StoreCoverage(Contract):
+    store_id: Identifier
+    url: str
+    status: Literal["pending", "complete", "blocked", "failed", "timed_out"]
+    observed_offer_count: int = Field(ge=0, le=20)
+
+
 class MarketResult(Contract):
+    requested_identity: ProductIdentity | None = None
+    observed_offers: tuple[ObservedOffer, ...] = Field(default=(), max_length=120)
+    store_coverage: tuple[StoreCoverage, ...] = Field(default=(), max_length=6)
     max_total: Money | None = None
     search_id: Identifier
     status: Literal["searching", "complete", "partial"]
@@ -276,7 +294,7 @@ def plan_search(
         tasks=tuple(
             SearchTask(
                 deadline_at=now + timedelta(seconds=timeout_seconds),
-                task_id=f"store:{index}",
+                task_id="store:" + sha256(f"{search_id}:{index}".encode()).hexdigest(),
                 store=store,
                 url=store.origin
                 + store.search_path
@@ -522,6 +540,27 @@ def rank_offers(
             if hi
             else "No fresh, exact-match offers with verified total costs are available."
         )
+    observed_prices = [
+        (tasks[receipt.task_id].store.store_id, offer)
+        for receipt in state.receipts
+        for offer in receipt.offers
+        if state.identity.matches(offer.identity)
+        and offer.currency == state.currency
+        and offer.in_stock is True
+        and offer.observed_at >= state.created_at
+        and 0 <= (now - offer.observed_at).total_seconds() <= config.max_snapshot_age_seconds
+    ]
+    if not ranked and observed_prices:
+        prices = "; ".join(
+            f"{store}: {offer.currency} {offer.price:.2f}" for store, offer in observed_prices[:3]
+        )
+        message += (
+            f" Matching model/variant ke observed item prices: {prices}. "
+            "Delivery, fees ya eligible discounts ke bina final cheapest confirm nahi hai."
+            if hi
+            else f" Observed item prices for the matching model/variant: {prices}. "
+            "Missing delivery, fees or discount eligibility prevent a final cheapest claim."
+        )
     if state.max_total is not None:
         if not ranked and any("over_budget" in item.reasons for item in exclusions):
             message = (
@@ -572,6 +611,39 @@ def rank_offers(
             else " Additional offers are available in the structured results."
         )
     return MarketResult(
+        requested_identity=state.identity,
+        observed_offers=tuple(
+            ObservedOffer(
+                store_id=tasks[receipt.task_id].store.store_id,
+                offer=offer,
+                identity_match=state.identity.matches(offer.identity),
+                reasons=next(
+                    (item.reasons for item in exclusions if item.offer_id == offer.offer_id), ()
+                ),
+            )
+            for receipt in state.receipts
+            for offer in receipt.offers
+        ),
+        store_coverage=tuple(
+            StoreCoverage(
+                store_id=task.store.store_id,
+                url=task.url,
+                status=next(
+                    (
+                        receipt.status
+                        for receipt in state.receipts
+                        if receipt.task_id == task.task_id
+                    ),
+                    "pending" if now < state.deadline_at else "timed_out",
+                ),
+                observed_offer_count=sum(
+                    len(receipt.offers)
+                    for receipt in state.receipts
+                    if receipt.task_id == task.task_id
+                ),
+            )
+            for task in state.tasks
+        ),
         search_id=state.search_id,
         max_total=state.max_total,
         status=status,

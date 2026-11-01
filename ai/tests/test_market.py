@@ -70,6 +70,54 @@ def receipt(state, index, now, **updates):
     )
 
 
+def test_search_task_ids_do_not_collide_between_searches(now):
+    first = plan(now)
+    second = plan_search(
+        search_id="x" * 100,
+        owner_id=first.owner_id,
+        session_id=first.session_id,
+        identity=first.identity,
+        currency=first.currency,
+        delivery_context=first.delivery_context,
+        stores=tuple(task.store for task in first.tasks),
+        now=now,
+    )
+    assert not {task.task_id for task in first.tasks} & {task.task_id for task in second.tasks}
+    assert all(len(task.task_id) <= 100 for task in second.tasks)
+
+
+def test_observed_prices_and_discount_terms_remain_visible_without_inventing_totals(now):
+    state = plan(now)
+    state = accept(
+        state,
+        receipt(
+            state,
+            0,
+            now,
+            price="2499",
+            shipping=None,
+            conditional_discount_note="10% with eligible bank card",
+        ),
+    )
+    state = accept(state, receipt(state, 1, now, price="2299", shipping=None))
+    result = rank_offers(state, now=now, config=AIConfig())
+    assert not result.cheapest_offer_ids and not result.ranked
+    assert result.status == "partial"
+    assert [row.offer.price for row in result.observed_offers] == [Decimal("2499"), Decimal("2299")]
+    assert all(
+        row.identity_match and "unknown_total_cost" in row.reasons for row in result.observed_offers
+    )
+    assert (
+        result.observed_offers[0].offer.conditional_discount_note == "10% with eligible bank card"
+    )
+    assert [(row.store_id, row.status) for row in result.store_coverage] == [
+        ("a", "complete"),
+        ("b", "complete"),
+    ]
+    assert "2499.00" in result.speech_text and "2299.00" in result.speech_text
+    assert result.requested_identity == state.identity
+
+
 def accept(state, item, **updates):
     return accept_search_receipt(
         state,

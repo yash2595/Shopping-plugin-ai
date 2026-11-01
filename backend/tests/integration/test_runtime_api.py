@@ -19,6 +19,63 @@ ORIGIN = "https://demo.shop.test"
 TARGET = {"tab_id": 7, "document_id": "document-1", "active": True, "window_focused": True}
 
 
+def test_local_voice_requires_authentication_and_never_silently_falls_back(api):
+    from app.routers.runtime import voice_service
+    from app.services.local_voice import VoiceStatus
+
+    class Disabled:
+        def status(self):
+            return VoiceStatus(enabled=False, transcription_ready=False, playback_ready=False)
+
+    api.client.app.dependency_overrides[voice_service] = Disabled
+    assert api.client.get("/v1/ai/voice/status").status_code == 401
+    assert api.client.post("/v1/ai/voice/synthesize", json={"text": "Namaste"}).status_code == 401
+    status = api.client.get("/v1/ai/voice/status", headers=api.headers)
+    assert status.json() == {"enabled": False, "transcription_ready": False, "playback_ready": False, "processing": "local", "output_provider": "windows", "voice_name": "Windows installed voice"}
+    blocked = api.client.post("/v1/ai/voice/synthesize", headers=api.headers, json={"text": "Namaste"})
+    assert blocked.status_code == 503
+    assert blocked.json()["error"]["code"] == "LOCAL_PLAYBACK_UNAVAILABLE"
+
+
+def test_local_voice_uses_owned_quota_and_strict_bounded_transport(api, monkeypatch):
+    from app.routers.runtime import voice_service
+    from app.services.local_voice import VoiceStatus, SpeechRead, TranscriptRead
+
+    calls = []
+
+    class FakeLocal:
+        def status(self):
+            return VoiceStatus(enabled=True, transcription_ready=True, playback_ready=True)
+
+        async def run(self, method, data):
+            calls.append(data)
+            return method(data)
+
+        def transcribe(self, data):
+            return TranscriptRead(text="open flipkart", confidence=0.9, duration_seconds=2)
+
+        def synthesize(self, data):
+            return SpeechRead(audio_base64="aGVsbG8=")
+
+    monkeypatch.setattr(get_settings(), "MAX_SPEECH_CALLS_PER_USER_PER_DAY", 2)
+    api.client.app.dependency_overrides[voice_service] = FakeLocal
+    before = api.client.get(api.base, headers=api.headers).json()["version"]
+    for payload in [{"text": "x" * 221}, {"text": "ok", "url": "https://evil.test"}]:
+        assert api.client.post("/v1/ai/voice/synthesize", headers=api.headers, json=payload).status_code == 422
+    assert not calls
+    assert api.client.post("/v1/ai/voice/synthesize", headers=api.headers, json={"text": "Namaste"}).status_code == 200
+    audio = {"audio_base64": "aGVsbG8=", "content_type": "audio/webm"}
+    for extra in [{**audio, "content_type": "video/webm"}, {**audio, "audio_base64": "x" * 240001}, {**audio, "execute": "buy"}]:
+        assert api.client.post("/v1/ai/voice/transcribe", headers=api.headers, json=extra).status_code == 422
+    result = api.client.post("/v1/ai/voice/transcribe", headers=api.headers, json=audio)
+    assert result.status_code == 200 and result.json()["text"] == "open flipkart"
+    assert api.client.get(api.base, headers=api.headers).json()["version"] == before
+    limited = api.client.post("/v1/ai/voice/synthesize", headers=api.headers, json={"text": "again"})
+    assert limited.status_code == 429
+    other = api.client.post("/v1/auth/register").json()["access_token"]
+    assert api.client.post("/v1/ai/voice/synthesize", headers={"Authorization": "Bearer " + other}, json={"text": "Namaste"}).status_code == 200
+
+
 def now():
     return datetime.now(timezone.utc).isoformat()
 
@@ -770,6 +827,51 @@ def test_audio_bounds_failure_and_low_confidence_never_change_checkpoint(api):
     )
 
 
+def test_independent_market_conversations_each_receive_their_own_search_dispatches(api):
+    from shopping_ai.market import Store
+
+    runtime = api.client.app.state.runtime_service.runtime
+    runtime.conversation.stores = tuple(
+        Store(store_id=name, origin=f"https://{name}.test", search_path="/search", query_parameter="q")
+        for name in ("one", "two")
+    )
+    token = api.client.post("/v1/auth/register").json()["access_token"]
+    second = Journey(api.client, {"Authorization": f"Bearer {token}"})
+    ids = []
+    for journey in (api, second):
+        for message in ("find cheapest across websites", "Example", "Phone", "colour=black", "new", "201001", "confirm"):
+            journey.event("text", message, target=TARGET, origin=ORIGIN)
+        pending = journey.client.get(journey.base + "/work", headers=journey.headers)
+        assert pending.status_code == 200
+        tasks = {work["dispatch_id"] for work in pending.json()}
+        assert tasks == set(journey.last["work_ids"])
+        assert len(tasks) == 2
+        ids.append(tasks)
+    assert not ids[0] & ids[1]
+    denied = api.client.get(api.base + "/work", headers=second.headers)
+    assert denied.status_code == 404
+
+
+def test_spoken_shoe_intake_is_visible_and_confirmation_exposes_pending_store_coverage(api):
+    from shopping_ai.market import Store
+    runtime = api.client.app.state.runtime_service.runtime
+    runtime.conversation.stores = tuple(
+        Store(store_id=name, origin=f"https://{name}.test", search_path="/search", query_parameter="q")
+        for name in ("one", "two")
+    )
+    api.event("text", "I need Puma black shoes size 10.", target=TARGET, origin=ORIGIN)
+    draft = api.last["market_draft"]
+    assert draft["brand"] == "Puma" and draft["attributes"]["size"] == "10"
+    assert draft["model"] is None and not api.last["work_ids"]
+    for message in ("Runner", "UK size 10", "The condition is new.", "201001", "Yes, confirm."):
+        api.event("text", message, target=TARGET, origin=ORIGIN)
+    assert api.last["market_draft"] is None and len(api.last["work_ids"]) == 2
+    result = api.last["market_result"]
+    assert result["requested_identity"]["attributes"] == {"colour": "black", "size": "10", "size system": "UK"}
+    assert [row["status"] for row in result["store_coverage"]] == ["pending", "pending"]
+    assert not result["observed_offers"] and not result["cheapest_offer_ids"]
+
+
 @pytest.mark.parametrize("second_blocked", [False, True])
 def test_cross_store_receipts_rank_and_navigation_use_destination_origin(api, second_blocked):
     from shopping_ai.market import Store
@@ -839,6 +941,10 @@ def test_cross_store_receipts_rank_and_navigation_use_destination_origin(api, se
                 },
             },
         )
+        if index == 0:
+            assert api.last["work_ids"] == [tasks[1]]
+        else:
+            assert api.last["work_ids"] == []
         source, source_target = actual_origin, observed_target
     assert api.last["market_result"]["cheapest_offer_ids"] == (
         [] if second_blocked else ["offer-0"]

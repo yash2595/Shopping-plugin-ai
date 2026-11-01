@@ -60,7 +60,7 @@ export const SaarthiHeader: React.FC<SaarthiHeaderProps> = ({
         <div>
           <div className="flex items-center gap-1.5">
             <span className="font-bold tracking-tight text-white text-xs">
-              COPILOT
+              SAARTHI
             </span>
             <span
               className={`text-[9px] font-mono font-medium px-1.5 py-0.2 rounded border ${

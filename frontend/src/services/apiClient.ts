@@ -436,6 +436,24 @@ export class ShoppingApiClient {
     return this.runtimeJson('/v1/ai/capabilities', 'GET')
   }
 
+  async getLocalVoiceStatus(): Promise<{ enabled: boolean; transcription_ready: boolean; playback_ready: boolean; processing: 'local' | 'hybrid'; output_provider: 'windows' | 'inworld'; voice_name: string }> {
+    return this.runtimeJson('/v1/ai/voice/status', 'GET')
+  }
+
+  async transcribeLocalAudio(audio: Blob): Promise<{ text: string; confidence: number; processing: 'local' }> {
+    const contentType = audio.type.split(';')[0]
+    if (!audio.size || audio.size > 180000 || !['audio/webm', 'audio/wav', 'audio/ogg'].includes(contentType)) throw new ApiError('Keep the spoken request under 15 seconds.', 413)
+    const bytes = new Uint8Array(await audio.arrayBuffer())
+    let binary = ''
+    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
+    return this.runtimeJson('/v1/ai/voice/transcribe', 'POST', { audio_base64: btoa(binary), content_type: contentType })
+  }
+
+  async synthesizeLocalSpeech(text: string): Promise<{ audio_base64: string; content_type: 'audio/wav' }> {
+    if (!text.trim() || Array.from(text).length > 220) throw new ApiError('Speech segment is too long.', 422)
+    return this.runtimeJson('/v1/ai/voice/synthesize', 'POST', { text })
+  }
+
   async analyzeShopping(question: string, products: AnalysisProduct[], options: {
     budget?: string; selected_product_id?: string; currency?: string; required_specs?: Record<string, string>; language?: 'en' | 'hi-Latn'
   } = {}): Promise<ShoppingAnalysis> {

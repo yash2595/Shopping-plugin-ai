@@ -69,14 +69,15 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
   onIdleOrbBoundsChange,
   navigationRun, onPauseNavigation, onResumeNavigation,
   analysisConsent, onAnalysisConsent, onEraseStoredData, onCheckUsage, privacyStatus, diagnosticReport,
-  conversation, onVoiceListening, analysis, analysisError, onAskShopping, onStopShopping,
+  conversation, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onVoiceTurn, onStopShopping,
 }) => {
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0]
+  const extensionMode = location.protocol === 'chrome-extension:'
 
   return (
     <div className="flex flex-col h-screen w-screen overflow-hidden bg-neutral-950 select-none antialiased">
       {/* Browser Chrome Toolbar & Tabs */}
-      <BrowserToolbar
+      {!extensionMode && <BrowserToolbar
         tabs={tabs}
         activeTabId={activeTabId}
         onSelectTab={onSelectTab}
@@ -92,15 +93,15 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
         isRefreshing={isRefreshing}
         isSaarthiPanelOpen={isSaarthiPanelOpen}
         onToggleSaarthiPanel={onToggleSaarthiPanel}
-      />
+      />}
 
       {/* Main Browser Window Body: Left Sidebar + Viewport + Right Saarthi Panel */}
       <div className="flex flex-1 overflow-hidden relative">
         {/* Left Browser Sidebar */}
-        <BrowserSidebar />
+        {!extensionMode && <BrowserSidebar />}
 
         {/* Central Webpage Viewport */}
-        <div className="flex-1 h-full overflow-hidden flex flex-col relative bg-white">
+        {!extensionMode && <div className="flex-1 h-full overflow-hidden flex flex-col relative bg-white">
           <BrowserViewport
             currentUrl={currentUrl}
             activeTabTitle={activeTab ? activeTab.title : 'New Tab'}
@@ -116,10 +117,10 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             onActivate={onActivateAssistant}
             onBoundsChange={onIdleOrbBoundsChange}
           />
-        </div>
+        </div>}
 
         {/* Right SAARTHI Execution Panel (slides in dynamically when executing, shrinks WebContentsView) */}
-        {isSaarthiPanelOpen && (
+        {(isSaarthiPanelOpen || extensionMode) && (
           <SaarthiPanel
             analysis={analysis}
             navigationRun={navigationRun}
@@ -132,9 +133,11 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             privacyStatus={privacyStatus}
             diagnosticReport={diagnosticReport}
             conversation={conversation}
+            runtimeReply={runtimeReply}
             onVoiceListening={onVoiceListening}
             analysisError={analysisError}
             onAskShopping={onAskShopping}
+            onVoiceTurn={onVoiceTurn}
             onStopShopping={onStopShopping}
             events={agentEvents}
             runState={agentRunState}

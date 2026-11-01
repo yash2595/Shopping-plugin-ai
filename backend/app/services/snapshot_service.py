@@ -211,10 +211,10 @@ class SnapshotService:
         count = len(raw_items)
 
         if resolution == "daily":
-            # Group by day, select lowest accepted price that day
+            # Calendar buckets must not depend on the database/session timezone.
             by_day: dict = {}
             for o in raw_items:
-                d = o.captured_at.date()
+                d = o.captured_at.astimezone(timezone.utc).date()
                 if d not in by_day or o.price < by_day[d].price:
                     by_day[d] = o
             obs_items = sorted(by_day.values(), key=lambda x: x.captured_at)

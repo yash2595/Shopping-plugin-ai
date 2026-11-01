@@ -1238,7 +1238,15 @@ class Conversation:
         initial: bool = False,
     ) -> ConversationReply:
         draft = state.market_draft
-        if message.strip().casefold() in {"confirm", "haan confirm", "yes confirm"}:
+        if " ".join(message.casefold().translate(str.maketrans("", "", ",.!?।")).split()) in {
+            "confirm",
+            "haan confirm",
+            "yes confirm",
+            "haan",
+            "yes",
+            "हाँ",
+            "हां",
+        }:
             if draft.missing:
                 return self._reply(state, "needs_input", draft.prompt(state.language))
             if not self.stores:

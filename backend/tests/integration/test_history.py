@@ -7,6 +7,29 @@ from sqlalchemy.orm import Session
 from app.models.product import Listing, PriceObservation
 
 
+def test_daily_history_uses_utc_dates_even_when_database_session_uses_india_timezone(
+    client: TestClient, auth_headers: dict[str, str], db_session: Session
+):
+    from sqlalchemy import text
+
+    db_session.execute(text("SET LOCAL TIME ZONE 'Asia/Kolkata'"))
+    listing = Listing(retailer="amazon", retailer_product_id=uuid.uuid4().hex, title="UTC history")
+    db_session.add(listing)
+    db_session.flush()
+    day = datetime.now(timezone.utc).replace(hour=0, minute=0, second=0, microsecond=0) - timedelta(days=3)
+    # Different UTC dates, same India calendar date; the last two share a UTC date.
+    for hour, price in [(23, "100"), (25, "90"), (26, "80")]:
+        observed = day + timedelta(hours=hour)
+        db_session.add(PriceObservation(listing_id=listing.id, price=decimal.Decimal(price), in_stock=True,
+                                        status="accepted", captured_at=observed, recorded_at=observed))
+    db_session.flush()
+    response = client.get(f"/v1/listings/{listing.id}/history?resolution=daily", headers=auth_headers)
+    assert response.status_code == 200
+    data = response.json()
+    assert data["count"] == 3
+    assert [point["price"] for point in data["observations"]] == ["100.00", "80.00"]
+
+
 def test_history_returns_accepted_only_and_insufficient_data_with_less_than_3(
     client: TestClient,
     auth_headers: dict[str, str],

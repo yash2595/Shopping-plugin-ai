@@ -16,6 +16,7 @@ DetailField = Literal["brand", "model", "attributes", "condition", "postcode"]
 
 
 class MarketDraft(Contract):
+    product_kind: Literal["shoes"] | None = None
     brand: ShortText | None = None
     model: ShortText | None = None
     attributes: dict[
@@ -40,6 +41,9 @@ class MarketDraft(Contract):
         for field in ("brand", "model", "attributes", "condition", "postcode"):
             if not getattr(self, field):
                 return field
+            if field == "attributes" and self.product_kind == "shoes":
+                if any(not self.attributes.get(key) for key in ("colour", "size", "size system")):
+                    return "attributes"
         return None
 
     def identity(self) -> ProductIdentity:
@@ -53,6 +57,15 @@ class MarketDraft(Contract):
         )
 
     def prompt(self, language: Literal["en", "hi-Latn"]) -> str:
+        if self.product_kind == "shoes" and self.missing == "attributes":
+            if "size" not in self.attributes:
+                return "Shoe size aur sizing system bataiye, jaise UK 10."
+            if "size system" not in self.attributes:
+                return (
+                    f"Size {self.attributes['size']} UK, US ya EU hai? "
+                    "Same number alag systems mein alag fit hota hai."
+                )
+            return "Shoes ka kaunsa colour chahiye?"
         prompts = {
             "brand": ("Which brand?", "Kaunsa brand chahiye?"),
             "model": ("What is the exact model name/number?", "Exact model name/number batao."),
@@ -67,12 +80,20 @@ class MarketDraft(Contract):
                 "Condition batao: new, used ya refurbished?",
             ),
             "postcode": (
-                "What is the six-digit Indian delivery postcode?",
-                "Delivery pincode batao (6 digits).",
+                "What is the six-digit Indian delivery postcode? Say its digits one by one.",
+                "Delivery pincode ke 6 digits ek-ek karke boliye.",
             ),
         }
         if self.missing:
             return prompts[self.missing][0 if language == "en" else 1]
+        if self.product_kind == "shoes":
+            return (
+                f"Aapko {self.brand} {self.model}, colour {self.attributes['colour']}, "
+                f"{self.attributes['size system']} size {self.attributes['size']}, "
+                f"condition {self.condition} chahiye. Delivery pincode {self.postcode}. "
+                "Inhi details se supported stores par prices check karun? "
+                "Haan boliye, ya detail badal dijiye."
+            )
         attributes = ", ".join(f"{key}={value}" for key, value in self.attributes.items())
         summary = f"{self.brand} | {self.model} | {attributes} | {self.condition} | {self.postcode}"
         return summary + (
@@ -136,7 +157,99 @@ class DetailInterpreter(Protocol):
 
 class OfflineDetailInterpreter:
     async def extract(self, message: str, draft: MarketDraft) -> MarketDraft:
-        return collect_details(draft, message)
+        return collect_spoken_details(draft, message)
+
+
+def is_shoe_shopping_request(message: str) -> bool:
+    text = message.casefold()
+    return bool(
+        re.search(r"\b(shoes?|sneakers?|joote|jute)\b|जूते|शूज", text)
+        and re.search(
+            r"\b(want|need|find|buy|chahiye|lena|lene|search|compare)\b|चाहिए|लेना|खोजो", text
+        )
+        and re.search(r"\b(puma|nike|adidas|reebok|skechers|size|black|white|blue|red)\b|\d", text)
+        and not re.search(r"\b(not|dont|don't|nahi|mat|checkout|pay)\b|नहीं|मत", text)
+    )
+
+
+def spoken_postcode(message: str) -> str | None:
+    text = message.strip().rstrip(".!?।").casefold()
+    text = re.sub(
+        r"^(?:(?:my|mera|delivery|मेरा)\s+)?(?:pin\s*code|postcode|postal code|पिन\s*कोड)"
+        r"(?:\s+(?:is|hai|है))?\s*[:=-]?\s*",
+        "",
+        text,
+    )
+    text = re.sub(r"\s+(?:hai|है)$", "", text)
+    if re.fullmatch(r"[1-9][0-9]{5}", text):
+        return text
+    words = dict(
+        zip("zero one two three four five six seven eight nine".split(), "0123456789", strict=True)
+    )
+    parts = text.replace(",", " ").replace("-", " ").split()
+    digits = "".join(words.get(part, part) for part in parts)
+    return digits if len(parts) == 6 and re.fullmatch(r"[1-9][0-9]{5}", digits) else None
+
+
+def collect_spoken_details(draft: MarketDraft, message: str) -> MarketDraft:
+    """Read literal shoe preferences without inventing model, size system or stock."""
+    text = message.strip().rstrip(".!?।")
+    if ":" in text or "=" in text:
+        return collect_details(draft, text)
+    values = draft.model_dump()
+    attributes = dict(draft.attributes)
+    changed = False
+    if re.search(r"\b(shoes?|sneakers?|joote|jute)\b|जूते|शूज", text, re.I):
+        values["product_kind"] = "shoes"
+        changed = True
+    if values["product_kind"] == "shoes":
+        brands = re.findall(r"\b(puma|nike|adidas|reebok|skechers)\b", text, re.I)
+        if len({brand.casefold() for brand in brands}) > 1:
+            raise ValueError("Clarify one shoe brand")
+        if brands:
+            values["brand"] = brands[0]
+            changed = True
+        colours = re.findall(r"\b(black|white|blue|red|green|grey|gray|brown|beige)\b", text, re.I)
+        if len({colour.casefold() for colour in colours}) > 1:
+            raise ValueError("Clarify one colour")
+        if colours:
+            attributes["colour"] = colours[0]
+            changed = True
+        sizes = re.findall(
+            r"\b(?:size|number|no\.?|साइज|नंबर)\s*(\d{1,2}(?:\.5)?)\b|\b(\d{1,2}(?:\.5)?)\s*(?:number|no\.?|नंबर)\b",
+            text,
+            re.I,
+        )
+        explicit = re.findall(r"\b(UK|US|EU)\s+(\d{1,2}(?:\.5)?)\b", text, re.I)
+        size_values = {left or right for left, right in sizes} | {size for _, size in explicit}
+        if len(size_values) > 1 or len({system.casefold() for system, _ in explicit}) > 1:
+            raise ValueError("Clarify one size and sizing system")
+        if size_values:
+            attributes["size"] = size_values.pop()
+            changed = True
+        systems = re.findall(r"\b(UK|US|EU)\b", text, re.I)
+        if len({system.casefold() for system in systems}) == 1:
+            attributes["size system"] = systems[0]
+            changed = True
+        condition = re.fullmatch(
+            r"(?:the condition is |condition (?:is |hai )?)?(new|used|refurbished)", text, re.I
+        )
+        if condition:
+            values["condition"] = condition[1].casefold()
+            changed = True
+        postcode = (
+            spoken_postcode(text)
+            if draft.missing == "postcode"
+            or re.search(r"pin\s*code|postcode|postal code", text, re.I)
+            else None
+        )
+        if postcode:
+            values["postcode"] = postcode
+            changed = True
+    if changed:
+        values["attributes"] = attributes
+        return MarketDraft.model_validate(values)
+    return collect_details(draft, text)
 
 
 def validate_detail_proposal(
@@ -151,15 +264,22 @@ def validate_detail_proposal(
     """
     proposed = MarketDraft.model_validate(proposed.model_dump(warnings=False))
     source = " ".join(message.casefold().split())
+    source = re.sub(r"(\d)(?=(?:no\.?|number)\b)", r"\1 ", source)
 
     def supported(value: str) -> bool:
         phrase = " ".join(value.casefold().split())
         return bool(re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", source))
 
+    if previous.product_kind != proposed.product_kind and not re.search(
+        r"\b(shoes?|sneakers?|joote|jute)\b|जूते|शूज", source
+    ):
+        raise ValueError("Unsupported product kind")
+
     for name in ("brand", "model", "condition", "postcode"):
         old, new = getattr(previous, name), getattr(proposed, name)
         if old != new and (new is None or not supported(new)):
-            raise ValueError("Unsupported detail proposal")
+            if name != "postcode" or new is None or spoken_postcode(message) != new:
+                raise ValueError("Unsupported detail proposal")
     previous_attrs = {" ".join(k.casefold().split()): v for k, v in previous.attributes.items()}
     proposed_attrs = {" ".join(k.casefold().split()): v for k, v in proposed.attributes.items()}
     removed = previous_attrs.keys() - proposed_attrs.keys()

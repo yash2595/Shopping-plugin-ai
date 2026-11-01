@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from shopping_ai.browser import BrowserResult
 from shopping_ai.checkpoint import SCHEMA_VERSION, CheckpointError, load_checkpoint
 from shopping_ai.conversation import ConversationError, ConversationTurn
-from shopping_ai.market import SearchReceipt
+from shopping_ai.market import SearchReceipt, rank_offers
 from shopping_ai.models import MutationAuthorization
 from shopping_ai.navigation import NavigationReceipt
 from shopping_ai.orchestrator import OrchestrationError, Principal
@@ -93,6 +93,7 @@ class RuntimeService:
         if row.public_reply:
             return PublicReply.model_validate(row.public_reply).model_dump(mode="json")
         return PublicReply(
+            market_draft=state.market_draft,
             conversation_id=conversation_id,
             session_id=uuid.UUID(principal.session_id),
             version=state.version,
@@ -132,8 +133,22 @@ class RuntimeService:
         if reply.navigation:
             work.append(reply.navigation.action_id)
         work.extend(task.task_id for task in reply.search_tasks)
+        # Existing pending tasks remain actionable after one store's receipt.
+        # They are not new core proposals and must not be inserted/replayed again.
+        if (
+            reply.market_result is not None
+            and reply.market_result.status == "searching"
+            and reply.state.active_market
+        ):
+            completed = {item.task_id for item in reply.state.active_market.receipts}
+            work.extend(
+                task.task_id
+                for task in reply.state.active_market.tasks
+                if task.task_id not in completed and task.task_id not in work
+            )
         return PublicReply(
             conversation_id=reply.state.conversation_id,
+            market_draft=reply.state.market_draft,
             session_id=uuid.UUID(reply.state.principal.session_id),
             version=reply.state.version,
             event_id=event_id,
@@ -143,7 +158,13 @@ class RuntimeService:
             facts=reply.facts,
             products=reply.state.products,
             comparison=reply.comparison,
-            market_result=reply.market_result,
+            market_result=reply.market_result or (
+                rank_offers(reply.state.active_market,
+                            now=self.runtime.conversation.orchestrator.ai.clock(),
+                            config=self.runtime.conversation.orchestrator.ai.config,
+                            language=reply.state.language)
+                if reply.state.active_market and reply.state.market_draft is None else None
+            ),
             market_answer=reply.market_answer,
             work_ids=tuple(work),
             origin=origin,

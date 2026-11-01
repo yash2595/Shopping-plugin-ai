@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "build:extension": "tsc -p extension/tsconfig.json && vite build --mode extension && esbuild extension/worker.ts --bundle --platform=browser --format=esm --outfile=dist-extension/worker.js && node extension/package.mjs",
     "build:electron": "esbuild electron/main.ts electron/preload.ts --bundle --platform=node --outdir=dist-electron --out-extension:.js=.cjs --external:electron",
     "electron:dev": "electron dist-electron/main.cjs",
     "start:electron": "npm run build && npm run build:electron && electron dist-electron/main.cjs",
@@ -23,14 +24,15 @@
     "tailwindcss": "^4.3.3"
   },
   "devDependencies": {
+    "@types/chrome": "^0.3.7",
     "@types/node": "^24.13.3",
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.0",
-    "electron": "^44.2.0",
+    "electron": "^44.10.0",
     "esbuild": "^0.28.2",
     "oxlint": "^1.79.0",
     "typescript": "~6.0.2",
-    "vite": "^8.2.2"
+    "vite": "^8.3.5"
   }
 }

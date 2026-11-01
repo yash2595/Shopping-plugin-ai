@@ -62,6 +62,39 @@ def test_multiturn_details_require_explicit_final_confirmation(setup):
     assert reply.action is None
 
 
+def test_spoken_puma_shoes_retain_details_and_clarify_model_and_size_system(setup):
+    conversation, principal, state = setup
+    reply = say(conversation, principal, state, "mujhe ek Puma 10no. black shoes lena hai")
+    assert reply.state.market_draft.brand == "Puma"
+    assert reply.state.market_draft.attributes == {"colour": "black", "size": "10"}
+    assert reply.state.market_draft.missing == "model"
+    reply = say(conversation, principal, reply.state, "Flyer Runner")
+    assert "UK, US ya EU" in reply.message
+    assert not reply.search_tasks
+    reply = say(conversation, principal, reply.state, "UK")
+    assert reply.state.market_draft.missing == "condition"
+    reply = say(conversation, principal, reply.state, "new")
+    reply = say(conversation, principal, reply.state, "My pin code is two zero one zero zero one.")
+    assert "UK size 10" in reply.message and not reply.search_tasks
+    reply = say(conversation, principal, reply.state, "Haan.")
+    assert len(reply.search_tasks) == 2
+    assert reply.state.active_market.identity.attributes == {
+        "colour": "black",
+        "size": "10",
+        "size system": "UK",
+    }
+    assert all("Flyer+Runner" in task.url and "10" in task.url for task in reply.search_tasks)
+
+
+@pytest.mark.parametrize("detail", ["UK 10 or US 11", "black or white", "Puma or Nike"])
+def test_ambiguous_spoken_shoe_details_never_change_the_confirmed_draft(setup, detail):
+    conversation, principal, state = setup
+    reply = say(conversation, principal, state, "I need Puma black shoes size 10")
+    unclear = say(conversation, principal, reply.state, detail)
+    assert unclear.state.market_draft == reply.state.market_draft
+    assert not unclear.search_tasks
+
+
 def test_labelled_corrections_need_fresh_confirmation(setup):
     conversation, principal, state = setup
     reply = say(conversation, principal, state, "compare across websites")

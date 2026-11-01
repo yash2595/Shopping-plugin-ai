@@ -30,6 +30,10 @@ function fixture() {
   return { executor, calls, snapshots, stops: () => stops, context: () => context }
 }
 test('compound navigation becomes one ordered plan with inherited search site', async () => {
+  assert.deepEqual(localNavigationPlan('फ्लिपकार्ट खोलो और हेडफोन सर्च करो', tabs, 'a'), [
+    { kind: 'navigate', url: 'https://www.flipkart.com/' },
+    { kind: 'navigate', url: 'https://www.flipkart.com/search?q=' + encodeURIComponent('हेडफोन') },
+  ])
   const steps = localNavigationPlan('Amazon kholo aur headphones search karo phir pehla result kholo', tabs, 'a')!
   assert.equal(steps.length, 3)
   assert.deepEqual(steps[1], { kind: 'navigate', url: 'https://www.amazon.in/s?k=headphones' })
@@ -120,6 +124,51 @@ test('deadline expiry after a browser effect prevents completion and further dis
   assert.equal(f.calls.length, 1)
 })
 const runtimeReply = (ids: string[]): RuntimeReply => ({ conversation_id: crypto.randomUUID(), session_id: 'session', version: 3, work_ids: ids } as RuntimeReply)
+test('market work enriches observed product links and fences interrupted or changed detail captures', async () => {
+  for (const mode of ['ok', 'changed', 'stop', 'failed-load']) {
+    const f = fixture(), initial = runtimeReply(['details']), receipts: RuntimeReceipt[] = []
+    const candidate = 'https://www.amazon.in/dp/B09V3KXJPB'
+    let alive = true, captures = 0
+    const api = {
+      getAiWork: async () => [{ dispatch_id: 'details', kind: 'market' as const, status: 'pending' as const, version: 3, deadline_at: '2099-01-01T00:00:00Z' }],
+      claimAiWork: async () => ({ dispatch_id: 'details', kind: 'market', claim_token: 'token', work: { url: 'https://www.amazon.in/s?k=phone' } } as ClaimedRuntimeWork),
+      submitAiReceipt: async (_id: string, _dispatch: string, receipt: RuntimeReceipt) => { receipts.push(receipt); return { ...initial, work_ids: [] } },
+    }
+    await drainRuntimeNavigation(api, initial, { observe: f.executor.observe, alive: () => alive, capture: async () => ({ success: false }),
+      navigate: async (url, before, id) => { const result = await f.executor.execute({ kind: 'navigate', url }, before, id); return url === candidate && mode === 'failed-load' ? { success: false, message: 'Failed' } : result },
+      searchOffers: async () => {
+        const document_id = f.context().target.document_id
+        if (++captures === 1) return { success: true, document_id, offers: [], candidates: [candidate, 'https://evil.test/dp/B000000001'] }
+        if (mode === 'changed') f.context().target.document_id = 'foreign'
+        if (mode === 'stop') alive = false
+        return { success: true, document_id, offers: [{ url: candidate, offer_id: 'observed-detail', shipping: null }] }
+      },
+    })
+    assert.equal(f.calls.length, 2)
+    assert.equal(new Set(f.calls.map((call) => call.id)).size, 2)
+    if (mode === 'stop') assert.equal(receipts.length, 0)
+    else {
+      assert.equal(receipts[0].search?.status, mode === 'ok' ? 'complete' : 'blocked')
+      assert.equal(receipts[0].search?.offers.length, mode === 'ok' ? 1 : 0)
+    }
+  }
+})
+test('market detail verification never opens more than three observed product pages', async () => {
+  const f = fixture(), initial = runtimeReply(['bounded-details']), receipts: RuntimeReceipt[] = []
+  const candidates = Array.from({ length: 5 }, (_, index) => `https://www.amazon.in/dp/B00000000${index}`)
+  const api = {
+    getAiWork: async () => [{ dispatch_id: 'bounded-details', kind: 'market' as const, status: 'pending' as const, version: 3, deadline_at: '2099-01-01T00:00:00Z' }],
+    claimAiWork: async () => ({ dispatch_id: 'bounded-details', kind: 'market', claim_token: 'token', work: { url: 'https://www.amazon.in/s?k=phone' } } as ClaimedRuntimeWork),
+    submitAiReceipt: async (_id: string, _dispatch: string, receipt: RuntimeReceipt) => { receipts.push(receipt); return { ...initial, work_ids: [] } },
+  }
+  await drainRuntimeNavigation(api, initial, { observe: f.executor.observe, alive: () => true, capture: async () => ({ success: false }),
+    navigate: (url, before, id) => f.executor.execute({ kind: 'navigate', url }, before, id),
+    searchOffers: async () => ({ success: true, document_id: f.context().target.document_id, candidates, offers: [] }),
+  })
+  assert.equal(f.calls.length, 4)
+  assert.deepEqual(f.calls.slice(1).map((call) => (call.command as { url: string }).url), candidates.slice(0, 3))
+  assert.equal(receipts[0].search?.status, 'blocked')
+})
 test('durable browser work is claimed, captured and acknowledged rather than ignored', async () => {
   const f = fixture(), initial = runtimeReply(['read1']), receipts: RuntimeReceipt[] = []
   const api = {

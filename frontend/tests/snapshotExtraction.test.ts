@@ -2,7 +2,115 @@ import { test, describe } from 'node:test'
 import assert from 'node:assert'
 import { readFileSync } from 'node:fs'
 import { transformSync } from 'esbuild'
-import { extractStructuredOffers } from '../src/utils/offerExtractor.ts'
+import { EventEmitter } from 'node:events'
+import { extractStructuredOffers, extractOfferCandidates, readProductPricing, highlightObservedLink } from '../src/utils/offerExtractor.ts'
+
+test('visible link preview outlines the observed product and never clicks arbitrary page controls', () => {
+  const root = globalThis as any, original = { document: root.document, location: root.location, setTimeout: root.setTimeout }
+  let scrolled = 0, clicked = 0, restore!: () => void
+  const anchor = { href: 'https://www.amazon.in/dp/B09V3KXJPB?tag=tracking', style: { outline: '' }, getClientRects: () => [1],
+    scrollIntoView: () => { scrolled++ }, click: () => { clicked++ }, setAttribute: () => {}, removeAttribute: () => {} }
+  try {
+    root.location = { origin: 'https://www.amazon.in', href: 'https://www.amazon.in/s?k=shoes' }
+    root.document = { querySelectorAll: () => [anchor] }
+    root.setTimeout = (callback: () => void) => { restore = callback; return 1 }
+    assert.equal(highlightObservedLink('https://www.amazon.in/dp/B09V3KXJPB'), true)
+    assert.equal(scrolled, 1); assert.equal(clicked, 0); assert.match(anchor.style.outline, /4px/)
+    restore(); assert.equal(anchor.style.outline, '')
+    assert.equal(highlightObservedLink('https://evil.test/dp/B09V3KXJPB'), false)
+    assert.equal(highlightObservedLink('https://www.amazon.in/cart'), false)
+  } finally { Object.assign(root, original) }
+})
+
+test('native permissions allow only foreground assistant audio and deny camera, unknown media and retailer frames', () => {
+  const source = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  const start = source.indexOf('  // Speech needs audio only.')
+  const end = source.indexOf('\n  createWindow()', start)
+  assert.ok(start > 0 && end > start)
+  const code = transformSync(source.slice(start, end), { loader: 'ts' }).code
+  type Details = { mediaType?: string; mediaTypes?: string[]; isMainFrame: boolean; requestingUrl?: string }
+  let check!: (contents: object | null, permission: string, origin: string, details: Details) => boolean
+  let request!: (contents: object | null, permission: string, callback: (allowed: boolean) => void, details: Details) => void
+  let focused = true
+  const contents = { getURL: () => 'file:///app/index.html' }
+  const window = { isFocused: () => focused, webContents: contents }
+  new Function('session', 'mainWindow', code)({ defaultSession: {
+    setPermissionCheckHandler: (handler: typeof check) => { check = handler },
+    setPermissionRequestHandler: (handler: typeof request) => { request = handler },
+  } }, window)
+  const valid: Details = { mediaType: 'audio', mediaTypes: ['audio'], isMainFrame: true, requestingUrl: contents.getURL() }
+  for (const scenario of ['audio', 'camera', 'mixed', 'unknown', 'missing', 'subframe', 'foreignUrl', 'missingUrl', 'retailer', 'nullContents', 'background', 'otherPermission']) {
+    const details = { ...valid }
+    let sender: object | null = contents, permission = 'media'
+    focused = scenario !== 'background'
+    if (scenario === 'camera') { details.mediaType = 'video'; details.mediaTypes = ['video'] }
+    if (scenario === 'mixed') { details.mediaType = 'video'; details.mediaTypes = ['audio', 'video'] }
+    if (scenario === 'unknown') { details.mediaType = 'unknown'; details.mediaTypes = [] }
+    if (scenario === 'missing') { delete details.mediaType; delete details.mediaTypes }
+    if (scenario === 'subframe') details.isMainFrame = false
+    if (scenario === 'foreignUrl') details.requestingUrl = 'https://www.amazon.in/'
+    if (scenario === 'missingUrl') delete details.requestingUrl
+    if (scenario === 'retailer') sender = { getURL: contents.getURL }
+    if (scenario === 'nullContents') sender = null
+    if (scenario === 'otherPermission') permission = 'geolocation'
+    assert.equal(check(sender, permission, 'file://', details), scenario === 'audio', scenario)
+    let calls = 0
+    request(sender, permission, (allowed) => { calls++; assert.equal(allowed, scenario === 'audio', scenario) }, details)
+    assert.equal(calls, 1)
+  }
+})
+
+test('native navigation refuses HTTP error documents and removes all completion listeners', async () => {
+  const source = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8').replaceAll('\r\n', '\n')
+  const start = source.indexOf('  return await new Promise<{ success: boolean; message: string }>((resolve) => {')
+  const end = source.indexOf("\n}\n\nipcMain.handle('browser:conversation-navigation'", start)
+  assert.ok(start > 0 && end > start)
+  const code = transformSync('async function run(){' + source.slice(start, end) + '\n}', { loader: 'ts' }).code
+  for (const status of [200, 403, 429, 503]) {
+    const wc = Object.assign(new EventEmitter(), { loadURL: async () => { queueMicrotask(() => { wc.emit('did-navigate', {}, 'https://www.amazon.in/s?k=phone', status); wc.emit('did-finish-load') }) }, stop: () => {} })
+    const outcome = await new Function('wc', 'data', 'destination', 'history', 'conversationNavigationCancels', code + ';return run()')(wc, { tabId: 'a' }, new URL('https://www.amazon.in/s?k=phone'), {}, new Map())
+    assert.equal(outcome.success, status === 200)
+    if (status !== 200) assert.match(outcome.message, new RegExp('HTTP ' + status))
+    for (const event of ['did-navigate', 'did-finish-load', 'did-fail-load']) assert.equal(wc.listenerCount(event), 0)
+  }
+})
+
+test('result reader accepts current Amazon anchor-wrapped headings', () => {
+  const anchor = { getAttribute: () => '/dp/B09V3KXJPB?tracking=removed', getBoundingClientRect: () => ({ width: 100, height: 20 }) }
+  const doc = { querySelectorAll: () => [{ closest: () => anchor }] } as unknown as Pick<Document, 'querySelectorAll'>
+  assert.deepEqual(extractOfferCandidates(doc, 'https://www.amazon.in/s?k=phone'), ['https://www.amazon.in/dp/B09V3KXJPB'])
+})
+
+for (const scenario of ['related_only', 'main_after_related', 'wrong_offer_url', 'anonymous_multiple', 'conflicting_price', 'foreign_origin', 'matching_alias', 'graph', 'conflicting_stock']) {
+  test(`PDP pricing is bound to the open product: ${scenario}`, () => {
+    const url = 'https://www.amazon.in/dp/B09V3KXJPB'
+    const main = { '@type': 'Product', url, offers: { price: '100.00', priceCurrency: 'INR', availability: 'https://schema.org/InStock' } }
+    const related = { ...main, url: 'https://www.amazon.in/dp/B000000001', offers: { ...main.offers, price: '1.00' } }
+    let data: unknown = related
+    if (scenario === 'main_after_related') data = [related, main]
+    if (scenario === 'wrong_offer_url') data = { ...main, offers: { ...main.offers, url: related.url } }
+    if (scenario === 'anonymous_multiple') data = [{ ...main, url: undefined }, { ...related, url: undefined }]
+    if (scenario === 'conflicting_price') data = [main, { ...main, offers: { ...main.offers, price: '200.00' } }]
+    if (scenario === 'foreign_origin') data = { ...main, url: 'https://evil.test/dp/B09V3KXJPB' }
+    if (scenario === 'matching_alias') data = { ...main, url: 'https://www.amazon.in/gp/product/B09V3KXJPB?ref=tracking' }
+    if (scenario === 'graph') data = { '@graph': [related, main] }
+    if (scenario === 'conflicting_stock') data = [main, { ...main, offers: { ...main.offers, availability: 'https://schema.org/OutOfStock' } }]
+    const doc = { querySelector: () => null, querySelectorAll: () => [{ textContent: JSON.stringify(data) }] } as unknown as Pick<Document, 'querySelectorAll' | 'querySelector'>
+    const read = readProductPricing(doc, url)
+    if (['main_after_related', 'matching_alias', 'graph'].includes(scenario)) {
+      assert.strictEqual(read.price, '100.00'); assert.strictEqual(read.currency, 'INR'); assert.strictEqual(read.in_stock, true)
+    } else assert.deepStrictEqual(read, { price: null, currency: null, in_stock: null })
+  })
+}
+
+test('detail candidates are bounded visible same-store product links, never account or foreign links', () => {
+  const anchor = (href: string, visible = true) => ({ getAttribute: () => href, getBoundingClientRect: () => ({ width: visible ? 100 : 0, height: 20 }) })
+  const doc = { querySelectorAll: () => [anchor('https://evil.test/dp/B09V3KXJPB'), anchor('/ap/signin'), anchor('/dp/B000000001', false),
+    anchor('/dp/B000000002?ref=private'), anchor('/dp/B000000002#dup'), anchor('/dp/B000000003'), anchor('/dp/B000000004'), anchor('/dp/B000000005')] } as unknown as Pick<Document, 'querySelectorAll'>
+  assert.deepStrictEqual(extractOfferCandidates(doc, 'https://www.amazon.in/s?k=phone'), ['https://www.amazon.in/dp/B000000002', 'https://www.amazon.in/dp/B000000003', 'https://www.amazon.in/dp/B000000004'])
+  assert.deepStrictEqual(extractOfferCandidates(doc, 'https://www.amazon.in/ap/signin'), [])
+  assert.deepStrictEqual(extractOfferCandidates(doc, 'https://evil.test/s'), [])
+})
 
 test('structured offers use observed identity and leave delivered costs unknown', () => {
   const product = { '@type': 'Product', brand: { name: 'Example' }, model: 'Phone', color: 'Black',
@@ -14,6 +122,10 @@ test('structured offers use observed identity and leave delivered costs unknown'
   assert.strictEqual(observed[0].url, 'https://www.amazon.in/dp/B09V3KXJPB')
   assert.strictEqual(observed[0].shipping, null)
   assert.strictEqual(observed[0].extra_tax_and_fees, null)
+  const conditional = extractStructuredOffers(doc({ ...product, offers: { ...product.offers, description: '10% discount with eligible bank card; minimum spend applies' } }), 'https://www.amazon.in/s?k=phone')[0]
+  assert.strictEqual(conditional.conditional_discount_note, '10% discount with eligible bank card; minimum spend applies')
+  assert.strictEqual(conditional.price, '1999.00')
+  assert.strictEqual(conditional.shipping, null)
   assert.deepStrictEqual({ ...(observed[0].identity as { attributes: object }).attributes }, { colour: 'Black' })
   for (const patch of [{ seller: null }, { itemCondition: null }, { url: 'https://evil.test/dp/B09V3KXJPB' }, { price: '1e3' }, { '@type': 'AggregateOffer' }]) {
     assert.strictEqual(extractStructuredOffers(doc({ ...product, offers: { ...product.offers, ...patch } }), 'https://www.amazon.in/s?k=phone').length, 0)
@@ -21,6 +133,8 @@ test('structured offers use observed identity and leave delivered costs unknown'
   assert.strictEqual(extractStructuredOffers(doc(product), 'https://evil.test/').length, 0)
   assert.strictEqual(extractStructuredOffers(doc({ ...product, brand: undefined }), 'https://www.amazon.in/s?k=phone').length, 0)
   assert.strictEqual(extractStructuredOffers(doc([product, product]), 'https://www.amazon.in/s?k=phone').length, 1)
+  const oversized = { ...product, additionalProperty: Array.from({ length: 21 }, (_, index) => ({ name: 'colour', value: index === 20 ? 'White' : 'Black' })) }
+  assert.strictEqual(extractStructuredOffers(doc(oversized), 'https://www.amazon.in/s?k=phone').length, 0)
   // The same bounded parser handles Flipkart evidence without accepting Amazon URLs.
   assert.strictEqual(extractStructuredOffers(doc({ ...product, offers: { ...product.offers, url: 'https://www.flipkart.com/phone/p/itm123abc' } }), 'https://www.flipkart.com/search?q=phone').length, 1)
 })
@@ -47,9 +161,9 @@ describe('Browser Product Snapshot Extraction Unit Tests', () => {
       reads++; if (changed) versions.set('a', 1)
       return new Function('document', 'window', `return ${script}`)(doc, { location: { href: wc.getURL() } })
     } }
-    new Function('ipcMain', 'assertTrustedUi', 'views', 'activeTabId', 'mainWindow', 'documentVersions', 'extractStructuredOffers', 'crypto', code)(
+    new Function('ipcMain', 'assertTrustedUi', 'views', 'activeTabId', 'mainWindow', 'documentVersions', 'extractStructuredOffers', 'extractOfferCandidates', 'crypto', code)(
       { handle: (_name: string, fn: typeof handler) => { handler = fn } },
-      (event: string) => { if (event !== 'trusted') throw new Error('Untrusted') }, new Map([['a', { webContents: wc }]]), 'a', { isFocused: () => focused }, versions, extractStructuredOffers, crypto)
+      (event: string) => { if (event !== 'trusted') throw new Error('Untrusted') }, new Map([['a', { webContents: wc }]]), 'a', { isFocused: () => focused }, versions, extractStructuredOffers, extractOfferCandidates, crypto)
     await assert.rejects(() => handler!('foreign', 'a'), /Untrusted/)
     focused = false
     assert.strictEqual((await handler!('trusted', 'a')).success, false)
@@ -144,7 +258,7 @@ describe('Browser Product Snapshot Extraction Unit Tests', () => {
     const source = readFileSync(new URL('../electron/main.ts', import.meta.url), 'utf8')
     const raw = source.match(/const rawData = await targetView\.webContents\.executeJavaScript\(`([\s\S]*?)`, true\)/)
     assert.ok(raw)
-    const script = new Function('return `' + raw[1] + '`')()
+    const script = new Function('readProductPricing', 'return `' + raw[1] + '`')(readProductPricing)
     let reviewText = 'Heats up during calls. Exact punctuation!'
     let ratingText = '1.0 out of 5'
     const document = {

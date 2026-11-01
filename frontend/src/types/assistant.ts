@@ -34,6 +34,7 @@ export interface BrowserGoalPlan {
     url: string | null; query: string | null; site: string | null; index: number | null; tab_id: string | null }[];
 }
 export interface ShoppingPanelIntegration {
+  runtimeReply?: RuntimeReply | null
   navigationRun?: import('../services/navigationOrchestrator').NavigationRunSnapshot | null
   onPauseNavigation?: () => void
   onResumeNavigation?: () => Promise<void>
@@ -48,6 +49,7 @@ export interface ShoppingPanelIntegration {
   analysis?: ShoppingAnalysis | null
   analysisError?: string
   onAskShopping?: (question: string) => Promise<void>
+  onVoiceTurn?: (question: string) => Promise<string>
   onStopShopping?: () => void
 }
 
@@ -117,6 +119,7 @@ export interface RuntimeProduct {
 }
 
 export interface RuntimeReply {
+  market_draft?: { brand: string | null; model: string | null; attributes: Record<string, string>; condition: string | null; postcode: string | null } | null
   inference_fallback: 'deterministic' | 'cloud' | null
   conversation_id: string
   session_id: string
@@ -132,8 +135,20 @@ export interface RuntimeReply {
   work_ids: string[]
   origin: string | null
   comparison: unknown
-  market_result: unknown
+  market_result: MarketResult | null
   market_answer: unknown
+}
+
+export interface MarketResult {
+  search_id: string; status: 'searching' | 'complete' | 'partial'; message: string; speech_text: string
+  requested_identity?: { brand: string; model: string; attributes: Record<string, string>; condition: string } | null
+  cheapest_offer_ids: string[]; unresolved_store_ids: string[]
+  store_coverage?: { store_id: string; url: string; status: string; observed_offer_count: number }[]
+  observed_offers?: { store_id: string; identity_match: boolean; reasons: string[]; offer: {
+    offer_id: string; url: string; seller: string; observed_at: string; in_stock: boolean | null
+    price: string; currency: string; shipping: string | null; extra_tax_and_fees: string | null; conditional_discount_note: string | null
+    identity: { brand: string; model: string; attributes: Record<string, string>; condition: string }
+  } }[]
 }
 
 export interface RuntimeEvent {

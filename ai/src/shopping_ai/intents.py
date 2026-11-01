@@ -279,6 +279,10 @@ class BasicInterpreter:
         # An explicit negation must never become a cart or variant command.
         if _words(text, "mat", "nahi", "nahin", "don't", "dont", "not", "मत", "नहीं", "नही", "ना"):
             return Meaning()
+        from shopping_ai.market_dialogue import is_shoe_shopping_request
+
+        if is_shoe_shopping_request(message):
+            return Meaning(intent="market_search")
         # Cross-store requests must not fall back to comparing saved products.
         if (
             re.search(r"\b(across|websites|website|stores|sites|amazon|flipkart|ecommerce)\b", text)

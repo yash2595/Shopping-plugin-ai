@@ -9,14 +9,14 @@ import type { AnalysisProduct, ShoppingAnalysis } from './types/assistant'
 import { apiClient, NetworkError } from './services/apiClient'
 import { NavigationOrchestrator, drainRuntimeNavigation, localNavigationPlan, type NavigationRunSnapshot } from './services/navigationOrchestrator'
 import type { BrowserCommand } from './utils/browserConversation'
-import { planConversation, updateShoppingPreferences } from './utils/browserConversation'
+import { planConversation, updateShoppingPreferences, planBrowserFeedback, rememberBrowserOutcome, isMarketShoppingRequest, type BrowserDialogue } from './utils/browserConversation'
 import type { RuntimeReply } from './types/assistant'
 import type { ConversationTurn } from './types/assistant'
 import { buildReadDiagnostic, isSupportedProductAddress, rawCaptureFallback } from './utils/snapshotExtractor'
 
-function App() {
-  const [tabs, setTabs] = useState<BrowserTab[]>(INITIAL_TABS)
-  const [activeTabId, setActiveTabId] = useState<string>(INITIAL_TABS[0].id)
+function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
+  const [tabs, setTabs] = useState<BrowserTab[]>(initialTabs)
+  const [activeTabId, setActiveTabId] = useState<string>((initialTabs.find((tab) => tab.isActive) || initialTabs[0]).id)
   const [agentEvents, setAgentEvents] = useState<AgentEvent[]>([])
   const recordEvent = (type: AgentEvent['type'], message: string) => setAgentEvents((events) => [...events, { id: crypto.randomUUID(), type, message, timestamp: Date.now(), stepId: type.startsWith('action_') ? `command-${analysisGeneration.current}` : undefined }].slice(-100))
   const [agentRunState, setAgentRunState] = useState<AgentRunState>('idle')
@@ -24,6 +24,7 @@ function App() {
   const [parsedIntent, setParsedIntent] = useState<string | undefined>(undefined)
   const [backendStatus, setBackendStatus] = useState<BackendConnectionStatus>('pending')
   const [conversation, setConversation] = useState<ConversationTurn[]>([])
+  const [shoppingJourney, setShoppingJourney] = useState<RuntimeReply | null>(null)
   const runtimeConversation = useRef<RuntimeReply | null>(null)
   const runtimeCancellation = useRef<Promise<void> | null>(null)
   const runtimeBusy = useRef(false)
@@ -32,7 +33,12 @@ function App() {
   const navigationPending = useRef(false)
   const navigationController = useRef(new NavigationOrchestrator())
   const [navigationRun, setNavigationRun] = useState<NavigationRunSnapshot | null>(null)
-  const appendTurn = (role: 'user' | 'assistant', text: string) => setConversation((turns) => [...turns, { id: crypto.randomUUID(), role, text }].slice(-40))
+  const lastAssistantReply = useRef('')
+  const browserDialogue = useRef<BrowserDialogue>({})
+  const appendTurn = (role: 'user' | 'assistant', text: string) => {
+    if (role === 'assistant') lastAssistantReply.current = text
+    setConversation((turns) => [...turns, { id: crypto.randomUUID(), role, text }].slice(-40))
+  }
   const [analysis, setAnalysis] = useState<ShoppingAnalysis | null>(null)
   const [analysisError, setAnalysisError] = useState('')
   const [analysisConsent, setAnalysisConsent] = useState(false)
@@ -44,7 +50,7 @@ function App() {
   const activeContext = useRef({ id: activeTabId, url: '' })
 
   // SAARTHI is adaptive and voice-first: closed by default so webpage gets full width
-  const [isSaarthiPanelOpen, setIsSaarthiPanelOpen] = useState(false)
+  const [isSaarthiPanelOpen, setIsSaarthiPanelOpen] = useState(location.protocol === 'chrome-extension:')
   const [searchQuery, setSearchQuery] = useState('')
   const handleVoiceListening = useCallback((listening: boolean) => setAgentRunState(listening ? 'listening' : 'idle'), [])
 
@@ -83,6 +89,7 @@ function App() {
     if (!native) { appendTurn('assistant', 'Browser navigation requires the desktop app.'); setAgentRunState('failed'); return }
     navigationPending.current = true
     setParsedIntent('Navigation orchestration')
+    let observed = { tabId: activeContext.current.id, url: activeContext.current.url }
     try {
       const result = await navigationController.current.start(commands, {
         observe: () => native.getNavigationContext(),
@@ -93,6 +100,7 @@ function App() {
         stop: () => { const active = activeContext.current; void native.conversationNavigation({ kind: 'stop', tabId: active.id, expectedUrl: active.url }).catch(() => {}) },
         observed: (context) => {
           if (generation !== analysisGeneration.current) return
+          observed = { tabId: context.tabId, url: context.url }
           setActiveTabId(context.tabId)
           setTabs((previous) => previous.map((tab) => ({ ...tab, isActive: tab.id === context.tabId, ...(tab.id === context.tabId ? { url: context.url } : {}) })))
         },
@@ -105,7 +113,17 @@ function App() {
             action: step.command.kind, message: step.command.kind.replaceAll('_', ' ') + ': ' + step.status })))
         },
       })
-      if (generation === analysisGeneration.current) appendTurn('assistant', result.message)
+      if (generation === analysisGeneration.current) {
+        if (result.status === 'completed') {
+          browserDialogue.current = rememberBrowserOutcome(browserDialogue.current, commands, observed)
+          const last = commands.at(-1)
+          appendTurn('assistant', last?.kind === 'open_result'
+            ? `Result ${last.index} khul gaya. Yeh pasand hai, doosra dekhein, ya iski details poochhni hain?`
+            : browserDialogue.current.searchUrl === observed.url
+              ? 'Search results aa gaye. Pehla result kholun, ya budget aur preference badalni hai?'
+              : 'Ho gaya. Ab aage kya dekhna hai?')
+        } else appendTurn('assistant', result.message)
+      }
     } catch (error) {
       if (generation === analysisGeneration.current) { appendTurn('assistant', error instanceof Error ? error.message : 'Navigation plan failed.'); setAgentRunState('failed') }
     } finally { if (generation === analysisGeneration.current) navigationPending.current = false }
@@ -122,16 +140,27 @@ function App() {
     setAnalysis(null)
     setNavigationRun(null)
     setAnalysisError('')
+    setParsedIntent(undefined)
     appendTurn('user', question)
     const preferences = updateShoppingPreferences(question, { budget: confirmedBudget.current, specs: confirmedSpecs.current })
     confirmedBudget.current = preferences.budget
     confirmedSpecs.current = preferences.specs
-    const marketIntent = /\bacross\s+(websites|stores)|\bcompare prices\b|\bsab websites\b/i.test(question)
+    const feedback = planBrowserFeedback(question, browserDialogue.current, { tabId: target.id, url: target.url })
+    if (feedback) {
+      if (feedback.budget) confirmedBudget.current = feedback.budget
+      if (feedback.stopped) handleStopShopping()
+      if (feedback.commands) await runNavigation(feedback.commands, generation)
+      else { browserDialogue.current = { ...browserDialogue.current, prompt: feedback.prompt }; appendTurn('assistant', feedback.reply || 'Aage kya badalna hai?'); setAgentRunState('completed') }
+      return
+    }
+    browserDialogue.current = { ...browserDialogue.current, prompt: undefined }
+    const marketIntent = isMarketShoppingRequest(question)
     if (marketIntent) marketDialogue.current = true
     const forceRuntime = marketDialogue.current || runtimeConversation.current?.market_result != null && /\b(open|offer|cheapest|excluded|coverage)\b/i.test(question)
     const localSteps = marketIntent ? null : localNavigationPlan(question, tabs, target.id, pendingSearch.current)
     const plan: ReturnType<typeof planConversation> = forceRuntime ? { analyze: true } : planConversation(question, tabs, pendingSearch.current, target.id)
     pendingSearch.current = plan.pendingSearch
+    if (plan.pendingSearch) browserDialogue.current = {}
     if (localSteps) { pendingSearch.current = undefined; await runNavigation(localSteps, generation); return }
     const compound = /\b(then|phir|aur phir)\b|;|और फिर/i.test(question)
     const navigationGoal = !forceRuntime && (compound || /\b(open|navigate|search|kholo|dhoondo|dikhao|dikhado|take me|browser)\b/i.test(question) && (/\b(amazon|flipkart|google)\b/i.test(question) || plan.analyze))
@@ -211,6 +240,7 @@ function App() {
         } finally { runtimeBusy.current = false }
         if (runtimeConversation.current?.conversation_id === reply.conversation_id) runtimeConversation.current = reply
         if (generation !== analysisGeneration.current) return
+        setShoppingJourney(reply)
         let workNote: string | undefined
         if (reply.work_ids.length) {
           navigationPending.current = true
@@ -222,6 +252,7 @@ function App() {
               navigate: (url, before, stepId) => window.electronAPI!.conversationNavigation({ kind: 'navigate', url,
                 tabId: before.tabId, expectedUrl: before.url, expectedDocumentId: before.target.document_id, executionId: stepId }),
               alive: () => generation === analysisGeneration.current,
+              replied: (update) => { if (generation === analysisGeneration.current) setShoppingJourney(update) },
               progress: (message, dispatchId, status) => {
                 if (generation !== analysisGeneration.current) return
                 setAgentRunState('executing')
@@ -234,7 +265,7 @@ function App() {
           } finally { if (generation === analysisGeneration.current) navigationPending.current = false }
         }
         if (generation !== analysisGeneration.current) return
-        appendTurn('assistant', [reply.message, workNote].filter(Boolean).join(' '))
+        appendTurn('assistant', [reply.speech_text || reply.message, workNote].filter(Boolean).join(' '))
         setBackendStatus('connected')
         const pendingWork = reply.status === 'paused' || reply.work_ids.length > 0
         recordEvent(pendingWork ? 'agent_paused' : 'agent_completed', pendingWork ? 'Waiting for verified browser work' : 'Conversation reply ready')
@@ -291,9 +322,20 @@ function App() {
   useEffect(() => {
     if (!window.electronAPI) return
     const electronAPI = window.electronAPI
+    let disposed = false
+    const startingGeneration = analysisGeneration.current
+    if (location.protocol !== 'chrome-extension:' && electronAPI.restoreBrowserTabs) {
+      void electronAPI.restoreBrowserTabs().then((state) => {
+        if (disposed || startingGeneration !== analysisGeneration.current) return
+        if (!state.tabs.some((tab) => tab.id === state.activeTabId)) throw new Error('No active browser tab')
+        setTabs(state.tabs)
+        setActiveTabId(state.activeTabId)
+      }).catch(() => { if (!disposed) setAnalysisError('The browser tabs could not be restored. Restart the preview before asking Saarthi to navigate.') })
+    }
 
     const unsubUrl = electronAPI.onPageUrlChange(({ tabId, url }) => {
       if (tabId === activeContext.current.id && url !== activeContext.current.url && !navigationPending.current) {
+        browserDialogue.current = {}
         analysisGeneration.current += 1
         setAnalysis(null)
         setAgentRunState('idle')
@@ -324,9 +366,10 @@ function App() {
       setSearchQuery('')
       electronAPI.createTab(tabId, url)
     })
-    for (const tab of INITIAL_TABS.slice(1)) electronAPI.createTab(tab.id, tab.url, false)
+    if (location.protocol !== 'chrome-extension:') for (const tab of INITIAL_TABS.slice(1)) electronAPI.createTab(tab.id, tab.url, false)
 
     return () => {
+      disposed = true
       unsubUrl()
       unsubTitle()
       unsubLoading()
@@ -426,7 +469,10 @@ function App() {
     runtimeConversation.current = null
     setNavigationRun(null)
     setConversation([])
+    setShoppingJourney(null)
     pendingSearch.current = undefined
+    browserDialogue.current = {}
+    lastAssistantReply.current = ''
     capturedProducts.current.clear()
     confirmedBudget.current = undefined
     confirmedSpecs.current = {}
@@ -512,10 +558,12 @@ function App() {
       privacyStatus={privacyStatus}
       diagnosticReport={buildReadDiagnostic(currentUrl, analysisError ? 'read_failed' : 'check_page')}
       conversation={conversation}
+      runtimeReply={shoppingJourney}
       onVoiceListening={handleVoiceListening}
       analysis={analysis}
       analysisError={analysisError}
       onAskShopping={handleAskShopping}
+      onVoiceTurn={async (text) => { lastAssistantReply.current = ''; await handleAskShopping(text); return lastAssistantReply.current }}
       onStopShopping={handleStopShopping}
       tabs={tabs}
       activeTabId={activeTabId}

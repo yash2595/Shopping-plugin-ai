@@ -139,7 +139,7 @@ export class NavigationOrchestrator {
 
 export function localNavigationPlan(message: string, tabs: { id: string; title: string; url: string }[], activeTabId: string, pendingSearch?: string): BrowserCommand[] | null {
   if (/\b(do not|dont|don't|mat|nahi|buy|checkout|pay|delete|login|purchase)\b|नहीं|मत/i.test(message)) return null
-  const pieces = message.split(/\s*(?:;|\band then\b|\bthen\b|\baur phir\b|\bphir\b|और फिर|\s+aur\s+|\s+and\s+(?=(?:open|search|find|go|scroll|reload|refresh)\b))\s*/i)
+  const pieces = message.split(/\s*(?:;|\band then\b|\bthen\b|\baur phir\b|\bphir\b|और फिर|\s+और\s+|\s+aur\s+|\s+and\s+(?=(?:open|search|find|go|scroll|reload|refresh)\b))\s*/i)
   if (!pieces.length || pieces.length > 8) return null
   const commands: BrowserCommand[] = []
   let currentSite: 'amazon' | 'flipkart' | 'google' | null = null
@@ -169,7 +169,8 @@ interface CapturedProduct {
   title: string; price: string; currency: string; availability: string; specs?: Record<string, string>
 }
 export interface RuntimeReadExecutor {
-  searchOffers?: (tabId: string) => Promise<{ success: boolean; document_id?: string; offers?: Record<string, unknown>[] }>
+  replied?: (reply: RuntimeReply) => void
+  searchOffers?: (tabId: string) => Promise<{ success: boolean; document_id?: string; offers?: Record<string, unknown>[]; candidates?: string[] }>
   observe: () => Promise<NavigationContext>
   capture: (tabId: string) => Promise<{ success: boolean; snapshot?: CapturedProduct; error?: string }>
   navigate: (url: string, before: NavigationContext, stepId: string) => Promise<{ success: boolean; message: string }>
@@ -189,6 +190,8 @@ const runtimeClaims = new Map<string, string>()
 export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: RuntimeReply, executor: RuntimeReadExecutor): Promise<{ reply: RuntimeReply; note?: string }> {
   let reply = initial
   let note: string | undefined
+  let detailReads = 0
+  const deadline = Date.now() + 120000
   for (let step = 0; step < 8 && reply.work_ids.length; step++) {
     if (!executor.alive()) return { reply, note: 'Browser work stopped before dispatch.' }
     const available = await api.getAiWork(reply.conversation_id)
@@ -246,6 +249,7 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
       }
     } else {
       const url = claimed.work.url
+      if (typeof url === 'string' && safeConversationUrl(url)) executor.progress?.('Opening ' + new URL(url).hostname + ' to check this exact product.', work.dispatch_id, 'executing')
       let after = before
       let verifiedLoad = false
       if (typeof url === 'string' && safeConversationUrl(url) === url) {
@@ -255,18 +259,50 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
         verifiedLoad = result.success && verified({ kind: 'navigate', url }, before, after)
       }
       const captured = verifiedLoad && executor.searchOffers ? await executor.searchOffers(after.tabId) : null
-      const final = await executor.observe()
+      let final = await executor.observe()
       if (!executor.alive()) return { reply, note: 'Search capture stopped before receipt submission.' }
-      const accepted = captured?.success && captured.document_id === after.target.document_id && sameDocument(after, final) && visible(final) &&
-        Array.isArray(captured.offers) && captured.offers.length > 0 && captured.offers.length <= 20
+      let stable = !!(captured?.success && captured.document_id === after.target.document_id && sameDocument(after, final) && visible(final))
+      const offers = stable && Array.isArray(captured?.offers) && captured.offers.length <= 20 ? [...captured.offers] : []
+      const searchOrigin = new URL(after.url).origin
+      const candidates = stable && Array.isArray(captured?.candidates) ? [...new Set(captured.candidates)].slice(0, 3) : []
+      for (const candidate of candidates) {
+        if (!executor.alive()) return { reply, note: 'Product detail verification stopped.' }
+        if (detailReads >= 3 || Date.now() >= Math.min(deadline, Date.parse(work.deadline_at))) break
+        if (typeof candidate !== 'string' || safeConversationUrl(candidate) !== candidate || new URL(candidate).origin !== searchOrigin ||
+            !/\/(?:dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)|\/p\/itm[a-z0-9]+(?:\/|$)/i.test(new URL(candidate).pathname)) continue
+        // Recheck the preceding observed document before every additional effect.
+        const source = await executor.observe()
+        if (!executor.alive()) return { reply, note: 'Product detail verification stopped.' }
+        if (!sameDocument(final, source) || !visible(source)) { stable = false; break }
+        detailReads++
+        executor.progress?.('Verifying an observed product result; no purchase controls are used.', work.dispatch_id, 'executing')
+        const loaded = await executor.navigate(candidate, source, `${work.dispatch_id}:detail:${detailReads}`)
+        if (!executor.alive()) return { reply, note: 'Product detail navigation stopped.' }
+        after = await executor.observe()
+        if (!loaded.success || !verified({ kind: 'navigate', url: candidate }, source, after)) { stable = false; break }
+        const detail = await executor.searchOffers!(after.tabId)
+        final = await executor.observe()
+        if (!executor.alive()) return { reply, note: 'Product detail capture stopped.' }
+        if (!sameDocument(after, final) || !visible(final)) { stable = false; break }
+        if (detail.success && detail.document_id === final.target.document_id && Array.isArray(detail.offers) && detail.offers.length <= 20) {
+          // Replace a listing observation only with evidence for the page actually opened.
+          const exact = detail.offers.filter((offer) => offer.url === candidate)
+          if (exact.length) {
+            for (let index = offers.length - 1; index >= 0; index--) if (offers[index].url === candidate) offers.splice(index, 1)
+            offers.push(...exact)
+          }
+        }
+      }
+      const accepted = stable && offers.length > 0 && offers.length <= 20
       receipt.origin = new URL(after.url).origin
-      receipt.search = { status: accepted ? 'complete' : 'blocked', target: after.target, observed_at: new Date().toISOString(), offers: accepted ? captured!.offers! : [] }
-      note = accepted ? 'Observed structured search offers only; shipping and extra fees remain unknown. This is not an exhaustive store search or a verified cheapest delivered price.' :
+      receipt.search = { status: accepted ? 'complete' : 'blocked', target: final.target, observed_at: new Date().toISOString(), offers: accepted ? offers : [] }
+      note = accepted ? 'Observed structured offers with bounded product-detail verification; shipping and extra fees remain unknown. This is not an exhaustive store search or a verified cheapest delivered price.' :
         'Verified cross-store offer extraction is unavailable for this page. Search pages may be opened, but no cheapest-price claim was made.'
     }
     if (!executor.alive()) return { reply, note: 'Browser work stopped before receipt submission.' }
     try {
       reply = await api.submitAiReceipt(reply.conversation_id, work.dispatch_id, receipt)
+      executor.replied?.(reply)
       const observed = receipt.browser?.outcome === 'observed' || receipt.navigation?.status === 'opened' || receipt.search?.status === 'complete'
       executor.progress?.(observed ? 'Browser evidence accepted.' : 'Browser work acknowledged without verified result.', work.dispatch_id, observed ? 'completed' : 'failed')
     } catch (error) {

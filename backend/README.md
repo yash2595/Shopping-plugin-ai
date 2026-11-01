@@ -91,6 +91,105 @@ All integration tests execute against the dedicated test database specified in `
 pytest -v
 ```
 
+For tests on a machine with a configured demo `.env`, use `ENV=test`,
+`AI_SEARCH_STORES=[]` and `AI_LOCAL_VOICE_ENABLED=false`. The suite supplies its own
+allowed fixture stores and speech doubles; it must use its dedicated `*_test` DB.
+
+## Local voice conversation
+
+### Inworld Aarav output
+
+Keep the Inworld key only in the backend's private `.env`. The extension/renderer
+never receives it. Add these settings, then restart the backend:
+
+```env
+AI_LOCAL_VOICE_ENABLED=true
+AI_VOICE_OUTPUT_PROVIDER=inworld
+INWORLD_API_KEY=your-portal-basic-base64-credential
+INWORLD_VOICE_NAME=Aarav
+INWORLD_VOICE_ID=
+INWORLD_MODEL_ID=inworld-tts-2
+```
+
+Copy the Portal's Basic credential as-is, without encoding it again. With no
+explicit ID, the backend searches its workspace voice catalogue for exactly one
+display-name match, then uses its returned ID unchanged. If catalogue read access
+is unavailable, supply the verified `INWORLD_VOICE_ID` yourself. No Aarav ID is
+invented. Missing/ambiguous voices, rejected credentials, redirects, malformed WAV
+or oversized output fail visibly; they do not silently select Windows or another
+voice. Synthesis sends reply text to Inworld's fixed HTTPS endpoint using Basic
+authentication; microphone input remains on local Whisper. Requests are bounded,
+not retried automatically, and share the per-user speech quota.
+
+References: [Inworld synthesis](https://docs.inworld.ai/api-reference/ttsAPI/texttospeech/synthesize-speech)
+and [voice catalogue](https://docs.inworld.ai/api-reference/voiceAPI/voiceservice/list-voices).
+Live Aarav playback requires the user's configured key and available voice; mocked
+provider tests establish protocol/security behavior, not that live acceptance.
+
+### Shoe shopping and visible execution
+
+Detailed needs such as “mujhe Puma 10no. black shoes lena hai” start a cross-store
+intake. Literal brand/colour/size persist while the assistant asks for the exact
+model, UK/US/EU system, condition and delivery postcode. A bare size is never
+assumed to mean UK. The full summary needs spoken confirmation before browser work.
+The panel shows collected details, current browser activity, per-store coverage,
+source-linked observations, variant match, item price, seller, stock, fees and
+captured conditional discount terms. Intermediate receipts update the screen.
+
+All store navigation runs in the user's browser. An observed supported product
+link is outlined before opening; focus/document identity and Stop are rechecked
+after that pause. There are no hidden retailer fetches. The current adapters cover
+Amazon.in and Flipkart, not every shopping site. Unsupported layouts remain blocked.
+An offer description is retailer-stated evidence; card eligibility, coupon use,
+login-only pricing, shipping and final totals are not inferred or deducted.
+Exact-match base prices can be spoken/displayed even when final delivered totals
+are unknown, without declaring a final cheapest offer.
+
+The shared Electron/MV3 panel is voice-only. Start talking plays a greeting, records
+an audio-only utterance, automatically submits its final confident transcription,
+verifies browser actions, speaks the reply and listens again. Interrupt cancels the
+current work/playback before listening; End/Stop releases tracks and cancels late
+results. The optional captions are read-only. Test speaker never captures audio.
+
+For local recognition and Windows output, install the optional speech dependencies:
+
+```sh
+python -m pip install -e './backend[voice]'
+```
+
+Explicitly download a multilingual CTranslate2 faster-whisper model (for example
+`Systran/faster-whisper-base`) into a folder outside the repository. Set these in
+the backend's private `.env`, alongside its database and allowed-store settings:
+
+```env
+AI_RUNTIME_ENABLED=true
+AI_LOCAL_VOICE_ENABLED=true
+AI_LOCAL_STT_MODEL_PATH=C:/path/to/whisper-base
+```
+
+Start the API on loopback port 8000 and the desktop client normally. Runtime model
+loading uses `local_files_only=True`: it never downloads weights or falls back to
+cloud speech. Input uses CPU/int8 Whisper; output uses installed Windows
+System.Speech voices, returned as real PCM WAV and played through Web Audio.
+Hindi recognition uses the multilingual model. Windows output needs an installed
+Hindi voice for native Hindi quality; Inworld is a separate explicitly configured
+output provider and can run on non-Windows systems. This setting does not install
+an LLM: `AI_RUNTIME_PROVIDER=mock` remains deterministic analysis/dialogue logic.
+
+Authenticated endpoints are `GET /v1/ai/voice/status`, `POST
+/v1/ai/voice/transcribe` and `POST /v1/ai/voice/synthesize`. They use the existing
+token vault/HTTP bridge and committed per-user speech quota. Audio is bounded to
+180,000 decoded bytes and 20 seconds; synthesis accepts at most 220 characters
+per call. A single local inference worker, timeouts, schema/container validation
+and silence rejection bound processing. Audio is processed in memory and is not
+saved. The microphone is closed during replies; this is half-duplex conversation,
+with an explicit Interrupt control rather than always-on background listening.
+
+On 31 October, actual local inference recognized “Open Flipkart and search
+headphones.” and the visible app's Test speaker produced a nonzero Windows output
+signal. Device/accent quality and a real human microphone utterance are separate
+acceptance checks; generated-audio fixtures cannot certify them.
+
 ---
 
 ## API Endpoints Overview
@@ -934,6 +1033,19 @@ navigation is exercised by native fixture tests. Live ten-page retailer checks,
 focused visible-window navigation, device microphone/local voices, Ollama answer quality,
 MV3/WXT packaging and offscreen voice remain pending. Analysis-only mode keeps
 cart/purchase disabled.
+
+### Cross-store setup and history buckets
+
+`AI_SEARCH_STORES=[]` keeps market search disabled until explicit setup. The example
+environment contains the packaged Amazon.in/Flipkart configuration to opt in.
+Configured searches require two to six distinct store IDs and origins, all listed
+in `AI_BROWSER_ORIGINS`; invalid sets fail at startup. No retailer request runs at
+startup. This configuration does not imply live retailer compatibility.
+
+Each market task ID incorporates its search identity, preventing global outbox ID
+collisions across users or conversations. Existing checkpoints keep their recorded
+IDs; new searches receive the scoped identifiers. Daily price-history buckets use
+UTC calendar dates, independent of the database session timezone.
 
 ### Additional considerations implementation on 29 October 2026
 

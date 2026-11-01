@@ -1266,6 +1266,374 @@
         }
       }
     },
+    "/v1/ai/voice/status": {
+      "get": {
+        "tags": [
+          "AI runtime"
+        ],
+        "summary": "Voice Status",
+        "operationId": "voice_status_v1_ai_voice_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VoiceStatus"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/voice/transcribe": {
+      "post": {
+        "tags": [
+          "AI runtime"
+        ],
+        "summary": "Voice Transcribe",
+        "operationId": "voice_transcribe_v1_ai_voice_transcribe_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceAudio"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TranscriptRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/v1/ai/voice/synthesize": {
+      "post": {
+        "tags": [
+          "AI runtime"
+        ],
+        "summary": "Voice Synthesize",
+        "operationId": "voice_synthesize_v1_ai_voice_synthesize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VoiceText"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpeechRead"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/ai/navigation/plan": {
       "post": {
         "tags": [
@@ -4850,8 +5218,123 @@
         ],
         "title": "MarketAnswer"
       },
+      "MarketDraft": {
+        "properties": {
+          "product_kind": {
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "shoes"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Kind"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "model": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model"
+          },
+          "attributes": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 120,
+              "minLength": 1
+            },
+            "propertyNames": {
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Attributes"
+          },
+          "condition": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "new",
+                  "used",
+                  "refurbished"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Condition"
+          },
+          "postcode": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[1-9][0-9]{5}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Postcode"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "MarketDraft"
+      },
       "MarketResult": {
         "properties": {
+          "requested_identity": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProductIdentity"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observed_offers": {
+            "items": {
+              "$ref": "#/components/schemas/ObservedOffer"
+            },
+            "type": "array",
+            "maxItems": 120,
+            "title": "Observed Offers",
+            "default": []
+          },
+          "store_coverage": {
+            "items": {
+              "$ref": "#/components/schemas/StoreCoverage"
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Store Coverage",
+            "default": []
+          },
           "max_total": {
             "anyOf": [
               {
@@ -5249,6 +5732,51 @@
           "status"
         ],
         "title": "ObservationResponse"
+      },
+      "ObservedOffer": {
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Store Id"
+          },
+          "offer": {
+            "$ref": "#/components/schemas/Offer-Output"
+          },
+          "identity_match": {
+            "type": "boolean",
+            "title": "Identity Match"
+          },
+          "reasons": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "identity_mismatch",
+                "currency_mismatch",
+                "out_of_stock",
+                "stock_unknown",
+                "future_observation",
+                "predates_search",
+                "stale_observation",
+                "unknown_total_cost",
+                "over_budget"
+              ]
+            },
+            "type": "array",
+            "title": "Reasons",
+            "default": []
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "store_id",
+          "offer",
+          "identity_match"
+        ],
+        "title": "ObservedOffer"
       },
       "Offer-Input": {
         "properties": {
@@ -6041,6 +6569,16 @@
       },
       "PublicReply": {
         "properties": {
+          "market_draft": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MarketDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "inference_fallback": {
             "anyOf": [
               {
@@ -7148,6 +7686,34 @@
         ],
         "title": "SnapshotResponse"
       },
+      "SpeechRead": {
+        "properties": {
+          "audio_base64": {
+            "type": "string",
+            "title": "Audio Base64"
+          },
+          "content_type": {
+            "type": "string",
+            "const": "audio/wav",
+            "title": "Content Type",
+            "default": "audio/wav"
+          },
+          "processing": {
+            "type": "string",
+            "enum": [
+              "local",
+              "inworld"
+            ],
+            "title": "Processing",
+            "default": "local"
+          }
+        },
+        "type": "object",
+        "required": [
+          "audio_base64"
+        ],
+        "title": "SpeechRead"
+      },
       "SpeechRequest": {
         "properties": {
           "expected_version": {
@@ -7220,6 +7786,47 @@
           "query_parameter"
         ],
         "title": "Store"
+      },
+      "StoreCoverage": {
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Store Id"
+          },
+          "url": {
+            "type": "string",
+            "title": "Url"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "complete",
+              "blocked",
+              "failed",
+              "timed_out"
+            ],
+            "title": "Status"
+          },
+          "observed_offer_count": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 0.0,
+            "title": "Observed Offer Count"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "store_id",
+          "url",
+          "status",
+          "observed_offer_count"
+        ],
+        "title": "StoreCoverage"
       },
       "ToolProposal": {
         "properties": {
@@ -7296,6 +7903,35 @@
           "name"
         ],
         "title": "ToolProposal"
+      },
+      "TranscriptRead": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "title": "Text"
+          },
+          "confidence": {
+            "type": "number",
+            "title": "Confidence"
+          },
+          "duration_seconds": {
+            "type": "number",
+            "title": "Duration Seconds"
+          },
+          "processing": {
+            "type": "string",
+            "const": "local",
+            "title": "Processing",
+            "default": "local"
+          }
+        },
+        "type": "object",
+        "required": [
+          "text",
+          "confidence",
+          "duration_seconds"
+        ],
+        "title": "TranscriptRead"
       },
       "TriggeredAlertRead": {
         "properties": {
@@ -7495,6 +8131,94 @@
         "type": "object",
         "title": "VisibleExecution",
         "description": "The executor must enforce these, not merely display a progress message.\n\nIts packaged site adapter performs scrolling/typing/clicks as appropriate for\nthe semantic tool. Arbitrary scripts/selectors/URLs are never model arguments."
+      },
+      "VoiceAudio": {
+        "properties": {
+          "audio_base64": {
+            "type": "string",
+            "maxLength": 240000,
+            "minLength": 1,
+            "title": "Audio Base64"
+          },
+          "content_type": {
+            "type": "string",
+            "enum": [
+              "audio/webm",
+              "audio/wav",
+              "audio/ogg"
+            ],
+            "title": "Content Type"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "audio_base64",
+          "content_type"
+        ],
+        "title": "VoiceAudio"
+      },
+      "VoiceStatus": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "transcription_ready": {
+            "type": "boolean",
+            "title": "Transcription Ready"
+          },
+          "playback_ready": {
+            "type": "boolean",
+            "title": "Playback Ready"
+          },
+          "processing": {
+            "type": "string",
+            "enum": [
+              "local",
+              "hybrid"
+            ],
+            "title": "Processing",
+            "default": "local"
+          },
+          "output_provider": {
+            "type": "string",
+            "enum": [
+              "windows",
+              "inworld"
+            ],
+            "title": "Output Provider",
+            "default": "windows"
+          },
+          "voice_name": {
+            "type": "string",
+            "title": "Voice Name",
+            "default": "Windows installed voice"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "transcription_ready",
+          "playback_ready"
+        ],
+        "title": "VoiceStatus"
+      },
+      "VoiceText": {
+        "properties": {
+          "text": {
+            "type": "string",
+            "maxLength": 220,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "text"
+        ],
+        "title": "VoiceText"
       },
       "WorkConstraints": {
         "properties": {

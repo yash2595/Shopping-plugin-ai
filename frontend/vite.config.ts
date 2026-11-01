@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 const projectRoot = fileURLToPath(new URL('.', import.meta.url))
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   base: './',
   plugins: [
     react(),
@@ -21,11 +21,12 @@ export default defineConfig({
     },
   },
   build: {
+    outDir: mode === 'extension' ? 'dist-extension' : 'dist',
     rollupOptions: {
-      input: {
+      input: (mode === 'extension' ? { sidepanel: resolve(projectRoot, 'extension/sidepanel.html') } : {
         main: resolve(projectRoot, 'index.html'),
         orbOverlay: resolve(projectRoot, 'orb-overlay.html'),
-      },
+      }) as Record<string, string>,
     },
   },
-})
+}))

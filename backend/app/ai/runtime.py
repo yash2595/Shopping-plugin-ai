@@ -70,6 +70,13 @@ async def configured_runtime(settings):
         ):
             raise ValueError("AI_BROWSER_ORIGINS requires plain trusted HTTPS origins")
     stores = tuple(Store.model_validate(store) for store in settings.AI_SEARCH_STORES)
+    if stores and (
+        not 2 <= len(stores) <= 6
+        or len({store.store_id for store in stores}) != len(stores)
+        or len({store.origin for store in stores}) != len(stores)
+        or any(store.origin not in settings.AI_BROWSER_ORIGINS for store in stores)
+    ):
+        raise ValueError("Search requires 2-6 distinct stores with explicitly allowed browser origins")
     config = AIConfig(
         timeout_seconds=float(settings.AI_CORE_TIMEOUT_SECONDS),
         max_concurrent_calls=settings.AI_MAX_CONCURRENT_CALLS,

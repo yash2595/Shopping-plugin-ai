@@ -38,6 +38,7 @@ export interface OrbOverlayBounds {
 }
 
 export interface ElectronAPI {
+  restoreBrowserTabs?: () => Promise<{ activeTabId: string; tabs: import('./browser').BrowserTab[] }>
   getNavigationContext: () => Promise<{ tabId: string; url: string; target: { tab_id: number; document_id: string; active: boolean; window_focused: boolean } }>
   conversationNavigation: (data: { kind: 'navigate' | 'back' | 'forward' | 'reload' | 'stop' | 'switch' | 'scroll_down' | 'scroll_up' | 'open_result'; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string }) => Promise<{ success: boolean; message: string }>
   navigate: (url: string, tabId?: string) => void
@@ -70,7 +71,7 @@ export interface ElectronAPI {
   getAuthToken: () => Promise<string | null>
   setAuthToken: (token: string) => Promise<boolean>
   clearAuthToken: () => Promise<boolean>
-  extractSearchOffers: (tabId: string) => Promise<{ success: boolean; document_id?: string; offers?: Record<string, unknown>[] }>
+  extractSearchOffers: (tabId: string) => Promise<{ success: boolean; document_id?: string; offers?: Record<string, unknown>[]; candidates?: string[] }>
   extractPageSnapshot: (tabId?: string) => Promise<{
     success: boolean
     snapshot?: {

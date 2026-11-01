@@ -7,7 +7,7 @@ interface SaarthiAvatarProps {
   runState: AgentRunState
   isPanelOpen: boolean
   onActivate: () => void
-  presentation?: 'renderer' | 'native-overlay'
+  presentation?: 'renderer' | 'native-overlay' | 'conversation'
   focused?: boolean
   speaking?: boolean
   onBoundsChange?: (bounds: OrbOverlayBounds | null) => void
@@ -25,7 +25,7 @@ const AVATAR_ASSETS: Record<AgentRunState, string> = {
 export const SaarthiAvatar: React.FC<SaarthiAvatarProps> = ({ runState, isPanelOpen, onActivate, presentation = 'renderer', focused = false, speaking = false, onBoundsChange }) => {
   const anchorRef = useRef<HTMLDivElement>(null)
   const speakingVideoRef = useRef<HTMLVideoElement>(null)
-  const visible = !isPanelOpen
+  const visible = presentation === 'conversation' || !isPanelOpen
 
   useEffect(() => {
     const video = speakingVideoRef.current
@@ -53,8 +53,8 @@ export const SaarthiAvatar: React.FC<SaarthiAvatarProps> = ({ runState, isPanelO
 
   if (!visible) return null
   return (
-    <div ref={anchorRef} className={`saarthi-avatar-anchor ${presentation === 'native-overlay' ? 'saarthi-avatar-anchor--overlay' : ''} ${focused ? 'saarthi-avatar-anchor--focused' : ''}`}>
-      <button type="button" className={`saarthi-avatar ${runState}`} onClick={onActivate} aria-label="Activate Copilot assistant" title="Activate Copilot">
+    <div ref={anchorRef} className={`saarthi-avatar-anchor ${presentation === 'conversation' ? 'saarthi-avatar-anchor--conversation' : ''} ${presentation === 'native-overlay' ? 'saarthi-avatar-anchor--overlay' : ''} ${focused ? 'saarthi-avatar-anchor--focused' : ''}`}>
+      <button type="button" className={`saarthi-avatar ${runState}`} onClick={onActivate} aria-label={presentation === 'conversation' ? 'Talk to Saarthi avatar' : 'Activate Copilot assistant'} title="Talk to Saarthi">
         <span className={`avatar-art ${speaking ? 'avatar-art--speaking' : ''}`} aria-hidden="true">
           {(Object.keys(AVATAR_ASSETS) as AgentRunState[]).map((state) => (
             <img

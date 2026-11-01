@@ -2,9 +2,11 @@
 
 ## Shopping assistant flow
 
-The side panel now has a typed shopping question, editable browser-mic transcript,
-source-backed answer cards, a comparison table, observed-price shortlist and local
-voice read-aloud. Ask on each supported product page to retain up to four captures,
+The side panel is a voice conversation with the Saarthi avatar: Start talking,
+speak a request, wait for verified navigation and hear the automatic reply. It
+listens again after playback. There is no chat composer or chat history; optional
+read-only captions show the latest turn. Source-backed answer cards, comparison
+tables and observed-price shortlists remain available. Ask on supported product pages to retain up to four captures,
 then compare them. Explicit budget/RAM/storage/colour requirements stay in memory;
 Clear removes them and the captures. Stale/unknown values do not become invented
 facts or recommendations. This is a captured-evidence assistant, not global web
@@ -29,18 +31,24 @@ scripts, cart click or purchase instruction is accepted. Missing selectors/text
 produce a visible failure rather than a success claim. Product/review extraction
 uses packaged bounded selectors; live retailer layouts still require acceptance.
 
-Mic is feature-detected and never auto-submits: edit the transcript before Ask.
-Browser recognition may use online services; failure keeps typed input usable.
-Read aloud uses an available `localService` voice; failure keeps the answer visible.
-Stop, a new question and tab/panel changes discard late answers/playback. Actual
-microphone/voice quality and device permissions have not been certified by builds.
+Start talking explicitly enables the disclosed voice/analysis session. Audio-only
+MediaRecorder capture goes to the authenticated backend's local Whisper model;
+final confident speech submits automatically. Replies are WAVs from the explicitly
+selected Windows or Inworld provider, played through Web Audio. The panel does not depend on browser speech recognition
+or its voice list. There is no automatic cloud speech fallback. See
+[local voice setup](../backend/README.md#local-voice-conversation) and
+[Inworld Aarav configuration](../backend/README.md#inworld-aarav-output).
+Stop, Interrupt, End, hidden documents and panel close discard stale work/audio
+and release microphone tracks. Recognition is off during playback. Test speaker
+plays a real reply without opening the microphone. Physical microphone permissions
+and accent/device quality still need acceptance on the intended device.
 
 Release renderers retain sandboxing and privileged IPC checks the main frame.
 Remote debugging is off unless a development port is explicitly configured.
 `SHOPPING_UNSAFE_DEV_SANDBOX=1` is an opt-in managed-host development workaround;
 it is ignored by packaged builds and is not a release configuration. The overlay's
 incorrect `BrowserWindow.getURL()` call was removed and native TypeScript now checks.
-WXT/MV3 packaging, offscreen VAD, rating-filter clicking and real-device/retailer
+Offscreen/background listening, rating-filter clicking and real-device/retailer
 acceptance remain separate work; they are not claimed as completed here.
 
 A modern, high-performance desktop browser with an adaptive AI assistant overlay and White-Box Execution timeline, built with Electron, React, and TypeScript.
@@ -75,7 +83,7 @@ Integration between the browser host and the AI engine occurs over structured HT
 - **Desktop Shell**: Electron 44 (Chromium `WebContentsView`, context isolation, sandboxed renderers)
 - **Frontend**: React 19, TypeScript, Tailwind CSS v4
 - **Build System**: Vite 8, esbuild, oxlint
-- **Remote Debugging**: Chrome DevTools Protocol (CDP) enabled on port `9222`
+- **Remote Debugging**: Off by default; an explicit development-only port is optional
 
 ---
 
@@ -160,9 +168,9 @@ reviewed confirmation DTO can create server-side mutation permission.
 `sendAiAudio` uploads bounded raw media with event/version headers.
 `synthesizeAiSpeech` returns a Blob and validated conversation version; the caller
 must recheck its active turn/version and stop stale playback on new input/cancel/logout.
-Without configured server speech, browser STT can send its edited transcript through
-`sendAiEvent`; normal text remains usable. No production provider, real retailer cart
-acceptance or native executor wiring is implied by the local SDK tests/build.
+The interactive panel uses the separate authenticated local voice endpoints. The
+versioned speech methods above remain SDK contracts for other clients. No production
+provider or real retailer cart acceptance is implied by local SDK tests/build.
 # Verified identity integration
 
 For an account-backed deployment, supply the selected login integration's secure
@@ -185,8 +193,10 @@ flag is enabled.
 
 ## Saarthi conversation and browser navigation
 
-The avatar opens one conversation panel for typed questions and edited speech
-transcripts. Up to 40 turns and explicit budget/RAM/storage/colour preferences stay
+The avatar opens a voice-only conversation surface and stays visible there while
+listening, thinking and speaking. The explicitly labelled Start talking action starts
+an opt-in session: greeting -> listening -> final transcript -> shared conversation
+and guarded navigation -> spoken reply -> listening again. Up to 40 turns and explicit budget/RAM/storage/colour preferences stay
 in app memory across page/tab changes. Clear resets that local memory. Non-product
 shopping dialogue uses the existing authenticated, versioned backend conversation;
 page content and model replies never enter the browser-command planner. Backend
@@ -206,11 +216,37 @@ again. Page-load events acknowledge navigation; failures/timeouts/Stop do not cl
 completion. Stop/tab/manual navigation cancels pending load listeners; pending
 result reads recheck document identity. No generated scripts/selectors, checkout,
 cart action or silent page-triggered navigation are accepted by this executor.
-Listening state follows recognition events and local read-aloud drives the avatar's
-speaking animation. Voice remains push-to-talk with editable transcripts; always-on
-VAD and general Hindi language understanding are not claimed.
+The session controller in `src/services/voiceConversation.ts` stops recognition while
+speaking, ignores interim/duplicate/low-confidence transcripts, fences obsolete task
+and audio callbacks, and bounds silence and provider timeouts. Interrupt and speak
+cancels current work/playback before listening again; End, Stop, panel close,
+permission withdrawal and hidden documents stop the session. The local backend
+processes input with Whisper; output uses the explicitly selected Windows or Inworld voice. Starting
+the app never starts recording. The system is half duplex: interruption during an
+answer uses the explicit button, not simultaneous always-listening barge-in.
 
-Verification: 43 client tests, TypeScript/Vite build, native TypeScript check and
+Verified search context supports `mujhe headphones chahiye` -> `Flipkart`, `haan`
+after a first-result question, `yeh nahi, doosra dikhao`, `yeh mehnga hai` -> `1500`,
+and `amazon par dikhao`. Context is bound to the verified tab/page, updated after
+successful receipts, cleared for unrelated/manual navigation, and reset with Clear.
+Ambiguous feedback asks a follow-up instead of guessing an action. Price feedback
+refines a search and the explicit budget; it does not prove a cheapest-price result.
+
+The current client suite has 105 passing checks, including local audio playback,
+late microphone-permission cancellation, speech segmentation, ASR punctuation,
+voice lifecycle, native tab restoration and feedback. An isolated Electron fixture
+also passes real generated audio -> MediaRecorder -> local Whisper -> two-step
+search -> spoken reply -> first result -> another result -> spoken Stop. All four
+output clips complete and every input track is stopped. Fixture pages and foreground
+focus are controlled; this does not certify physical microphone or retailer quality.
+The visible laptop app's Test speaker separately produced measurable Windows audio
+output. Missing local speech setup or device permission produces an explicit error.
+
+The desktop renderer restores the native tab list, current title/address and
+history flags after a renderer reload. It does not substitute the initial Google
+tab for an already-open retailer page. Conversation and voice consent still reset.
+
+Historical baseline verification: 43 client tests, TypeScript/Vite build, native TypeScript check and
 Electron bundle passed. A real Electron hidden-window smoke used intercepted HTTPS
 fixture pages and local PostgreSQL/API: avatar activation, greeting, search follow-up,
 foreground rejection, exact battery answer, Clear, two-turn backend conversation and
@@ -229,6 +265,11 @@ lasts only for this app process; browser speech has its own unchecked permission
 without either permission. Withdrawal stops local tasks and clears local memory.
 Clear alone does not erase server records.
 
+Desktop media permissions accept audio only from the focused assistant's main
+document. Camera, mixed/unspecified media, retailer frames and background requests
+are denied. Browser speech still requires its separate opt-in before recording;
+the build does not establish working device recognition or OS permission state.
+
 Delete stored shopping data has a second confirmation and preserves account/auth
 and quota metadata. It removes owned active-database shopping records and pending
 AI work, not backups, external-provider records or the identity-provider account.
@@ -243,6 +284,49 @@ adds bulk server scraping nor bypasses blocking/challenges. This remains a free
 desktop preview with paid plans/mobile/MV3 packaging outside this implementation.
 
 ## Separate navigation orchestration
+
+### Chrome MV3 build
+
+Run `npm ci`, then `npm run build:extension`. In Chrome's extension manager enable
+Developer mode, choose Load unpacked, and select `frontend/dist-extension`. Pin the
+Saarthi action and click it to open the shared conversation side panel. No Web Store
+publication is performed by this build. The generated folder is ignored by Git.
+
+Start the existing backend on `127.0.0.1:8000` with `AI_RUNTIME_ENABLED=true`;
+configure `AI_SEARCH_STORES` using the example environment for cross-store work.
+The packaged preview deliberately supports this loopback backend, not arbitrary
+user-entered remote endpoints. Real OIDC/model/speech deployment still needs its
+provider configuration and acceptance testing.
+
+The worker accepts RPC only from the exact packaged extension UI URL and extension
+identity. Retailer pages have no exposed bridge. Page reading uses isolated-world,
+document-bound packaged functions, only after analysis consent and on supported
+retailers. Microphone permission is separate. Host permissions are limited to the
+four supported retailer origins and the local backend; there is no all-URLs host
+permission, remote executable code, external messaging or cookie permission.
+
+Tokens and the bounded execution journal use trusted-context extension session
+storage. They survive worker suspension but are cleared with the browser session
+or extension reload. A pending result after a worker restart is refused rather than
+replayed. Automatic conversation continuation after panel/browser restart remains
+unimplemented; begin a fresh request and check outstanding work before continuing.
+
+Browser-level tests loaded the real MV3 worker and packaged UI in headless Chromium
+with intercepted retailer fixtures, a mock provider and real local API/PostgreSQL.
+They exercised product facts/highlighting, navigation, both store searches, usage
+and deletion. The UI was opened as an extension tab for automation. Actual toolbar
+side-panel layout, visible-window UX, microphone and live retailer/model acceptance
+remain separate checks. See Chrome's [side panel API](https://developer.chrome.com/docs/extensions/reference/api/sidePanel),
+[isolated scripting](https://developer.chrome.com/docs/extensions/reference/api/scripting),
+and [session storage](https://developer.chrome.com/docs/extensions/reference/api/storage).
+
+### Shared planner and executor
+
+PDP pricing is shared between Chrome and Electron. Explicit JSON-LD product/offer
+URLs must identify the open product on the same origin; related products and
+conflicting observations cannot supply its price or stock. Multiple anonymous
+products are ambiguous. Missing facts remain unknown, while explicit page metadata
+and the packaged main-price selectors can provide fallback observations.
 
 Navigation now has a separate planner/controller/executor path instead of the old
 single-command-only wiring. `NavigationOrchestrator` accepts a complete validated
@@ -282,6 +366,19 @@ checks foreground tab and unchanged document before returning capture IDs/timest
 The claimed-work consumer verifies the search load and rechecks the source after
 capture before submitting offers to the existing server ranking flow.
 
+The adapter also returns up to three visible, same-store product result links.
+The consumer may open at most three details across the entire work drain, with
+separate step IDs, an overall deadline and a source-document/focus check before
+each navigation. It recaptures identity and price from the destination rather than
+copying requested search details. Changed documents, Stop or failed loads prevent
+unverified receipts. Product detail evidence can replace the corresponding listing
+observation; missing fields remain unknown. No cart/login/purchase control is used.
+
+Market work requires explicit `AI_SEARCH_STORES` setup; a two-store opt-in example
+is in `backend/.env.example`. Startup rejects one-store, duplicate or untrusted
+origin configurations. Search task IDs are scoped to the unique search so separate
+users/conversations do not collide in the durable outbox.
+
 Search captures deliberately leave shipping and extra fees unknown, so they cannot
 establish a cheapest delivered total. This is a sample of structured page evidence,
 not exhaustive store coverage. Layouts without sufficient structured data remain
@@ -301,7 +398,7 @@ output is schema-checked and policy-checked again before entering the controller
 planner model; blank values reuse the current provider's configured model. Setting
 a name does not install or download it. Cloud fallback remains explicitly opt-in.
 
-Latest checks: 639 core tests, 182 backend tests and 64 client tests passed (885).
+Latest checks: 645 core tests, 199 backend tests and 105 client tests passed (949).
 TypeScript/Vite, native TypeScript and Electron bundles passed. The hidden Electron
 fixture smoke exercises real HTTPS-intercepted DOM/native loads and the local API: a
 three-step website/search/product journey, a separately planned backend goal, Stop

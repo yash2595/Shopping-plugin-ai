@@ -43,6 +43,14 @@ from app.schemas.runtime import (
     SpeechRequest,
     StartConversation,
 )
+from app.services.local_voice import (
+    SpeechRead,
+    TranscriptRead,
+    VoiceAudio,
+    VoiceStatus,
+    VoiceText,
+    local_voice,
+)
 from app.services.runtime_service import reject
 
 router = APIRouter(
@@ -56,6 +64,56 @@ router = APIRouter(
 
 def service(request: Request):
     return request.app.state.runtime_service
+
+
+def voice_service():
+    config = get_settings()
+    return local_voice(config.AI_LOCAL_VOICE_ENABLED, config.AI_LOCAL_STT_MODEL_PATH,
+                       config.AI_VOICE_OUTPUT_PROVIDER,
+                       config.INWORLD_API_KEY.get_secret_value() if config.INWORLD_API_KEY else "",
+                       config.INWORLD_VOICE_ID, config.INWORLD_VOICE_NAME, config.INWORLD_MODEL_ID)
+
+
+def admit_local_speech(db, owner):
+    from app.repositories.runtime_repo import utcnow
+
+    config = get_settings()
+    count = UsageRepository().increment_and_get_count(db, owner, utcnow().date(), "speech_daily")
+    if count > config.MAX_SPEECH_CALLS_PER_USER_PER_DAY:
+        db.rollback()
+        reject("SPEECH_RATE_LIMITED", 429)
+    db.commit()  # Audio inference never holds an authentication/quota transaction.
+
+
+@router.get("/voice/status", response_model=VoiceStatus)
+def voice_status(current: User = Depends(get_current_user), engine=Depends(voice_service)):
+    return engine.status()
+
+
+@router.post("/voice/transcribe", response_model=TranscriptRead)
+async def voice_transcribe(data: VoiceAudio, current: User = Depends(get_current_user),
+                           db: Session = Depends(get_db), engine=Depends(voice_service)):
+    if not engine.status().transcription_ready:
+        reject("LOCAL_TRANSCRIPTION_UNAVAILABLE", 503)
+    admit_local_speech(db, current.id)
+    try:
+        return await engine.run(engine.transcribe, data)
+    except ValueError:
+        reject("INVALID_LOCAL_AUDIO", 422)
+    except Exception:
+        reject("LOCAL_TRANSCRIPTION_FAILED", 503)
+
+
+@router.post("/voice/synthesize", response_model=SpeechRead)
+async def voice_synthesize(data: VoiceText, current: User = Depends(get_current_user),
+                          db: Session = Depends(get_db), engine=Depends(voice_service)):
+    if not engine.status().playback_ready:
+        reject("INWORLD_VOICE_NOT_CONFIGURED" if engine.status().output_provider == "inworld" else "LOCAL_PLAYBACK_UNAVAILABLE", 503)
+    admit_local_speech(db, current.id)
+    try:
+        return await engine.run(engine.synthesize, data)
+    except Exception:
+        reject("INWORLD_VOICE_FAILED_CHECK_KEY_OR_VOICE" if engine.status().output_provider == "inworld" else "LOCAL_PLAYBACK_FAILED", 503)
 
 
 @router.post("/navigation/plan", response_model=BrowserGoalPlan)

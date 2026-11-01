@@ -12,6 +12,24 @@ import {
 } from '../src/services/apiClient.ts'
 
 describe('ShoppingApiClient Integration Unit Tests', () => {
+  test('local voice uses authenticated bounded JSON through the packaged bridge', async () => {
+    const bodies: Record<string, unknown>[] = []
+    const client = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async (url, init) => {
+      assert.strictEqual(new Headers(init?.headers).get('Authorization'), 'Bearer existing')
+      bodies.push(JSON.parse(init?.body as string))
+      return String(url).endsWith('/transcribe') ? Response.json({ text: 'open flipkart', confidence: 0.9, processing: 'local' })
+        : Response.json({ audio_base64: 'audio', content_type: 'audio/wav' })
+    } })
+    const result = await client.transcribeLocalAudio(new Blob(['RIFFexample'], { type: 'audio/wav' }))
+    assert.equal(result.text, 'open flipkart')
+    assert.deepEqual(bodies[0], { audio_base64: btoa('RIFFexample'), content_type: 'audio/wav' })
+    await client.synthesizeLocalSpeech('Namaste')
+    assert.deepEqual(bodies[1], { text: 'Namaste' })
+    await assert.rejects(client.transcribeLocalAudio(new Blob(['video'], { type: 'video/webm' })))
+    await assert.rejects(client.transcribeLocalAudio(new Blob([new Uint8Array(180001)], { type: 'audio/webm' })))
+    await assert.rejects(client.synthesizeLocalSpeech('x'.repeat(221)))
+    assert.equal(bodies.length, 2)
+  })
   test('navigation planner receives direct user text and permitted tab IDs, never DOM', async () => {
     const client = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async (input, init) => {
       assert.ok(String(input).endsWith('/v1/ai/navigation/plan'))

@@ -7,6 +7,7 @@ node_modules
 dist
 dist-ssr
 dist-electron
+dist-extension
 
 # Electron runtime profiles and Chromium caches
 .electron-runtime

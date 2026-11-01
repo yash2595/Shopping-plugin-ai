@@ -145,7 +145,7 @@ def test_d1_history_daily_resolution_lowest_price_per_day_and_raw(
     # Day 1 (8 days ago): two prices 4800 and 4600 -> lowest is 4600
     # Day 2 (today): two prices 5200 and 5000 -> lowest is 5000
     now = datetime.now(timezone.utc)
-    eight_days_ago = now - timedelta(days=8)
+    eight_days_ago = now.replace(hour=6, minute=0, second=0, microsecond=0) - timedelta(days=8)
 
     db_session.add(
         PriceObservation(

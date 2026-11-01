@@ -6,20 +6,30 @@ with cart/purchase actions blocked. The existing desktop side panel now captures
 supported product specs/reviews and calls a stateless analysis API: exact-source
 answers, budget/RAM/storage/colour shortlists, multi-product comparisons and review
 excerpts. Highlight/scroll actions recheck native document identity and exact DOM
-text. Browser speech has editable transcripts and local-voice playback fallback.
+text. An opt-in voice-only avatar session submits final speech through a local
+Whisper model, plays automatically synthesized WAV replies and listens again.
+The panel has no chat composer. Inworld Aarav output is explicitly configurable on
+the backend; reply text then goes to Inworld while input stays on local Whisper.
+Detailed shoe requests collect model/size system and confirm the exact identity
+before visible store visits. Observed prices, match checks, offer terms and coverage
+appear in the panel. Interrupt/End stop the current session. See
+[local voice setup](backend/README.md#local-voice-conversation).
 An optional loopback Ollama route and explicit cloud fallback remain available for
-the durable runtime. WXT/MV3 packaging and real-device/retailer acceptance are
-still pending. See the [phase checklist](backend/README.md#latest-visual-architecture-phases).
+the durable runtime. The shared panel now also builds as a Chrome MV3 extension;
+real-device/retailer acceptance remains pending. See [Chrome setup](frontend/README.md#chrome-mv3-build)
+and the [phase checklist](backend/README.md#latest-visual-architecture-phases).
 
 Saarthi now opens a shared conversation from the avatar: shopping dialogue, explicit
 website/search commands, existing-tab navigation and bounded scrolling. Search
-clarifications and explicit preferences survive page changes. Supported retailer
+clarifications and explicit preferences survive page changes. Verified search
+context connects replies such as “haan”, “yeh nahi, doosra dikhao” and “yeh mehnga
+hai” -> “1500” to the next guarded step. Supported retailer
 results can be opened from observed product links, followed by source-based answers.
 See the [conversation/navigation implementation](frontend/README.md#saarthi-conversation-and-browser-navigation).
 
 The additional-considerations phase adds opt-in analysis/browser speech, confirmed
 stored-shopping-data erasure, daily usage visibility and private local diagnostics.
-Daily CI fixtures do not scrape retailer sites. Mobile, MV3 packaging and payment
+Daily CI fixtures do not scrape retailer sites. Mobile, store publication and payment
 launch remain separate tracks; see the [risk implementation record](backend/README.md#additional-considerations-implementation-on-29-october-2026).
 
 Navigation now runs through a separate bounded planner/controller/native-executor
@@ -43,7 +53,7 @@ are separate integration layers:
   confirmation/receipt APIs, deadline worker and speech transport live here.
 - Local container stack: API, migration job, deadline worker and private PostgreSQL;
   see [local container setup](backend/README.md#local-container-stack).
-- [`frontend/`](frontend/README.md): Electron browser UI/demo and API client.
+- [`frontend/`](frontend/README.md): shared Electron/Chrome MV3 panel and API client.
 
 The core is connected to public APIs and durable PostgreSQL state. The local HTTP
 demo uses deterministic providers and synthetic browser receipts; it does not launch

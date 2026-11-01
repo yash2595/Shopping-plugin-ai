@@ -8,6 +8,7 @@ from shopping_ai.browser import BrowserAction, BrowserTarget, CartSnapshot
 from shopping_ai.comparison import ComparisonResult
 from shopping_ai.market import MarketResult, Offer, ProductIdentity, SearchTask
 from shopping_ai.market_answers import MarketAnswer
+from shopping_ai.market_dialogue import MarketDraft
 from shopping_ai.models import Contract, Fact, Identifier, Money, ProductSnapshot
 
 Version = Annotated[int, Field(strict=True, ge=0)]
@@ -117,6 +118,7 @@ class SpeechRequest(Contract):
 
 
 class PublicReply(Contract):
+    market_draft: MarketDraft | None = None
     inference_fallback: Literal["deterministic", "cloud"] | None = None
     conversation_id: Identifier
     session_id: uuid.UUID
