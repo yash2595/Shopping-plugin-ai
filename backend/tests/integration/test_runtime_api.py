@@ -19,6 +19,47 @@ ORIGIN = "https://demo.shop.test"
 TARGET = {"tab_id": 7, "document_id": "document-1", "active": True, "window_focused": True}
 
 
+def test_restore_latest_is_owned_read_only_and_not_cached(api):
+    assert api.client.get('/v1/ai/conversations/latest').status_code == 401
+    restored = api.client.get('/v1/ai/conversations/latest', headers=api.headers)
+    assert restored.status_code == 200
+    assert restored.headers['Cache-Control'] == 'no-store'
+    assert restored.json()['conversation_id'] == api.conversation_id
+    token = api.client.post('/v1/auth/register').json()['access_token']
+    other = {'Authorization': 'Bearer ' + token}
+    assert api.client.get('/v1/ai/conversations/latest', headers=other).json() is None
+    stranger = Journey(api.client, other)
+    assert api.client.get('/v1/ai/conversations/latest', headers=other).json()['conversation_id'] == stranger.conversation_id
+    assert api.client.get('/v1/ai/conversations/latest', headers=api.headers).json() == restored.json()
+    assert api.client.get(api.base + '/work', headers=api.headers).json() == []
+
+
+def test_cloud_fallback_requires_this_request_opt_in_and_does_not_leak_to_next_request(api, monkeypatch):
+    from app.ai.runtime import LocalFirstProvider
+    from shopping_ai.providers.base import ProviderError
+    from shopping_ai.navigation import BrowserModelPlan, BrowserPlanStep
+
+    calls = []
+    class Offline:
+        async def plan_navigation(self, request):
+            raise ProviderError('MODEL_CONNECTION_ERROR')
+    class Cloud:
+        async def plan_navigation(self, request):
+            calls.append(request)
+            return BrowserModelPlan(status='ready', steps=(BrowserPlanStep(kind='search', site='amazon', query='headphones'),))
+    svc = api.client.app.state.runtime_service
+    monkeypatch.setattr(svc.settings, 'AI_RUNTIME_PROVIDER', 'local')
+    cloud = Cloud()
+    svc.runtime.conversation.orchestrator.ai.provider = LocalFirstProvider(Offline(), cloud, cloud, cloud, timeout=1, fallback_kind='cloud')
+    body = {'message': 'could you search headphones on amazon'}
+    for opt_in in [None, 'true', None, 'false', 'yes']:
+        headers = api.headers | ({'X-Shopping-Cloud-Opt-In': opt_in} if opt_in is not None else {})
+        response = api.client.post('/v1/ai/navigation/plan', json=body, headers=headers)
+        assert response.status_code == 200
+        assert response.json()['inference_fallback'] == ('cloud' if opt_in == 'true' else 'deterministic')
+    assert len(calls) == 1
+
+
 def test_local_voice_requires_authentication_and_never_silently_falls_back(api):
     from app.routers.runtime import voice_service
     from app.services.local_voice import VoiceStatus
@@ -234,7 +275,7 @@ class Journey:
 
 
 def test_inference_degradation_is_persisted_per_event_without_leaking_to_next_turn(api):
-    from shopping_ai.intents import BasicInterpreter, Meaning
+    from shopping_ai.intents import BasicInterpreter, Meaning, SocialReply
     from shopping_ai.market_dialogue import OfflineDetailInterpreter
     from shopping_ai.providers.base import ProviderError
     from shopping_ai.providers.mock import MockProvider
@@ -243,6 +284,11 @@ def test_inference_degradation_is_persisted_per_event_without_leaking_to_next_tu
 
     class Local:
         fail = True
+
+        async def converse(self, message, language, history):
+            if self.fail:
+                raise ProviderError("MODEL_CONNECTION_ERROR")
+            return SocialReply(text="Hello! How can I help?")
 
         async def interpret(self, message, awaiting):
             if self.fail:
@@ -852,6 +898,101 @@ def test_independent_market_conversations_each_receive_their_own_search_dispatch
     assert denied.status_code == 404
 
 
+@pytest.mark.parametrize('utterance,category,count', [
+    ('I need a phone under 20000', 'electronics', 4),
+    ('I need a blue shirt size M', 'fashion', 10),
+    ('I need a wooden chair for office', 'home', 6),
+    ('I need 5 kg atta', 'grocery', 3),
+    ('I need Atomic Habits book paperback', 'books', 3),
+    ('I need art supplies under 1000', 'other', 2),
+])
+def test_general_shopping_http_persists_optional_preferences_and_owned_pending_work(api, utterance, category, count):
+    from shopping_ai.market import india_store_catalogue
+
+    api.client.app.state.runtime_service.runtime.conversation.stores = india_store_catalogue()
+    api.event('text', utterance, target=TARGET, origin=ORIGIN)
+    assert api.last['market_draft']['mode'] == 'discovery'
+    assert not api.last['work_ids']
+    if not api.last['market_draft']['preferences_answered']:
+        api.event('text', 'no preference', target=TARGET, origin=ORIGIN)
+    saved = api.client.get(api.base, headers=api.headers).json()
+    assert saved['market_draft'] == api.last['market_draft']
+    api.event('text', 'confirm', target=TARGET, origin=ORIGIN)
+    result = api.last['market_result']
+    assert result['discovery']['category'] == category
+    assert result['requested_identity'] is None
+    assert not result['cheapest_offer_ids'] and not result['ranked']
+    assert len(api.last['work_ids']) == count
+    assert all(row['status'] == 'pending' for row in result['store_coverage'])
+    restored = api.client.get(api.base, headers=api.headers).json()
+    assert restored['market_result'] == result
+    other = {'Authorization': 'Bearer ' + api.client.post('/v1/auth/register').json()['access_token']}
+    assert api.client.get(api.base, headers=other).status_code == 404
+
+
+@pytest.mark.parametrize('utterance,followups,category,count,brand,budget', [
+    ('I need a phone', ['Samsung'], 'electronics', 4, 'Samsung', None),
+    ('find a yoga mat', ['no preference'], 'sports', 3, None, None),
+    ('I need a laptop 8 GB RAM under twenty thousand', [], 'electronics', 4, None, '20000'),
+    ('मुझे बीस हजार के अंदर फोन चाहिए', [], 'electronics', 4, None, '20000'),
+    ('मुझे बीस हजार तक फोन चाहिये', [], 'electronics', 4, None, '20000'),
+    ('I need a phone under Rs. 20,000.', [], 'electronics', 4, None, '20000'),
+])
+def test_general_voice_details_survive_confirmation_and_public_serialization(api, utterance, followups, category, count, brand, budget):
+    from shopping_ai.market import india_store_catalogue
+
+    api.client.app.state.runtime_service.runtime.conversation.stores = india_store_catalogue()
+    for text in [utterance, *followups]:
+        api.event('text', text, target=TARGET, origin=ORIGIN)
+        assert not api.last['work_ids']
+    api.event('text', 'confirm', target=TARGET, origin=ORIGIN)
+    result = api.last['market_result']
+    assert result['discovery']['category'] == category
+    assert result['discovery']['brand'] == brand
+    if brand:
+        assert brand.casefold() in result['discovery']['query'].casefold()
+    assert result['max_total'] == budget
+    assert len(api.last['work_ids']) == count
+    assert not result['cheapest_offer_ids']
+
+
+def test_discovery_receipts_never_promote_listing_prices_to_exact_cheapest(api):
+    from shopping_ai.market import india_store_catalogue
+
+    api.client.app.state.runtime_service.runtime.conversation.stores = india_store_catalogue()[:2]
+    api.event('text', 'I need art supplies under 1000', target=TARGET, origin=ORIGIN)
+    api.event('text', 'confirm', target=TARGET, origin=ORIGIN)
+    assert len(api.last['work_ids']) == 2
+    for index in range(2):
+        dispatch = api.last['work_ids'][0]
+        claim = api.post(f'/work/{dispatch}/claim', {
+            'claim_id': f'discovery-{index}', 'expected_version': api.last['version'],
+            'target': TARGET, 'origin': api.last['origin'],
+        }).json()
+        origin = ('https://www.amazon.in', 'https://www.flipkart.com')[index]
+        url = origin + ('/dp/B09V3KXJPB' if index == 0 else '/art-supplies/p/itm123abc')
+        captured_at = now()
+        api.post(f'/work/{dispatch}/receipts', {
+            'event_id': f'discovery-receipt-{index}', 'expected_version': api.last['version'],
+            'claim_token': claim['claim_token'], 'origin': origin,
+            'search': {'status': 'complete', 'target': TARGET, 'observed_at': captured_at, 'offers': [],
+                       'listings': [{'url': url, 'title': 'Synthetic art supply option', 'price': '700.00', 'currency': 'INR', 'observed_at': captured_at}]},
+        })
+    result = api.last['market_result']
+    assert len(result['unverified_listings']) == 2
+    assert not result['ranked'] and not result['cheapest_offer_ids']
+    assert 'Option 1: amazon in' in api.last['speech_text']
+    assert 'INR 700.00' in api.last['speech_text']
+    assert 'unverified' in api.last['speech_text']
+    api.event('text', 'something cheaper', target=TARGET, origin=api.last['origin'])
+    assert api.last['market_draft']['mode'] == 'discovery' and not api.last['work_ids']
+    api.event('text', 'budget 500', target=TARGET, origin=api.last['origin'])
+    assert api.last['market_draft']['budget'] == '500' and not api.last['work_ids']
+    api.event('text', 'confirm', target=TARGET, origin=api.last['origin'])
+    assert api.last['market_result']['max_total'] == '500'
+    assert len(api.last['work_ids']) == 2
+
+
 def test_spoken_shoe_intake_is_visible_and_confirmation_exposes_pending_store_coverage(api):
     from shopping_ai.market import Store
     runtime = api.client.app.state.runtime_service.runtime
@@ -870,6 +1011,43 @@ def test_spoken_shoe_intake_is_visible_and_confirmation_exposes_pending_store_co
     assert result["requested_identity"]["attributes"] == {"colour": "black", "size": "10", "size system": "UK"}
     assert [row["status"] for row in result["store_coverage"]] == ["pending", "pending"]
     assert not result["observed_offers"] and not result["cheapest_offer_ids"]
+
+
+def test_relevant_store_search_persists_seven_owned_tasks_and_unverified_listing(api, db_session):
+    from shopping_ai.market import india_store_catalogue
+    runtime = api.client.app.state.runtime_service.runtime
+    runtime.conversation.stores = india_store_catalogue()
+    api.event("text", "I need Puma black shoes size 10.", target=TARGET, origin=ORIGIN)
+    for message in ("Runner", "UK size 10", "The condition is new.", "201001", "Yes, confirm."):
+        api.event("text", message, target=TARGET, origin=ORIGIN)
+    rows = api.last['market_result']['store_coverage']
+    assert {row['store_id'] for row in rows} == {'amazon_in', 'flipkart', 'myntra', 'ajio', 'nykaa_fashion', 'tatacliq', 'puma_official'}
+    assert len(api.last['work_ids']) == 7 and all(row['status'] == 'pending' for row in rows)
+    task = api.last['work_ids'][0]
+    claim = api.post(f'/work/{task}/claim', {'claim_id': 'seven-store-probe', 'expected_version': api.last['version'], 'target': TARGET, 'origin': ORIGIN}).json()
+    captured_at = now()
+    api.post(f'/work/{task}/receipts', {'event_id': 'listing-probe', 'expected_version': api.last['version'], 'claim_token': claim['claim_token'], 'origin': 'https://www.amazon.in', 'search': {'status': 'blocked', 'target': TARGET, 'observed_at': captured_at, 'offers': [], 'listings': [{'url': 'https://www.amazon.in/dp/B09V3KXJPB', 'title': 'Observed Puma listing, size unknown', 'price': '2499.00', 'currency': 'INR', 'observed_at': captured_at}]}})
+    assert len(api.last['work_ids']) == 6
+    result = api.last['market_result']
+    assert result['unverified_listings'][0]['verification'] == 'identity_unverified'
+    assert result['unverified_listings'][0]['listing']['price'] == '2499.00'
+    assert not result['cheapest_offer_ids'] and not result['observed_offers']
+    # An older client omitting the new optional evidence field keeps the same
+    # persisted fingerprint; a retry must not conflict or dispatch again.
+    from app.schemas.runtime import Receipt
+    from app.services.runtime_service import digest
+    task = api.last['work_ids'][0]
+    origin = api.last['origin']
+    claim = api.post(f'/work/{task}/claim', {'claim_id': 'legacy-empty-listing', 'expected_version': api.last['version'], 'target': TARGET, 'origin': origin}).json()
+    payload = {'event_id': 'legacy-listing-replay', 'expected_version': api.last['version'], 'claim_token': claim['claim_token'], 'origin': origin, 'search': {'status': 'blocked', 'target': TARGET, 'observed_at': now(), 'offers': []}}
+    first = api.post(f'/work/{task}/receipts', payload).json()
+    raw = Receipt.model_validate(payload).model_dump(mode='json')
+    raw['search'].pop('listings', None)
+    raw.update(operation='receipt', dispatch_id=task)
+    event = db_session.get(AIEvent, (api.conversation_id, payload['event_id']))
+    assert event.payload_hash == digest(raw)
+    replay = api.post(f'/work/{task}/receipts', payload | {'search': payload['search'] | {'listings': []}}).json()
+    assert replay == first
 
 
 @pytest.mark.parametrize("second_blocked", [False, True])
@@ -1368,3 +1546,50 @@ def test_navigation_model_is_separate_quota_bound_and_cannot_invent_destinations
     assert response.json()["status"] == ("needs_input" if bad_plan else "ready")
     assert api.client.post("/v1/ai/navigation/plan", headers=api.headers, json=body).status_code == 429
     assert len(calls) == 1
+
+
+def test_personal_phone_priority_facts_discounts_and_legacy_listing_replay_are_durable(api, db_session):
+    from shopping_ai.market import india_store_catalogue
+    from app.schemas.runtime import Receipt
+    from app.services.runtime_service import digest
+    api.client.app.state.runtime_service.runtime.conversation.stores = india_store_catalogue()
+    api.event("text", "MUJHE 20K KW ANDAR EK ACHA PHONE SUGGEST KROO JISKAA DAMERA QUALITY ACHA HO", target=TARGET, origin=ORIGIN)
+    assert api.last["market_draft"]["budget"] == "20000"
+    assert "priority_camera" in api.last["market_draft"]["attributes"]
+    api.event("text", "confirm", target=TARGET, origin=ORIGIN)
+    tasks = list(api.last["work_ids"])
+    assert len(tasks) == 4 and api.last["market_result"]["discovery"]
+    for index, task in enumerate(tasks):
+        origin = api.last["origin"]
+        claim = api.post(f"/work/{task}/claim", {"claim_id": f"personal-{index}", "expected_version": api.last["version"], "target": TARGET, "origin": origin}).json()
+        store_origin = claim["work"]["store"]["origin"]
+        observed = now()
+        details = {"document_id": f"product-{index}", "specs": {"Primary Camera": "50 MP with OIS"}, "review_snippets": ["Camera is sharp in daylight but blurry at night."], "offer_terms": ["10% cashback on eligible ABC cards; maximum INR 1000; minimum purchase INR 15000."], "list_price": "21999.00", "in_stock": True}
+        listing = {"url": store_origin + f"/product/{index}", "title": f"Synthetic camera phone {index}", "price": "18999.00", "currency": "INR", "observed_at": observed}
+        if index == 0:
+            listing["details"] = details
+        payload = {"event_id": f"personal-receipt-{index}", "expected_version": api.last["version"], "claim_token": claim["claim_token"], "origin": store_origin,
+            "search": {"status": "complete", "target": TARGET, "observed_at": observed, "offers": [], "listings": [listing]}}
+        response = api.post(f"/work/{task}/receipts", payload)
+        if index == 1:
+            # Simulate the stored fingerprint from a pre-details client.
+            raw = Receipt.model_validate(payload).model_dump(mode="json")
+            for value in raw["search"]["listings"]: value.pop("details", None)
+            raw.update(operation="receipt", dispatch_id=task)
+            row = db_session.get(AIEvent, (api.conversation_id, payload["event_id"]))
+            row.payload_hash = digest(raw)
+            db_session.commit()
+            replay = api.post(f"/work/{task}/receipts", payload | {"search": payload["search"] | {"listings": [listing | {"details": None}]}})
+            assert replay.headers["Idempotent-Replay"] == "true" and replay.json() == response.json()
+    result = api.last["market_result"]
+    assert result["recommendations"][0]["priority_evidence"] == ["Primary Camera: 50 MP with OIS"]
+    assert result["recommendations"][0]["advertised_saving"] == "3000.00"
+    assert not result["cheapest_offer_ids"] and not api.last["work_ids"]
+    restored = api.client.get(api.base, headers=api.headers).json()
+    assert restored["market_result"]["recommendations"] == result["recommendations"]
+    api.event("text", "offers discount kya hai", target=TARGET, origin=api.last["origin"])
+    assert "10% cashback" in api.last["message"] and "not deducted" in api.last["speech_text"]
+    assert api.last["market_answer"]["source_listings"][0]["listing"]["price"] == "18999.00"
+    api.event("text", "selfies", target=TARGET, origin=api.last["origin"])
+    assert "priority_camera_selfies" in api.last["market_draft"]["attributes"]
+    assert api.last["market_draft"]["budget"] == "20000" and not api.last["work_ids"]

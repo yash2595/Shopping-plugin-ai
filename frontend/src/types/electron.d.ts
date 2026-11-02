@@ -71,7 +71,7 @@ export interface ElectronAPI {
   getAuthToken: () => Promise<string | null>
   setAuthToken: (token: string) => Promise<boolean>
   clearAuthToken: () => Promise<boolean>
-  extractSearchOffers: (tabId: string) => Promise<{ success: boolean; document_id?: string; offers?: Record<string, unknown>[]; candidates?: string[] }>
+  extractSearchOffers: (tabId: string) => Promise<{ success: boolean; document_id?: string; offers?: Record<string, unknown>[]; candidates?: string[]; listings?: import('../utils/offerExtractor').ShoppingListing[] }>
   extractPageSnapshot: (tabId?: string) => Promise<{
     success: boolean
     snapshot?: {
@@ -82,6 +82,9 @@ export interface ElectronAPI {
       price: string
       currency: string
       availability: string
+      offer_terms?: string[]
+      list_price?: string | null
+      list_price_currency?: string | null
       captured_at: string
         document_id: string
         specs: Record<string, string>
@@ -91,7 +94,7 @@ export interface ElectronAPI {
   }>
     requestBackend: (data: { url: string; method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; headers: Record<string, string>; body: string }>
     showAnalysisEvidence: (data: { skill: string; document_id: string; source_url: string;
-      spec_key?: string | null; review_id?: string | null; expected_text: string }) => Promise<{ success: boolean; error?: string }>
+      spec_key?: string | null; review_id?: string | null; expected_text: string; rating?: number }) => Promise<{ success: boolean; error?: string; message?: string }>
 }
 
 declare global {

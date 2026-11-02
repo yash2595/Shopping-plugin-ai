@@ -6,7 +6,7 @@ from typing import Annotated, Literal
 from pydantic import AwareDatetime, Field, field_validator
 from shopping_ai.browser import BrowserAction, BrowserTarget, CartSnapshot
 from shopping_ai.comparison import ComparisonResult
-from shopping_ai.market import MarketResult, Offer, ProductIdentity, SearchTask
+from shopping_ai.market import Listing, MarketResult, Offer, ProductIdentity, SearchTask
 from shopping_ai.market_answers import MarketAnswer
 from shopping_ai.market_dialogue import MarketDraft
 from shopping_ai.models import Contract, Fact, Identifier, Money, ProductSnapshot
@@ -92,6 +92,7 @@ class SearchObservation(Contract):
     target: BrowserTarget
     observed_at: AwareDatetime
     offers: tuple[Offer, ...] = Field(default=(), max_length=20)
+    listings: tuple[Listing, ...] = Field(default=(), max_length=3)
 
 
 class NavigationObservation(Contract):
@@ -143,7 +144,7 @@ class PublicReply(Contract):
     comparison: ComparisonResult | None = None
     market_result: MarketResult | None = None
     market_answer: MarketAnswer | None = None
-    work_ids: tuple[Identifier, ...] = Field(default=(), max_length=8)
+    work_ids: tuple[Identifier, ...] = Field(default=(), max_length=32)
     origin: str | None = None
     speech_available: bool = False
 

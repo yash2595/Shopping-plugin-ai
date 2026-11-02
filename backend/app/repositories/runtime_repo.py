@@ -3,10 +3,11 @@
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from app.models.session import AIConversation, AIDispatch, AIEvent
-from app.models.session import Session as ChatSession
 from sqlalchemy import delete, select, update
 from sqlalchemy.dialects.postgresql import insert
+
+from app.models.session import AIConversation, AIDispatch, AIEvent
+from app.models.session import Session as ChatSession
 
 
 def utcnow():
@@ -14,8 +15,25 @@ def utcnow():
 
 
 class RuntimeRepository:
+    def latest_conversation(self, db, owner):
+        return db.scalar(
+            select(AIConversation)
+            .join(
+                ChatSession,
+                (ChatSession.id == AIConversation.session_id)
+                & (ChatSession.user_id == AIConversation.user_id),
+            )
+            .where(AIConversation.user_id == owner, ChatSession.user_id == owner)
+            .order_by(
+                AIConversation.updated_at.desc(), AIConversation.conversation_id.desc()
+            )
+            .limit(1)
+        )
+
     def session(self, db, owner, session_id, *, lock=False, skip_locked=False):
-        stmt = select(ChatSession).where(ChatSession.user_id == owner, ChatSession.id == session_id)
+        stmt = select(ChatSession).where(
+            ChatSession.user_id == owner, ChatSession.id == session_id
+        )
         if lock:
             stmt = stmt.with_for_update(skip_locked=skip_locked)
         return db.scalar(stmt)
@@ -51,7 +69,15 @@ class RuntimeRepository:
         return db.scalar(stmt.with_for_update() if lock else stmt)
 
     def admit(
-        self, db, owner, session_id, conversation_id, event_id, payload_hash, version, seconds
+        self,
+        db,
+        owner,
+        session_id,
+        conversation_id,
+        event_id,
+        payload_hash,
+        version,
+        seconds,
     ):
         token = uuid.uuid4()
         row = db.scalar(
@@ -83,7 +109,9 @@ class RuntimeRepository:
                 AIEvent.status == "processing",
                 AIEvent.lease_until <= utcnow(),
             )
-            .values(lease_token=token, lease_until=utcnow() + timedelta(seconds=seconds))
+            .values(
+                lease_token=token, lease_until=utcnow() + timedelta(seconds=seconds)
+            )
             .returning(AIEvent.event_id)
         )
         return token if value is not None else None
@@ -151,16 +179,25 @@ class RuntimeRepository:
 
     def reconcile_outbox(self, db, principal, state, origin, proposals, constraints):
         """Called after checkpoint CAS, in the same transaction as the saved reply."""
-        owner, session_id = uuid.UUID(principal.owner_id), uuid.UUID(principal.session_id)
+        owner, session_id = (
+            uuid.UUID(principal.owner_id),
+            uuid.UUID(principal.session_id),
+        )
         live = set()
-        if state.active_run and state.active_run.pending and state.active_run.status != "cancelled":
+        if (
+            state.active_run
+            and state.active_run.pending
+            and state.active_run.status != "cancelled"
+        ):
             live.add(state.active_run.pending.action_id)
         if state.pending_navigation:
             live.add(state.pending_navigation.action_id)
         if state.active_market:
             completed = {r.task_id for r in state.active_market.receipts}
             live.update(
-                task.task_id for task in state.active_market.tasks if task.task_id not in completed
+                task.task_id
+                for task in state.active_market.tasks
+                if task.task_id not in completed
             )
         stmt = update(AIDispatch).where(
             AIDispatch.user_id == owner,

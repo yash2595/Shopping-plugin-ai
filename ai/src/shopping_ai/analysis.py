@@ -46,7 +46,7 @@ class AnalysisRequest(Contract):
     selected_product_id: Identifier | None = None
     currency: Annotated[str, Field(pattern=r"^[A-Z]{3}$")] = "INR"
     required_specs: dict[Annotated[str, Field(min_length=1, max_length=80)], ShortText] = Field(
-        default_factory=dict, max_length=8
+        default_factory=dict, max_length=20
     )
     language: Literal["en", "hi-Latn"] = "hi-Latn"
 

@@ -275,7 +275,8 @@ def normalise_browser_message(message: str) -> str:
         .replace("फ्लिपकार्ट", "flipkart")
         .replace("गूगल", "google")
     )
-    return re.sub(r"^(please|bhai|saarthi)[, ]+", "", text).strip()
+    text = re.sub(r"^(please|bhai|saarthi)[, ]+", "", text).strip()
+    return re.sub(r"[,.!?।]+$", "", text) if not re.search(r"https?://", text) else text
 
 
 def public_browser_url(value: str) -> bool:
@@ -306,24 +307,47 @@ def public_browser_url(value: str) -> bool:
                 re.I,
             ):
                 return False
-        return (
-            re.search(
-                r"/(cart|checkout|payment|buy|order|logout|delete)(?:[/?-]|$)", url.path, re.I
+        if re.search(
+            r"/(cart|checkout|payment|account|login|signin|order|logout|delete)(?:[/?-]|$)",
+            url.path,
+            re.I,
+        ):
+            return False
+        if re.search(r"/buy(?:[/?-]|$)", url.path, re.I):
+            return url.hostname in {"myntra.com", "www.myntra.com"} and bool(
+                re.fullmatch(r"/[^?#]+/\d{5,}/buy/?", url.path)
             )
-            is None
-        )
+        return True
     except ValueError:
         return False
 
 
 def browser_goal_is_unsafe(message: str) -> bool:
+    from shopping_ai.intents import has_explicit_negation
+
     text = normalise_browser_message(message)
-    return bool(
+    # A verified public product URL ending in /buy (Myntra's PDP convention)
+    # is not an instruction to purchase. The surrounding user command still is.
+    text = re.sub(
+        r"https://[^\s]+",
+        lambda match: "" if public_browser_url(match[0]) else match[0],
+        text,
+    )
+    return has_explicit_negation(text) or bool(
         re.search(
-            r"\b(buy|purchase|checkout|payment|pay|login|delete|add to cart|do not|dont|"
-            r"don't|mat|nahi)\b|नहीं|मत|खरीद",
+            r"\b(buy|purchase|checkout|payment|pay|login|delete|add to cart)\b|खरीद",
             text,
         )
+    )
+
+
+def _browser_goal_pieces(text: str) -> list[str]:
+    # Split command conjunctions, preserving query phrases such as black and white.
+    return re.split(
+        r"\s*(?:;|\band then\b|\bthen\b|\baur phir\b|\bphir\b|और फिर|\s+और\s+|"
+        r"\s+aur\s+|\band\s+(?=(?:open|visit|go|navigate|search|find|scroll|reload|"
+        r"refresh|back|forward|switch)\b))\s*",
+        text,
     )
 
 
@@ -338,6 +362,17 @@ def validate_browser_plan(
         return BrowserGoalPlan(status="needs_input", processing=processing)
     text = normalise_browser_message(request.message)
     site_text = re.sub(r"https://[^\s]+", " ", text)
+    pieces = _browser_goal_pieces(text)
+    if (
+        len(pieces) > 8
+        or any(not piece for piece in pieces)
+        or len(candidate.steps) < len(pieces)
+        or (
+            re.search(r"\b(search|find|dhundo|dhoondo|talasho)\b|सर्च|खोजो", site_text)
+            and not any(step.kind == "search" for step in candidate.steps)
+        )
+    ):
+        return BrowserGoalPlan(status="needs_input", processing=processing)
     named = {name for name in BROWSER_SITES if re.search(rf"\b{name}\b", site_text)}
     permitted_sites = named or ({request.current_site} if request.current_site else set())
     literals = {match.rstrip(".,!?") for match in re.findall(r"https://[^\s]+", request.message)}
@@ -382,14 +417,13 @@ def plan_browser_goal(request: BrowserPlanRequest) -> BrowserGoalPlan:
     text = normalise_browser_message(request.message)
     if browser_goal_is_unsafe(text):
         return BrowserGoalPlan(status="needs_input")
-    pieces = re.split(
-        r"\s*(?:;|\band then\b|\bthen\b|\baur phir\b|\bphir\b|और फिर|\s+और\s+|\s+aur\s+)\s*", text
-    )
+    pieces = _browser_goal_pieces(text)
     if len(pieces) > 8 or any(not item for item in pieces):
         return BrowserGoalPlan(status="needs_input")
     steps = []
     site = request.current_site
     for piece in pieces:
+        piece = normalise_browser_message(piece)
         direct = {
             "back": "back",
             "go back": "back",
@@ -427,14 +461,20 @@ def plan_browser_goal(request: BrowserPlanRequest) -> BrowserGoalPlan:
             site = next((name for name, address in BROWSER_SITES.items() if url == address), site)
             continue
         found = re.fullmatch(
-            r"(?:search|find|dhundo|dhoondo) (.+?)(?: (?:on|par|pe) (amazon|flipkart|google))?",
+            r"(?:search|find|dhundo|dhoondo|talasho) (.+?)"
+            r"(?: (?:on|par|pe|per) (amazon|flipkart|google))?",
             piece,
         )
         reverse = re.fullmatch(
-            r"(?:mujhe )?(amazon|flipkart|google) (?:pe|par|पर) (.+?) "
-            r"(?:search karo|dhundo|dhoondo|dikhado|dikhao|सर्च करो|खोजो)",
+            r"(?:mujhe )?(amazon|flipkart|google) (?:pe|par|per|on|पर) (.+?) "
+            r"(?:search(?: karo)?|dhundo|dhoondo|dikhado|dikhao|सर्च करो|खोजो)",
             piece,
         )
+        contextual = re.fullmatch(
+            r"(.+?) (?:search karo|dhundo|dhoondo|talasho|सर्च करो|खोजो)", piece
+        )
+        if not found and not reverse and contextual and site:
+            found = re.fullmatch(r"(.+?)(?: (amazon|flipkart|google))?", contextual[1])
         if found or reverse:
             query = found[1] if found else reverse[2]
             selected = (found[2] or site) if found else reverse[1]

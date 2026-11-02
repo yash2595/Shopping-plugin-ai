@@ -8,7 +8,7 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from shopping_ai.config import AIConfig
-from shopping_ai.market import MarketResult, MarketSearch, Offer, rank_offers
+from shopping_ai.market import MarketResult, MarketSearch, Offer, StoreListing, rank_offers
 from shopping_ai.models import Contract, Identifier
 
 MarketQuestion = Literal["coverage", "exclusions", "costs", "savings", "comparison", "availability"]
@@ -18,6 +18,10 @@ REASONS = {
         "observed cost total budget se zyada hai",
     ),
     "identity_mismatch": ("model/variant does not match", "model/variant match nahi karta"),
+    "identity_not_selected": (
+        "no exact product/variant selected",
+        "exact product/variant select nahi hua",
+    ),
     "currency_mismatch": (
         "currency differs; no conversion",
         "currency alag hai; conversion nahi ki",
@@ -41,6 +45,7 @@ class MarketAnswer(Contract):
     message: Annotated[str, Field(min_length=1, max_length=8000)]
     speech_text: Annotated[str, Field(min_length=1, max_length=1500)]
     source_offers: tuple[Offer, ...] = Field(default_factory=tuple, max_length=5)
+    source_listings: tuple[StoreListing, ...] = Field(default_factory=tuple, max_length=3)
     savings_amount: Annotated[Decimal, Field(ge=0, allow_inf_nan=False)] | None = None
 
     @model_validator(mode="after")
@@ -89,7 +94,52 @@ def answer_market(
     sources = ()
     status = "answered"
     savings = None
-    if question in {"savings", "comparison"}:
+    listing_sources = ()
+    if question == "costs" and state.discovery is not None and offer_id is None:
+        listing_sources = tuple(
+            item for item in result.unverified_listings if item.listing.details is not None
+        )[:3]
+        rows = []
+        spoken_rows = []
+        for item in listing_sources:
+            listing = item.listing
+            label = (
+                f"{item.store_id}: {listing.title[:80]}, {listing.currency} {listing.price:.2f}."
+            )
+            terms = listing.details.offer_terms
+            rows.append(
+                label
+                + "\n"
+                + ("\n".join(terms[:2]) if terms else "No public promotion wording captured.")
+            )
+            if len(spoken_rows) < 2:
+                first = next((term for term in terms if len(term) <= 240), None)
+                spoken_rows.append(
+                    label
+                    + " "
+                    + (
+                        first or "Captured promotion wording is on screen."
+                        if terms
+                        else "No public promotion wording was captured."
+                    )
+                )
+        limit = (
+            " Bank/card/coupon eligibility aur delivery charges verify nahi hue. "
+            "Conditional discount price se nahi ghataya hai; checkout saving guarantee nahi hai."
+            if hi
+            else " Bank/card/coupon eligibility and delivery costs are unverified. "
+            "Conditional discounts are not deducted; checkout savings are not guaranteed."
+        )
+        if not rows:
+            status = "needs_input"
+            rows = [
+                "Fresh product-page offer evidence is missing. Ask to refresh prices; "
+                "I will not invent a discount."
+            ]
+            spoken_rows = rows
+        message = "\n".join(rows) + limit
+        speech = " ".join(spoken_rows) + limit
+    elif question in {"savings", "comparison"}:
         ranked = result.ranked
         lower = ranked[0] if ranked else None
         higher = next(
@@ -196,6 +246,7 @@ def answer_market(
             offer
             for offer in offers.values()
             if (offer_id is None or offer.offer_id == offer_id)
+            and state.identity is not None
             and state.identity.matches(offer.identity)
             and 0 <= (now - offer.observed_at).total_seconds() <= config.max_snapshot_age_seconds
             and offer.observed_at >= state.created_at
@@ -285,5 +336,6 @@ def answer_market(
         message=message,
         speech_text=speech,
         source_offers=sources,
+        source_listings=listing_sources,
         savings_amount=savings,
     )

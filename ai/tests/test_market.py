@@ -7,14 +7,134 @@ import pytest
 from shopping_ai.config import AIConfig
 from shopping_ai.intents import BasicInterpreter
 from shopping_ai.market import (
+    DiscoveryRequest,
+    Listing,
     Offer,
     ProductIdentity,
     SearchReceipt,
     Store,
     accept_search_receipt,
+    india_store_catalogue,
     plan_search,
     rank_offers,
 )
+
+
+@pytest.mark.parametrize(
+    "brand,attributes,expected",
+    [
+        (
+            "Puma",
+            {"colour": "black", "size": "10", "size system": "UK"},
+            {
+                "amazon_in",
+                "flipkart",
+                "myntra",
+                "ajio",
+                "nykaa_fashion",
+                "tatacliq",
+                "puma_official",
+            },
+        ),
+        ("Sony", {"colour": "black"}, {"amazon_in", "flipkart", "croma", "reliance_digital"}),
+        ("Maybelline", {"shade": "red"}, {"amazon_in", "flipkart", "nykaa"}),
+    ],
+)
+def test_relevant_catalogue_selects_category_and_matching_official_brand(
+    now, brand, attributes, expected
+):
+    state = plan_search(
+        search_id="coverage",
+        owner_id="owner",
+        session_id="session",
+        identity=ProductIdentity(brand=brand, model="Exact Model", attributes=attributes),
+        currency="INR",
+        delivery_context="201001",
+        stores=india_store_catalogue(),
+        now=now,
+        timeout_seconds=600,
+    )
+    assert {task.store.store_id for task in state.tasks} == expected
+    assert all(task.visible and task.deadline_at == state.deadline_at for task in state.tasks)
+    myntra = next((task for task in state.tasks if task.store.store_id == "myntra"), None)
+    if myntra:
+        assert "/puma-exact-model-black-10-uk?rawQuery=" in myntra.url
+
+
+def test_unverified_listing_is_visible_but_cannot_win_a_price_comparison(now):
+    state = plan(now)
+    first = receipt(state, 0, now)
+    state = accept(state, first)
+    observed = SearchReceipt(
+        search_id=state.search_id,
+        owner_id=state.owner_id,
+        session_id=state.session_id,
+        task_id=state.tasks[1].task_id,
+        delivery_context=state.delivery_context,
+        status="blocked",
+        listings=(
+            Listing(
+                url="https://b.example/product/2",
+                title="Phone listing, size not established",
+                price="1.00",
+                currency="INR",
+                observed_at=now,
+            ),
+        ),
+    )
+    result = rank_offers(accept(state, observed), now=now, config=AIConfig())
+    assert len(result.unverified_listings) == 1
+    assert result.unverified_listings[0].verification == "identity_unverified"
+    assert not result.cheapest_offer_ids and result.status == "partial"
+    assert all(item.offer.price != Decimal("1") for item in result.ranked)
+
+
+def test_discovery_never_turns_a_fully_described_option_into_a_selected_exact_product(now):
+    state = plan_search(
+        search_id="discovery",
+        owner_id="owner1",
+        session_id="session1",
+        identity=None,
+        discovery=DiscoveryRequest(query="phone", category="electronics"),
+        currency="INR",
+        delivery_context="delivery not specified",
+        stores=tuple(task.store for task in plan(now).tasks),
+        now=now,
+    )
+    state = accept(state, receipt(state, 0, now))
+    state = accept(state, receipt(state, 1, now))
+    result = rank_offers(state, now=now, config=AIConfig())
+    assert result.requested_identity is None and result.discovery.query == "phone"
+    assert not result.ranked and not result.cheapest_offer_ids
+    assert all("identity_not_selected" in item.reasons for item in result.observed_offers)
+
+
+@pytest.mark.parametrize(
+    "patch", [{"url": "https://evil.test/item"}, {"observed_at": "2099-01-01T00:00:00Z"}]
+)
+def test_listing_receipts_reject_foreign_origin_or_future_evidence(now, patch):
+    state = plan(now)
+    listing = Listing.model_validate(
+        dict(
+            url="https://a.example/product/1",
+            title="Observed listing",
+            price="100",
+            currency="INR",
+            observed_at=now,
+        )
+        | patch
+    )
+    item = SearchReceipt(
+        search_id=state.search_id,
+        owner_id=state.owner_id,
+        session_id=state.session_id,
+        task_id=state.tasks[0].task_id,
+        delivery_context=state.delivery_context,
+        status="blocked",
+        listings=(listing,),
+    )
+    with pytest.raises(ValueError):
+        accept(state, item)
 
 
 def identity(**updates):
@@ -1023,3 +1143,119 @@ def test_model_cannot_refresh_from_an_unrelated_or_negated_message(now):
     )
     assert rejected.status == "needs_input" and not rejected.search_tasks
     assert rejected.state.active_market.search_id == pending.state.active_market.search_id
+
+
+def personal_search(
+    now, *, details=True, price="18999", stock=True, currency="INR", observed_at=None
+):
+    from shopping_ai.market import ListingDetails
+
+    state = plan_search(
+        search_id="personal",
+        owner_id="owner1",
+        session_id="session1",
+        identity=None,
+        discovery=DiscoveryRequest(
+            query="phone", category="electronics", preferences={"priority_camera": "camera quality"}
+        ),
+        max_total="20000",
+        currency="INR",
+        delivery_context="delivery not specified",
+        stores=tuple(task.store for task in plan(now).tasks),
+        now=now,
+    )
+    facts = (
+        ListingDetails(
+            document_id="observed-document",
+            specs={"Primary Camera": "50MP with OIS", "Battery": "5000 mAh"},
+            review_snippets=("Camera is good in daylight but blurry at night.",),
+            offer_terms=(
+                "10% cashback on eligible ABC credit cards, maximum INR 1000; "
+                "minimum purchase INR 15000.",
+            ),
+            list_price="21999",
+            in_stock=stock,
+        )
+        if details
+        else None
+    )
+    listing = Listing(
+        url="https://a.example/product/camera-phone",
+        title="Captured camera phone",
+        price=price,
+        currency=currency,
+        observed_at=observed_at or now,
+        details=facts,
+    )
+    item = SearchReceipt(
+        search_id=state.search_id,
+        owner_id=state.owner_id,
+        session_id=state.session_id,
+        task_id=state.tasks[0].task_id,
+        delivery_context=state.delivery_context,
+        status="complete",
+        listings=(listing,),
+    )
+    return accept(state, item)
+
+
+def test_personal_camera_pick_quotes_facts_budget_tradeoffs_and_observed_list_difference(now):
+    result = rank_offers(personal_search(now), now=now, config=AIConfig(), language="hi-Latn")
+    assert not result.cheapest_offer_ids and not result.ranked
+    assert len(result.recommendations) == 1
+    pick = result.recommendations[0]
+    assert pick.option_number == 1 and pick.source == result.unverified_listings[0]
+    assert pick.priority_evidence == ("Primary Camera: 50MP with OIS",)
+    assert any("blurry at night" in warning for warning in pick.tradeoffs)
+    assert pick.advertised_saving == 3000
+    assert pick.source.listing.price == 18999
+    assert "camera" in result.preference_summary and "20000" in result.preference_summary
+    assert "10% cashback" in result.speech_text
+    assert "eligibility" in result.speech_text and "verify" in result.speech_text
+    with pytest.raises(ValueError):
+        pick.model_copy(
+            update={"priority_evidence": ("Best camera in India",)}
+        ).__class__.model_validate(
+            pick.model_dump() | {"priority_evidence": ("Best camera in India",)}
+        )
+    with pytest.raises(ValueError):
+        type(pick).model_validate(pick.model_dump() | {"advertised_saving": "4000"})
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"price": "20001"},
+        {"price": "0"},
+        {"stock": False},
+        {"currency": "USD"},
+        {"details": False},
+    ],
+)
+def test_personal_picks_never_promote_unobserved_unavailable_overbudget_or_wrong_currency(
+    now, changes
+):
+    result = rank_offers(personal_search(now, **changes), now=now, config=AIConfig())
+    assert not result.recommendations and not result.cheapest_offer_ids
+
+
+def test_expired_personal_facts_and_discounts_are_not_reused(now):
+    state = personal_search(now)
+    result = rank_offers(state, now=now + timedelta(seconds=601), config=AIConfig())
+    assert not result.recommendations and not result.unverified_listings
+
+
+def test_discovery_offer_question_uses_observed_conditions_without_deducting_discount(now):
+    from shopping_ai.market_answers import answer_market
+
+    state = personal_search(now)
+    _, answer = answer_market(state, "costs", now=now, config=AIConfig(), language="en")
+    assert answer.status == "answered" and answer.savings_amount is None
+    assert len(answer.source_listings) == 1 and not answer.source_offers
+    assert "10% cashback" in answer.message and "maximum INR 1000" in answer.message
+    assert "18999" in answer.message and "17999" not in answer.message
+    assert "not deducted" in answer.speech_text
+    _, expired = answer_market(
+        state, "costs", now=now + timedelta(seconds=601), config=AIConfig(), language="en"
+    )
+    assert expired.status == "needs_input" and not expired.source_listings

@@ -1,8 +1,92 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { transformSync } from 'esbuild'
 import { createExtensionController, trustedPanel } from '../extension/worker.ts'
 import { captureProduct } from '../extension/capture.ts'
-import { readProductPricing } from '../src/utils/offerExtractor.ts'
+import { readProductPricing, filterRenderedReviews } from '../src/utils/offerExtractor.ts'
+
+test('manual tab changes pause the existing panel instead of reloading and losing shopping memory', () => {
+  const source = readFileSync(new URL('../extension/sidepanel.tsx', import.meta.url), 'utf8')
+  const a = source.indexOf('  chrome.tabs.onActivated.addListener'), b = source.indexOf('  createRoot(', a)
+  const code = transformSync(source.slice(a, b), { loader: 'tsx' }).code
+  const listeners: Record<string, (...args: any[]) => void> = {}, events: string[] = []
+  const makeEvent = (name: string) => ({ addListener: (callback: (...args: any[]) => void) => { listeners[name] = callback } })
+  new Function('chrome', 'window', 'expectedSwitch', code)(
+    { tabs: { onActivated: makeEvent('active'), onRemoved: makeEvent('removed'), onCreated: makeEvent('created') } },
+    { dispatchEvent: (event: Event) => events.push(event.type) }, 9,
+  )
+  listeners.active({ tabId: 9 })
+  assert.deepEqual(events, [])
+  listeners.active({ tabId: 7 }); listeners.removed(); listeners.created()
+  assert.deepEqual(events, ['saarthi:browser-context-changed', 'saarthi:browser-context-changed', 'saarthi:browser-tabs-changed'])
+})
+
+test('a tab switch rechecks the document after metadata waits before any browser effect', async () => {
+  const f = fixture()
+  let reads = 0
+  f.api.tabs.get = async () => { if (++reads === 2) f.state.document = 'changed'; return { id: 7, windowId: 1, status: 'complete' } }
+  const result = await f.worker.handle('navigation', { ...command, kind: 'switch', targetTabId: '8', executionId: 'switch-stale' }) as { success: boolean }
+  assert.equal(result.success, false)
+  assert.equal(f.state.updates, 0)
+})
+
+test('loaded review filtering is reversible, bounded and never clicks or invents a rating sample', () => {
+  const original = Object.getOwnPropertyDescriptor(globalThis, 'document')
+  let scrolls = 0
+  const rows = [1, 2, 5].map((rating) => {
+    const attrs = new Map<string, string>()
+    return { style: { display: rating === 2 ? 'block' : '' },
+      hasAttribute: (key: string) => attrs.has(key), getAttribute: (key: string) => attrs.get(key),
+      setAttribute: (key: string, value: string) => attrs.set(key, value), removeAttribute: (key: string) => attrs.delete(key),
+      getClientRects() { return this.style.display === 'none' ? [] : [{}] },
+      querySelector: () => ({ textContent: `${rating}.0 out of 5 stars` }), scrollIntoView: () => { scrolls++ },
+      click: () => { throw new Error('Filtering must not click retailer controls') },
+    }
+  })
+  Object.defineProperty(globalThis, 'document', { configurable: true, value: { querySelectorAll: () => rows } })
+  try {
+    assert.equal(filterRenderedReviews(6).success, false)
+    assert.equal(filterRenderedReviews(1).success, true)
+    assert.deepEqual(rows.map((row) => row.style.display), ['', 'none', 'none'])
+    const absent = filterRenderedReviews(3)
+    assert.equal(absent.success, false)
+    assert.match(absent.message, /loaded sample/)
+    assert.deepEqual(rows.map((row) => row.style.display), ['', 'none', 'none'])
+    assert.equal(filterRenderedReviews(2).success, true)
+    assert.deepEqual(rows.map((row) => row.style.display), ['none', 'block', 'none'])
+    assert.equal(filterRenderedReviews(0).success, true)
+    assert.deepEqual(rows.map((row) => row.style.display), ['', 'block', ''])
+    assert.equal(scrolls, 3)
+  } finally {
+    if (original) Object.defineProperty(globalThis, 'document', original)
+    else Reflect.deleteProperty(globalThis, 'document')
+  }
+})
+
+test('worker filters require consent, a supported product, a fresh document and a bounded rating', async () => {
+  const f = fixture()
+  const input = { skill: 'filter_reviews', document_id: 'document-d0', source_url: 'https://www.amazon.in/dp/B09V3KXJPB', expected_text: '', rating: 1 }
+  await assert.rejects(f.worker.handle('highlight', input), /Allow shopping analysis/)
+  await f.worker.handle('consent', true)
+  await assert.rejects(f.worker.handle('highlight', input), /source changed/)
+  f.state.url = input.source_url
+  await assert.rejects(f.worker.handle('highlight', { ...input, rating: 8 }), /source changed/)
+  await assert.rejects(f.worker.handle('highlight', { ...input, document_id: 'document-old' }), /source changed/)
+  assert.equal(f.state.scripts, 0)
+  await f.worker.handle('highlight', input)
+  assert.equal(f.state.scripts, 1)
+  assert.equal(f.state.updates, 0)
+})
+
+test('scrolling at the page edge is not reported as a successful movement', async () => {
+  const f = fixture()
+  f.api.scripting.executeScript = async () => [{ documentId: 'd0', frameId: 0, result: false }]
+  const result = await f.worker.handle('navigation', { ...command, kind: 'scroll_down', executionId: 'edge' }) as { success: boolean; message: string }
+  assert.equal(result.success, false)
+  assert.match(result.message, /did not scroll/)
+  assert.equal(f.state.updates, 0)
+})
 
 test('Chrome product reader preserves unknown stock and rejects ambiguous visible prices', () => {
   const globals = globalThis as unknown as { document: Document; location: Location }
@@ -102,9 +186,24 @@ test('backend bridge rejects foreign origins and never forwards caller cookies o
     await f.worker.handle('setToken', 'a'.repeat(43))
     const payload = { url: 'https://evil.test/v1/auth/usage', method: 'GET', headers: { Cookie: 'private', Authorization: 'Bearer attacker' } }
     await assert.rejects(f.worker.handle('backend', payload), /Invalid backend request/)
-    await f.worker.handle('backend', { ...payload, url: 'http://localhost:8000/v1/auth/usage' })
-    assert.deepEqual(calls[0].headers, { Accept: 'application/json', Authorization: 'Bearer ' + 'a'.repeat(43) })
+    await f.worker.handle('backend', { ...payload, headers: { ...payload.headers, 'X-Shopping-Cloud-Opt-In': 'true', 'X-Other-Secret': 'ignored' }, url: 'http://localhost:8000/v1/auth/usage' })
+    assert.deepEqual(calls[0].headers, { Accept: 'application/json', Authorization: 'Bearer ' + 'a'.repeat(43), 'x-shopping-cloud-opt-in': 'true' })
     assert.equal(calls[0].credentials, 'omit')
     assert.equal(calls[0].redirect, 'error')
+  } finally { globalThis.fetch = original }
+})
+
+test('only bounded speech POST responses receive the larger audio envelope', async () => {
+  const f = fixture(), original = globalThis.fetch
+  let size = 1100000
+  globalThis.fetch = async () => new Response('x'.repeat(size))
+  const input = { url: 'http://localhost:8000/v1/ai/voice/synthesize', method: 'POST', headers: {} }
+  try {
+    const result = await f.worker.handle('backend', input) as { status: number; body: string }
+    assert.equal(result.status, 200); assert.equal(result.body.length, size)
+    await assert.rejects(f.worker.handle('backend', { ...input, method: 'GET' }), /too large/)
+    await assert.rejects(f.worker.handle('backend', { ...input, url: 'http://localhost:8000/v1/ai/analysis' }), /too large/)
+    size = 1400001
+    await assert.rejects(f.worker.handle('backend', input), /too large/)
   } finally { globalThis.fetch = original }
 })

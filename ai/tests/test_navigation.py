@@ -13,6 +13,17 @@ from shopping_ai.page_evidence import CapturedPage, PageEvidenceError, build_nav
 from shopping_ai.providers import MockProvider
 
 
+def test_myntra_product_read_url_does_not_authorize_purchase_or_private_pages():
+    from shopping_ai.navigation import BrowserPlanRequest, plan_browser_goal, public_browser_url
+
+    url = "https://www.myntra.com/shoes/puma/runner/16470850/buy"
+    assert public_browser_url(url)
+    assert plan_browser_goal(BrowserPlanRequest(message="open " + url)).status == "ready"
+    assert plan_browser_goal(BrowserPlanRequest(message="buy " + url)).status != "ready"
+    assert not public_browser_url("https://evil.test/shoes/16470850/buy")
+    assert not public_browser_url("https://www.myntra.com/account/16470850/buy")
+
+
 @pytest.fixture
 def setup(now):
     dialogue = Conversation(Orchestrator(ShoppingAI(MockProvider(), clock=lambda: now)))
@@ -499,4 +510,60 @@ def test_overlong_navigation_query_clarifies_instead_of_raising():
     from shopping_ai.navigation import BrowserPlanRequest, plan_browser_goal
 
     result = plan_browser_goal(BrowserPlanRequest(message="search " + "x" * 300 + " on amazon"))
+    assert result.status == "needs_input" and not result.steps
+
+
+@pytest.mark.parametrize(
+    "message", ["Flipkart per headphone search", "Flipkart par headphone search karo."]
+)
+def test_asr_store_prefix_and_sentence_punctuation_do_not_pollute_the_search_query(message):
+    from shopping_ai.navigation import BrowserPlanRequest, plan_browser_goal
+
+    result = plan_browser_goal(BrowserPlanRequest(message=message))
+    assert result.status == "ready"
+    assert [step.url for step in result.steps] == ["https://www.flipkart.com/search?q=headphone"]
+
+
+@pytest.mark.parametrize(
+    "message,query",
+    [
+        ("open flipkart and search headphones", "headphones"),
+        ("Open Flipkart, and search headphones.", "headphones"),
+        ("Flipkart kholo aur headphones talasho", "headphones"),
+        ("open flipkart then search black and white headphones", "black and white headphones"),
+    ],
+)
+def test_conjoined_store_search_keeps_the_entire_request(message, query):
+    from urllib.parse import quote
+
+    from shopping_ai.navigation import BrowserPlanRequest, plan_browser_goal
+
+    result = plan_browser_goal(BrowserPlanRequest(message=message))
+    assert result.status == "ready"
+    assert [step.url for step in result.steps] == [
+        "https://www.flipkart.com/",
+        "https://www.flipkart.com/search?q=" + quote(query, safe=""),
+    ]
+
+
+@pytest.mark.parametrize(
+    "message",
+    ["open flipkart and search headphones", "Flipkart kholo aur headphones talasho"],
+)
+def test_model_cannot_report_a_homepage_prefix_as_a_complete_search(message):
+    from shopping_ai.navigation import (
+        BrowserModelPlan,
+        BrowserPlanRequest,
+        BrowserPlanStep,
+        validate_browser_plan,
+    )
+
+    result = validate_browser_plan(
+        BrowserPlanRequest(message=message),
+        BrowserModelPlan(
+            status="ready",
+            steps=(BrowserPlanStep(kind="navigate", url="https://www.flipkart.com/"),),
+        ),
+        processing="model",
+    )
     assert result.status == "needs_input" and not result.steps

@@ -68,8 +68,8 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
   parsedIntent,
   onIdleOrbBoundsChange,
   navigationRun, onPauseNavigation, onResumeNavigation,
-  analysisConsent, onAnalysisConsent, onEraseStoredData, onCheckUsage, privacyStatus, diagnosticReport,
-  conversation, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onVoiceTurn, onStopShopping,
+  analysisConsent, cloudFallbackConsent, onCloudFallbackConsent, onAnalysisConsent, onEraseStoredData, onCheckUsage, privacyStatus, diagnosticReport,
+  conversation, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onRestoreShopping, onContinueShopping, onVoiceTurn, onStopShopping, onInterruptShopping,
 }) => {
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0]
   const extensionMode = location.protocol === 'chrome-extension:'
@@ -127,6 +127,8 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             onPauseNavigation={onPauseNavigation}
             onResumeNavigation={onResumeNavigation}
             analysisConsent={analysisConsent}
+            cloudFallbackConsent={cloudFallbackConsent}
+            onCloudFallbackConsent={onCloudFallbackConsent}
             onAnalysisConsent={onAnalysisConsent}
             onEraseStoredData={onEraseStoredData}
             onCheckUsage={onCheckUsage}
@@ -137,8 +139,11 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             onVoiceListening={onVoiceListening}
             analysisError={analysisError}
             onAskShopping={onAskShopping}
+            onRestoreShopping={onRestoreShopping}
+            onContinueShopping={onContinueShopping}
             onVoiceTurn={onVoiceTurn}
             onStopShopping={onStopShopping}
+            onInterruptShopping={onInterruptShopping}
             events={agentEvents}
             runState={agentRunState}
             backendStatus={backendStatus}

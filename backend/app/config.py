@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     MAX_OBSERVATIONS_PER_USER_PER_DAY: int = 100  # PLACEHOLDER: max observations per user per day
     MAX_FUTURE_TIMESTAMP_MINUTES: int = 5  # PLACEHOLDER: max clock skew in the future
     MAX_AI_CALLS_PER_USER_PER_DAY: int = Field(default=50, ge=1, le=10000)
+    GLOBAL_AI_REQUESTS_PER_DAY: int = Field(default=1000, ge=1, le=1000000)
+    GLOBAL_SPEECH_REQUESTS_PER_DAY: int = Field(default=2000, ge=1, le=1000000)
 
     # Policy & Context Limits
     MAX_ACTIVE_ALERTS_PER_USER: int = 20  # PLACEHOLDER: max active alerts per user
@@ -83,6 +85,7 @@ class Settings(BaseSettings):
     )
     AI_MUTATIONS_ENABLED: bool = False
     AI_SEARCH_STORES: list[dict] = Field(default_factory=list)
+    AI_RELEVANT_STORES_ENABLED: bool = False
     AI_CHAT_ENDPOINT: str = ""
     AI_CHAT_MODEL: str = ""
     AI_CHAT_API_KEY: Optional[str] = Field(default=None, repr=False)
@@ -123,6 +126,9 @@ class Settings(BaseSettings):
     SESSION_INACTIVE_RETENTION_DAYS: int = 90  # PLACEHOLDER: session retention period in days
     REVIEW_SUMMARY_RETENTION_DAYS: int = 30  # PLACEHOLDER: review summary retention period in days
     USAGE_RETENTION_DAYS: int = Field(default=30, ge=1, le=3650)
+    PRIVACY_OPERATOR_NAME: str = Field(default="", max_length=200)
+    PRIVACY_CONTACT_EMAIL: str = Field(default="", max_length=254)
+    RETENTION_CLEANUP_INTERVAL_SECONDS: int = Field(default=0, ge=0, le=604800)
 
     model_config = SettingsConfigDict(
         env_file=".env",

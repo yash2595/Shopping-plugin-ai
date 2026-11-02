@@ -1,5 +1,95 @@
 # AI Shopping Copilot - Backend and integrated runtime
 
+## Current voice and recommendation verification — 1 November 2026
+
+Personal discovery stores literal camera/battery/gaming/display/comfort/durability
+priorities separately from exact variant requirements. A camera-priority phone
+under INR 20,000 creates four owned electronics-store tasks after confirmation.
+Observed Hindi ASR spellings फॉन and कैम्रा retain the phone category and camera
+priority; amounts are not rewritten. Selfie/photo/video feedback preserves budget.
+
+Discovery receipts can include bounded document-linked specs, whole short review
+samples, public promotion wording and an explicit list price. Candidate reasons
+must quote captured evidence; budget, currency, stock and freshness gates apply.
+These suggestions do not certify real camera quality or an exact cheapest variant.
+List/current difference is arithmetic evidence only; conditional discounts and
+unobserved delivery charges never become savings or a checkout total. Offer
+questions use saved fresh sources and known retrieval intents avoid model waiting.
+Legacy receipts omitting the new optional evidence retain replay fingerprints.
+
+Local speech uses the configured Whisper medium model outside Git, bounded Urdu
+retranscription, frame-based quiet-speech detection and hallucination rejection.
+Inworld Aarav uses stable, clearer delivery. The microphone and retry lifecycle
+has regression coverage. Latest suites: 758 core, 238 backend, 149 client tests
+(1,145); desktop, extension and native type/build checks also pass. Real recorded
+audio and configured HTTP intake were checked separately from human-microphone
+and visible browser acceptance. Earlier dated sections below are historical.
+
+The current product decision is a free desktop MVP; payments remain disabled.
+Operator name and public contact are undecided and are never fabricated. Configure
+PRIVACY_OPERATOR_NAME and PRIVACY_CONTACT_EMAIL when available. Public
+GET /v1/auth/privacy supplies the processing/retention notice without registration,
+credentials or personal records, and explicitly reports incomplete operator setup.
+The panel exposes this under Data and privacy.
+
+GLOBAL_AI_REQUESTS_PER_DAY and GLOBAL_SPEECH_REQUESTS_PER_DAY bound aggregate daily
+admissions across identities and API workers using a PostgreSQL transaction lock.
+They supplement per-user limits, including against repeated anonymous registration.
+The operator-secret-protected usage endpoint reports remaining service capacity and
+near_limit at 80 percent, then exhausted. These are UTC request ceilings, not billed
+currency/token metering or external alert delivery. Provider failures can still
+consume admissions. User-data erasure preserves quota counters.
+
+Latest deep audit: 738 core, 228 backend and 137 frontend tests passed (1103 total);
+desktop and Chrome extension builds passed. Mobile companion/PWA, live retailer
+layout monitoring, actual provider billing alerts and deployment-specific privacy,
+backup and legal operations remain outstanding. Payments are excluded by the user's
+free-MVP decision, rather than presented as an implemented subscription service.
+
+Retention cleanup can now run in the existing deadline worker. Set
+RETENTION_CLEANUP_INTERVAL_SECONDS to 86400 to enable daily cleanup, then run
+`python -m app.ai.worker`. Zero keeps automatic cleanup disabled and requires an
+external scheduler. The container stack explicitly enables a daily schedule.
+Configured cleanup runs on worker startup and then at the chosen interval;
+failures retry after at least 60 seconds without disabling deadline settlement.
+The local preview's setting remains zero; no cleanup worker was launched against
+its data during this audit. The processing notice reports this distinction and
+includes session/checkpoint, review, notification and usage retention separately.
+The global admission cap was verified with simultaneous independent PostgreSQL
+connections: exactly one final-capacity request was admitted.
+
+The reference-alignment follow-up adds authenticated, no-store
+`GET /v1/ai/conversations/latest`. It returns only this identity's latest owned
+public checkpoint, or null; it never creates an identity, claims browser work or
+calls a model. The frontend's Restore previous shopping command uses an existing
+token only. Continue saved search explicitly drains pending read-only work after
+fresh foreground/document checks. Already claimed attempts are not replayed.
+Panel closure pauses local effects; Stop cancels the saved task. Voice interruption
+preserves committed shopping context and fences an in-flight inference when needed.
+Tokens remain in the desktop vault/extension session storage; restoration after
+identity loss or browser/app exit requires a durable account/sign-in setup.
+
+Optional cloud fallback now requires both server configuration and per-request
+`X-Shopping-Cloud-Opt-In: true`. Missing/false/invalid opt-in uses deterministic
+fallback, even if a cloud provider is configured. Permission is isolated between
+requests; the panel defaults off and resets it on Clear/close. The trusted browser
+bridges forward only the exact true value, not arbitrary caller headers/cookies.
+This controls inference fallback; explicitly selected Inworld voice is separate.
+
+Manual Chrome tab activation/removal pauses microphone/local effects and refreshes
+tab metadata without reloading the side panel. Saved conversation/captures remain
+in the existing renderer. Assistant-controlled switches keep their ordered plan;
+the worker rechecks source/document/cancellation after metadata waits before
+switching, then verifies the destination. These have controlled regression tests,
+not a claim of complete physical Chrome acceptance.
+
+The packaged review display skill can filter a sample of up to 30 already-loaded
+review cards by an observed integer star rating, and restore their original display.
+It does not click retailer filters, change cart state or claim full review coverage.
+Native and Chrome dispatchers require a supported product, foreground source,
+fresh document and rating 0–5; unknown or changed outcomes fail visibly. Voice:
+“filter 1 star reviews” / “clear review filter”.
+
 Backend service for the **AI Shopping Copilot** Chrome extension. Ingests real-time product snapshots, tracks append-only price observations with deduplication and sudden jump protection, computes real price history statistics, fires atomic price drop alerts, and manages idempotent conversational chat sessions.
 
 ---
@@ -111,22 +201,113 @@ INWORLD_VOICE_ID=
 INWORLD_MODEL_ID=inworld-tts-2
 ```
 
-Copy the Portal's Basic credential as-is, without encoding it again. With no
-explicit ID, the backend searches its workspace voice catalogue for exactly one
-display-name match, then uses its returned ID unchanged. If catalogue read access
-is unavailable, supply the verified `INWORLD_VOICE_ID` yourself. No Aarav ID is
-invented. Missing/ambiguous voices, rejected credentials, redirects, malformed WAV
+Copy the Portal's Basic credential as-is, without encoding it again. Before first
+synthesis, the backend searches its workspace catalogue for exactly one display-name
+match and verifies that any configured ID matches it. Catalogue read permission is
+required even with an explicit ID. A blank ID uses the returned catalogue ID unchanged;
+a different configured voice fails instead of being advertised as Aarav. Resolution
+is cached for the process lifetime. No voice ID is invented.
+Missing/ambiguous voices, rejected credentials, redirects, malformed WAV
 or oversized output fail visibly; they do not silently select Windows or another
 voice. Synthesis sends reply text to Inworld's fixed HTTPS endpoint using Basic
 authentication; microphone input remains on local Whisper. Requests are bounded,
 not retried automatically, and share the per-user speech quota.
+
+Live credential acceptance on 1 November: the actual Aarav catalogue entry and
+synthesis returned HTTP 200. The saved public greeting sample is a 2.78-second,
+non-silent 16 kHz PCM WAV; the Windows playback call completed. Two saved synthetic
+English/Hinglish commands passed the real transcription and navigation-plan HTTP
+path after adding fixed shopping vocabulary and handling ASR commas/prepositions.
+The client confidence threshold remains 0.55. No free-form initial prompt or forced
+language was added. These samples do not certify a physical microphone or accent.
+Gemini catalogue and a minimal generation request also returned HTTP 200; the
+main provider remains local with deterministic fallback. Keys stay private.
+
+Natural conversation follow-up: the shared voice session now opens with a short
+Hindi greeting and one question. Standalone greetings, wellbeing and thanks can
+use the configured conversation model for a bounded spoken reply. Hindi output
+must use Devanagari; malformed output, invented prices/action claims and a wrong
+speaker perspective are rejected. Local social failure uses a short offline reply
+and never silently calls a cloud fallback. Only recent social user remarks enter
+this generation; page text, product captures and another user's history do not.
+Identity and capabilities remain explicit, conservative replies.
+
+During shoe intake, casual remarks preserve all collected fields and resume just
+the pending question. Spoken shoe questions use Hindi script and retain the exact
+brand/model/size; the final pincode is read digit by digit. A casual reply does not
+dispatch saved browser work or clear the current search/budget question. Saying
+“dobara bolo” or “repeat that” replays the last spoken reply without replaying any
+browser action. Stop/Interrupt fence late audio and replies.
+
+Inworld output uses 24 kHz PCM, balanced delivery, denoising, native pacing and a
+constant warm conversational direction on TTS-2. Hindi/Hinglish selects hi-IN;
+English is not forced into Hindi. Bracket/markup input cannot override delivery.
+Responses remain bounded to 1 MB decoded audio; only speech POST responses get a
+1.4 MB JSON envelope in the desktop/Chrome bridges. Other response limits remain
+1 MiB. The client prepares at most one
+clip ahead while the current clip plays, then resumes listening after playback.
+It remains half-duplex: use Interrupt and speak during a reply. Automatic acoustic
+barge-in and first-audio streaming are not implemented.
+
+Actual authenticated HTTP acceptance returned a natural Hindi reply to “main
+theek hoon”, real Aarav synthesis at 24 kHz (3.82 seconds), and preserved Puma/black/
+size 10 across thanks without browser dispatch. That warm local model reply took
+4.33 seconds and the first provider synthesis including catalogue validation took
+5.75 seconds; this is not an instant/realtime latency claim. Physical microphone,
+subjective listening quality and app speaker/visible retailer acceptance remain
+separate from these controlled checks.
 
 References: [Inworld synthesis](https://docs.inworld.ai/api-reference/ttsAPI/texttospeech/synthesize-speech)
 and [voice catalogue](https://docs.inworld.ai/api-reference/voiceAPI/voiceservice/list-voices).
 Live Aarav playback requires the user's configured key and available voice; mocked
 provider tests establish protocol/security behavior, not that live acceptance.
 
-### Shoe shopping and visible execution
+### General shopping and visible execution
+
+Shopping intake supports shoes, phones, laptops, other electronics, clothing,
+appliances, TVs, furniture, beauty, grocery, books/stationery, toys, sports,
+automotive and arbitrary literal item queries. Category-specific preferences use
+storage/colour, RAM/storage, size/colour, capacity, dimensions/material, quantity,
+edition/format, age group or compatibility rather than shoe fields everywhere.
+
+Preferred brands supplied in later turns are retained in the confirmed query.
+Pending colour/brand edits replace old values; Apple devices and coffee tables
+are classified by the product noun rather than incidental grocery words. Literal
+"yoga mat" does not count as a negation; actual "mat karo" requests stay blocked.
+Spoken budgets preserve thousand/hazar/lakh multipliers and common English/Hindi
+number words, including "under twenty thousand" and "बीस हजार के अंदर".
+Ambiguous alternatives are clarified rather than assigned a partial ceiling.
+
+A broad request such as "I need a phone under 20000" uses discovery mode: it asks
+for optional preferences when needed, accepts "no preference", then confirms the
+request before creating visible store work. It does not invent a brand/model,
+condition or delivery postcode. A directly specified brand/model can use exact
+mode with category-specific variant, condition and postcode clarification.
+Discovery results expose observed options and prices, but cannot enter exact-match
+ranking or produce a cheapest offer. Spoken results describe up to three fresh
+listing options with their actual store/title/item price and uncertainty. Say
+"open option 1", "refine search red" or "something cheaper". Option opening checks
+the owned latest checkpoint, observation age, public retailer route and current
+foreground document. Refinements require confirmation and replace old preference
+values in the query; refresh preserves discovery requirements and budget.
+
+Public structured product capture now reads matching JSON-LD on all catalogue
+retailers, including grocery, furniture and books. Conflicting/foreign/related-only
+or variant-mismatched facts fail closed. Unknown prices/stock remain unknown;
+aggregate offers do not become a selected variant's price. Generic review capture
+is not implemented; detailed review DOM readers remain Amazon/Flipkart-specific.
+The HTTP reply work-ID bound is now 32, matching the executor and core, so a
+10-store fashion discovery no longer fails at the public response boundary.
+
+Actual configured local HTTP acceptance on 1 November passed eight non-shoe
+requests: electronics (4 stores), clothing (10), furniture (6), groceries (3),
+books (3), toys (3) and arbitrary items (2). Every coverage row was pending;
+no retailer execution or price quote was claimed. Owned restoration, cancellation,
+probe erasure and logout passed. This is server acceptance, not visible live UI
+certification. Public Hamleys and Urban Ladder search links were corrected to
+/products?q=... after checking current pages; Hamleys uses its canonical bare host.
+Pepperfry returned 403 and is reported as incomplete when blocked, without bypass.
+
 
 Detailed needs such as “mujhe Puma 10no. black shoes lena hai” start a cross-store
 intake. Literal brand/colour/size persist while the assistant asks for the exact
@@ -138,8 +319,10 @@ captured conditional discount terms. Intermediate receipts update the screen.
 
 All store navigation runs in the user's browser. An observed supported product
 link is outlined before opening; focus/document identity and Stop are rechecked
-after that pause. There are no hidden retailer fetches. The current adapters cover
-Amazon.in and Flipkart, not every shopping site. Unsupported layouts remain blocked.
+after that pause. There are no hidden retailer fetches. Relevant-store mode now
+selects from a 19-store India catalogue using category and brand; public structured
+offer/listing readers support those routes. Detailed specs/reviews adapters remain
+Amazon.in/Flipkart. Unsupported layouts remain blocked or identity-unverified.
 An offer description is retailer-stated evidence; card eligibility, coupon use,
 login-only pricing, shipping and final totals are not inferred or deducted.
 Exact-match base prices can be spoken/displayed even when final delivered totals
@@ -932,8 +1115,9 @@ AI_RUNTIME_ENABLED=true
 AI_RUNTIME_PROVIDER=local
 AI_ANALYSIS_ONLY=true
 AI_LOCAL_ENDPOINT=http://127.0.0.1:11434/v1/chat/completions
-AI_LOCAL_MODEL=llama3.2
-AI_LOCAL_TIMEOUT_SECONDS=5
+AI_LOCAL_MODEL=qwen3:1.7b
+AI_LOCAL_TIMEOUT_SECONDS=30
+AI_MAX_CONCURRENT_CALLS=1
 AI_LOCAL_FALLBACK=deterministic
 AI_MUTATIONS_ENABLED=false
 ```
@@ -962,8 +1146,44 @@ after a local inference failure. No provider is guaranteed free or unlimited.
 Without that opt-in, even configured cloud settings are not used as fallback.
 A loopback destination alone cannot establish whether the local service itself
 uses cloud models; run a downloaded local model with that service's cloud features
-disabled for an on-device deployment. This phase used mocked transports; actual
-Ollama/model installation and quality have not been accepted on this machine.
+disabled for an on-device deployment.
+
+The 1 November local setup uses the checksum-verified official portable Ollama
+Windows release, bound to `127.0.0.1:11434`, with `OLLAMA_NO_CLOUD=1`,
+`OLLAMA_NUM_PARALLEL=1`, `OLLAMA_CONTEXT_LENGTH=4096` and `OLLAMA_KEEP_ALIVE=30m`.
+The executable and downloaded models live outside Git. From the portable executable's
+folder, start `ollama.exe serve` with those environment variables, then run
+`ollama.exe pull qwen3:1.7b` once while online. Start the backend after configuring
+its private `.env` as above. The app does not install a service or configure Windows
+startup; the model service must be running again after a reboot. See the official
+[Windows guide](https://docs.ollama.com/windows) and
+[local-only configuration](https://docs.ollama.com/faq).
+
+Actual CPU inference passed greeting, cross-store intent, literal shoe extraction,
+validated complete navigation and purchase rejection checks on this laptop. The
+last warm run took 1.62–13.09 seconds per operation; a prior cold greeting took
+17.17 seconds. Response latency
+depends on other laptop activity. A larger 4B model was slower and failed the
+literal-detail check, so it was not selected. These five checks establish a narrow
+working local inference path, not general language or retailer acceptance.
+
+Local JSON mode supplies a strict schema and disables thinking output. Navigation
+decoding encodes each step's required arguments and status/step constraints; the
+independent application/native policy still validates every proposal. Known shoe
+intake and literal details use deterministic source-validated rules before model
+inference, so a model cannot replace an exact Puma request with generic budget
+intake or choose between conflicting sizes. Other supported inference roles still
+use the real local model. A six-turn HTTP journey reached confirmed UK-size-10
+Puma Runner search work for two stores; those work proposals were cancelled after
+the API check and were not evidence of live browser execution.
+
+The live HTTP planner also verified complete English/Hinglish open-and-search
+requests through fast rules. A real model had previously omitted the search step;
+the policy now rejects incomplete prefixes and known conjunctions retain both
+operations. Search phrases such as "black and white headphones" remain one query.
+Physical microphone, visible live retailer execution and Aarav playback remain
+separate acceptance checks. Aarav stays selected but unavailable until the private
+Inworld key is configured; no alternate voice is silently substituted.
 
 `AI_ANALYSIS_ONLY=true` is the default and overrides `AI_MUTATIONS_ENABLED`: both
 confirmation and dispatch claim reject variant/cart mutations. Read/reconciliation
@@ -1036,11 +1256,45 @@ cart/purchase disabled.
 
 ### Cross-store setup and history buckets
 
-`AI_SEARCH_STORES=[]` keeps market search disabled until explicit setup. The example
-environment contains the packaged Amazon.in/Flipkart configuration to opt in.
-Configured searches require two to six distinct store IDs and origins, all listed
-in `AI_BROWSER_ORIGINS`; invalid sets fail at startup. No retailer request runs at
-startup. This configuration does not imply live retailer compatibility.
+`AI_RELEVANT_STORES_ENABLED=true` adds a curated India catalogue and its explicit
+public origins. It includes Amazon, Flipkart, Myntra, Ajio, Nykaa Fashion, Tata CLiQ,
+official Puma/Nike/Adidas, Croma, Reliance Digital, Nykaa, IKEA, BigBasket,
+Crossword, Pepperfry, Urban Ladder, Hamleys and Decathlon. The product's
+literal brand and category select relevant stores: Puma shoes produce seven tasks,
+Sony electronics four, and Maybelline beauty three. An unrelated official brand
+store is omitted. Search URLs come from trusted templates, never the model.
+Myntra's public product URL ending in `/buy` is a read-only PDP exception; purchase
+commands, checkout, account and other buy URLs remain blocked.
+
+Set `AI_SEARCH_TIMEOUT_SECONDS=600` and `AI_MAX_SNAPSHOT_AGE_SECONDS=600` for the
+bounded multi-store comparison window. The browser supports up to 32 store tasks,
+three observed detail visits per store and a ten-minute overall execution limit.
+Each visit/capture remains visible and repeats its foreground/document/Stop guards.
+Stop does not replay previously claimed work. The voice turn allows this bounded
+comparison to finish before timing out. This is not unlimited background crawling.
+
+With relevant-store mode disabled, `AI_SEARCH_STORES=[]` disables market search.
+A custom trusted catalogue needs 2-32 distinct IDs/origins plus matching packaged
+reader routes and Chrome permissions. Duplicate configuration and reassignment of
+a curated retailer ID to another origin fail at startup. Custom fields preserve
+unmodified curated metadata. No retailer request runs at application startup.
+
+Public JSON-LD listing prices lacking exact identity are returned separately under
+`unverified_listings`; they never become requested-size matches or cheapest offers.
+Unknown seller, stock, delivery and discount eligibility remain unknown. Only
+explicit product/variant metadata can produce a verified offer. A selected offer
+can be reopened and checked against its actual destination JSON-LD even without
+the legacy detailed-page adapter. This is a curated, expandable catalogue, not
+automatic internet-wide store discovery or universal retailer compatibility.
+
+Actual local HTTP acceptance generated seven owned pending Puma tasks and all
+seven coverage rows, then cancelled/erased the controlled probe and revoked its
+token. No retailer execution was claimed. Separate public reachability probes
+returned 200 for Amazon, Flipkart, Myntra (after fixing lowercase canonical search),
+Tata CLiQ and Puma; Ajio/Nykaa Fashion returned 403. Reachability does not prove
+rendering, exact-variant extraction or successful visible shopping. No challenge
+or permission barrier was bypassed. The refreshed MV3 package is version 0.2.0 and
+declares these specific sites, with no all-web host permission.
 
 Each market task ID incorporates its search identity, preventing global outbox ID
 collisions across users or conversations. Existing checkpoints keep their recorded
@@ -1135,7 +1389,7 @@ product decisions. Optional AI_LOCAL_NAVIGATION_MODEL / AI_CHAT_NAVIGATION_MODEL
 settings select its model independently on the already trusted endpoint. Blank
 settings reuse the main model. Local inference falls back to rules by default;
 cloud fallback still requires the existing explicit configuration. Model routing
-is tested with mocked transports, not a claim that a local model is installed.
+has mocked regression coverage plus the bounded real local inference checks above.
 
 Plan policy rejects unsafe/internal/credentialed URLs, fabricated search words or
 destinations, unknown tab IDs, negated/ambiguous instructions and unsupported

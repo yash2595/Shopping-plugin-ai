@@ -66,6 +66,25 @@
         }
       }
     },
+    "/v1/auth/privacy": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Privacy Notice",
+        "operationId": "privacy_notice_v1_auth_privacy_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/auth/usage": {
       "get": {
         "tags": [
@@ -2143,6 +2162,131 @@
         }
       }
     },
+    "/v1/ai/conversations/latest": {
+      "get": {
+        "tags": [
+          "AI runtime"
+        ],
+        "summary": "Restore Latest",
+        "description": "Read only: restore this identity's saved reply; never resume browser work.",
+        "operationId": "restore_latest_v1_ai_conversations_latest_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/PublicReply"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Restore Latest V1 Ai Conversations Latest Get"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Unauthorized",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Request Entity Too Large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "Unsupported Media Type",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Unprocessable Entity",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too Many Requests",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Service Unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
     "/v1/ai/conversations/{conversation_id}": {
       "get": {
         "tags": [
@@ -3994,7 +4138,7 @@
               "minLength": 1
             },
             "type": "object",
-            "maxProperties": 8,
+            "maxProperties": 20,
             "title": "Required Specs"
           },
           "language": {
@@ -4978,6 +5122,66 @@
         ],
         "title": "Confirmation"
       },
+      "DiscoveryRequest": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Query"
+          },
+          "category": {
+            "type": "string",
+            "enum": [
+              "fashion",
+              "electronics",
+              "home",
+              "beauty",
+              "grocery",
+              "books",
+              "sports",
+              "toys",
+              "automotive",
+              "other"
+            ],
+            "title": "Category",
+            "default": "other"
+          },
+          "brand": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand"
+          },
+          "preferences": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "propertyNames": {
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Preferences"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "query"
+        ],
+        "title": "DiscoveryRequest"
+      },
       "EraseShoppingData": {
         "properties": {
           "confirm": {
@@ -5146,6 +5350,270 @@
         ],
         "title": "JobResult"
       },
+      "Listing-Input": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Price"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingDetails-Input"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "title",
+          "price",
+          "currency",
+          "observed_at"
+        ],
+        "title": "Listing",
+        "description": "Observed item price, never proof of the requested variant or final cost."
+      },
+      "Listing-Output": {
+        "properties": {
+          "url": {
+            "type": "string",
+            "maxLength": 3000,
+            "title": "Url"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "price": {
+            "type": "string",
+            "title": "Price"
+          },
+          "currency": {
+            "type": "string",
+            "pattern": "^[A-Z]{3}$",
+            "title": "Currency"
+          },
+          "observed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Observed At"
+          },
+          "details": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ListingDetails-Output"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "url",
+          "title",
+          "price",
+          "currency",
+          "observed_at"
+        ],
+        "title": "Listing",
+        "description": "Observed item price, never proof of the requested variant or final cost."
+      },
+      "ListingDetails-Input": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Document Id"
+          },
+          "specs": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 240,
+              "minLength": 1
+            },
+            "propertyNames": {
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Specs"
+          },
+          "review_snippets": {
+            "items": {
+              "type": "string",
+              "maxLength": 360,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Review Snippets",
+            "default": []
+          },
+          "offer_terms": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Offer Terms",
+            "default": []
+          },
+          "list_price": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.0
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Price"
+          },
+          "in_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Stock"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id"
+        ],
+        "title": "ListingDetails",
+        "description": "Bounded facts actually read from this public product document."
+      },
+      "ListingDetails-Output": {
+        "properties": {
+          "document_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Document Id"
+          },
+          "specs": {
+            "additionalProperties": {
+              "type": "string",
+              "maxLength": 240,
+              "minLength": 1
+            },
+            "propertyNames": {
+              "maxLength": 80,
+              "minLength": 1
+            },
+            "type": "object",
+            "maxProperties": 20,
+            "title": "Specs"
+          },
+          "review_snippets": {
+            "items": {
+              "type": "string",
+              "maxLength": 360,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Review Snippets",
+            "default": []
+          },
+          "offer_terms": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 4,
+            "title": "Offer Terms",
+            "default": []
+          },
+          "list_price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "List Price"
+          },
+          "in_stock": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "In Stock"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "document_id"
+        ],
+        "title": "ListingDetails",
+        "description": "Bounded facts actually read from this public product document."
+      },
       "MarketAnswer": {
         "properties": {
           "search_id": {
@@ -5196,6 +5664,14 @@
             "maxItems": 5,
             "title": "Source Offers"
           },
+          "source_listings": {
+            "items": {
+              "$ref": "#/components/schemas/StoreListing"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Source Listings"
+          },
           "savings_amount": {
             "anyOf": [
               {
@@ -5224,13 +5700,67 @@
             "anyOf": [
               {
                 "type": "string",
-                "const": "shoes"
+                "enum": [
+                  "shoes",
+                  "phone",
+                  "laptop",
+                  "electronics",
+                  "clothing",
+                  "appliance",
+                  "television",
+                  "furniture",
+                  "beauty",
+                  "grocery",
+                  "book",
+                  "toy",
+                  "sports",
+                  "automotive",
+                  "other"
+                ]
               },
               {
                 "type": "null"
               }
             ],
             "title": "Product Kind"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "discovery"
+            ],
+            "title": "Mode",
+            "default": "exact"
+          },
+          "product_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "minLength": 1
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Product Name"
+          },
+          "budget": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget"
+          },
+          "preferences_answered": {
+            "type": "boolean",
+            "title": "Preferences Answered",
+            "default": false
           },
           "brand": {
             "anyOf": [
@@ -5307,6 +5837,45 @@
       },
       "MarketResult": {
         "properties": {
+          "discovery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DiscoveryRequest"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "recommendations": {
+            "items": {
+              "$ref": "#/components/schemas/PersonalPick"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Recommendations",
+            "default": []
+          },
+          "preference_summary": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preference Summary"
+          },
+          "unverified_listings": {
+            "items": {
+              "$ref": "#/components/schemas/StoreListing"
+            },
+            "type": "array",
+            "maxItems": 96,
+            "title": "Unverified Listings",
+            "default": []
+          },
           "requested_identity": {
             "anyOf": [
               {
@@ -5322,7 +5891,7 @@
               "$ref": "#/components/schemas/ObservedOffer"
             },
             "type": "array",
-            "maxItems": 120,
+            "maxItems": 640,
             "title": "Observed Offers",
             "default": []
           },
@@ -5331,7 +5900,7 @@
               "$ref": "#/components/schemas/StoreCoverage"
             },
             "type": "array",
-            "maxItems": 6,
+            "maxItems": 32,
             "title": "Store Coverage",
             "default": []
           },
@@ -5384,7 +5953,7 @@
               "$ref": "#/components/schemas/OfferExclusion"
             },
             "type": "array",
-            "maxItems": 120,
+            "maxItems": 640,
             "title": "Exclusions"
           },
           "unresolved_store_ids": {
@@ -5753,6 +6322,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "identity_not_selected",
                 "identity_mismatch",
                 "currency_mismatch",
                 "out_of_stock",
@@ -6024,6 +6594,7 @@
             "items": {
               "type": "string",
               "enum": [
+                "identity_not_selected",
                 "identity_mismatch",
                 "currency_mismatch",
                 "out_of_stock",
@@ -6049,6 +6620,65 @@
           "reasons"
         ],
         "title": "OfferExclusion"
+      },
+      "PersonalPick": {
+        "properties": {
+          "option_number": {
+            "type": "integer",
+            "maximum": 96.0,
+            "minimum": 1.0,
+            "title": "Option Number"
+          },
+          "source": {
+            "$ref": "#/components/schemas/StoreListing"
+          },
+          "priority_evidence": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 6,
+            "title": "Priority Evidence"
+          },
+          "tradeoffs": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 5,
+            "title": "Tradeoffs"
+          },
+          "advertised_saving": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Advertised Saving"
+          },
+          "assessment": {
+            "type": "string",
+            "const": "captured_priority_match_not_quality_certification",
+            "title": "Assessment",
+            "default": "captured_priority_match_not_quality_certification"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "option_number",
+          "source",
+          "priority_evidence",
+          "tradeoffs"
+        ],
+        "title": "PersonalPick"
       },
       "PriceHistoryResponse": {
         "properties": {
@@ -6709,7 +7339,7 @@
               "pattern": "^[a-zA-Z0-9_.:-]+$"
             },
             "type": "array",
-            "maxItems": 8,
+            "maxItems": 32,
             "title": "Work Ids",
             "default": []
           },
@@ -7298,6 +7928,15 @@
             "maxItems": 20,
             "title": "Offers",
             "default": []
+          },
+          "listings": {
+            "items": {
+              "$ref": "#/components/schemas/Listing-Input"
+            },
+            "type": "array",
+            "maxItems": 3,
+            "title": "Listings",
+            "default": []
           }
         },
         "additionalProperties": false,
@@ -7775,6 +8414,46 @@
             "type": "string",
             "pattern": "^[a-zA-Z][a-zA-Z0-9_]{0,39}$",
             "title": "Query Parameter"
+          },
+          "categories": {
+            "items": {
+              "type": "string",
+              "enum": [
+                "fashion",
+                "electronics",
+                "home",
+                "beauty",
+                "grocery",
+                "books",
+                "sports",
+                "toys",
+                "automotive",
+                "other"
+              ]
+            },
+            "type": "array",
+            "title": "Categories",
+            "default": []
+          },
+          "brands": {
+            "items": {
+              "type": "string",
+              "maxLength": 500,
+              "minLength": 1
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Brands",
+            "default": []
+          },
+          "search_mode": {
+            "type": "string",
+            "enum": [
+              "query",
+              "slug"
+            ],
+            "title": "Search Mode",
+            "default": "query"
           }
         },
         "additionalProperties": false,
@@ -7816,6 +8495,13 @@
             "maximum": 20.0,
             "minimum": 0.0,
             "title": "Observed Offer Count"
+          },
+          "unverified_listing_count": {
+            "type": "integer",
+            "maximum": 3.0,
+            "minimum": 0.0,
+            "title": "Unverified Listing Count",
+            "default": 0
           }
         },
         "additionalProperties": false,
@@ -7827,6 +8513,33 @@
           "observed_offer_count"
         ],
         "title": "StoreCoverage"
+      },
+      "StoreListing": {
+        "properties": {
+          "store_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "pattern": "^[a-zA-Z0-9_.:-]+$",
+            "title": "Store Id"
+          },
+          "listing": {
+            "$ref": "#/components/schemas/Listing-Output"
+          },
+          "verification": {
+            "type": "string",
+            "const": "identity_unverified",
+            "title": "Verification",
+            "default": "identity_unverified"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "store_id",
+          "listing"
+        ],
+        "title": "StoreListing"
       },
       "ToolProposal": {
         "properties": {

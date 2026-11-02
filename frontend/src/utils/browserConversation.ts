@@ -1,6 +1,45 @@
+import { retailerProfile } from './offerExtractor.ts'
+import type { MarketResult } from '../types/assistant.ts'
+
 /** Only direct user utterances enter this planner. Never feed page/model text here. */
 export type BrowserCommand = { kind: 'navigate'; url: string } | { kind: 'back' | 'forward' | 'reload' | 'scroll_down' | 'scroll_up' } | { kind: 'switch'; tabId: string } | { kind: 'open_result'; index: number }
+
+/** Describe the actual browser proposal; never imply synthetic typing or clicks. */
+export function describeBrowserCommand(command: BrowserCommand): string {
+  if (command.kind === 'navigate') {
+    if (safeConversationUrl(command.url) !== command.url) return 'Blocked browser destination'
+    const url = new URL(command.url)
+    const host = url.hostname.replace(/^www\./, '')
+    const key = host === 'google.com' && url.pathname === '/search' ? 'q' : retailerProfile(url.href)?.search
+      ? ['k', 'q', 'text', 'rawQuery', 'keywords', 'query'].find((name) => url.searchParams.has(name)) : null
+    const query = key && url.searchParams.get(key)
+    // Other query parameters may be tracking/credentials; they are not activity labels.
+    return query ? `Search ${host} for “${query}”` : `Open ${host}${url.pathname === '/' ? '' : url.pathname}`
+  }
+  if (command.kind === 'open_result') return `Open observed result ${command.index}`
+  if (command.kind === 'switch') return `Switch to tab ${command.tabId}`
+  return { back: 'Go back', forward: 'Go forward', reload: 'Reload this page', scroll_down: 'Scroll down', scroll_up: 'Scroll up' }[command.kind]
+}
 export interface ConversationPlan { reply?: string; command?: BrowserCommand; pendingSearch?: string; analyze?: boolean }
+
+/** Whole social remarks only: never swallow a shopping request after "hello". */
+export function socialConversationReply(message: string): string | null {
+  const q = message.toLowerCase().trim().replace(/[,.!?।]+$/u, '').replace(/^(?:saarthi|सारथी|सार्थी|bhai)[, ]+/u, '').replace(/\s+/g, ' ')
+  if (/^(?:hi+|hello|hey|namaste|namaskar|नमस्ते|हेलो|हाय)(?:[, ]+(?:saarthi|bhai))?$/u.test(q)) return 'नमस्ते! मैं सार्थी हूँ, आपका AI shopping साथी। आज क्या ढूँढ रहे हैं?'
+  if (/^(?:(?:hi|hello|hey|namaste)[, ]+)?(?:(?:aap|tum|tu) (?:kaise|kese) (?:ho|hain|hai)|how are you(?: doing)?|(?:आप|तुम) कैसे (?:हो|हैं))$/u.test(q)) return 'मैं तैयार हूँ, आपकी मदद के लिए! आप कैसे हैं?'
+  if (/^(?:(?:main|mai|mein|i am|i'm|i’m) )?(?:theek|thik|badhiya|badiya|accha|achha|fine|good|great)(?: (?:hoon|hun|hu))?(?:[, ]+(?:aap|tum|aur aap|aur tum|you|what about you|aap batao|tum batao))?$|^(?:मैं )?(?:ठीक|बढ़िया|अच्छा)(?: हूँ)?(?:[, ]+(?:आप बताओ|तुम बताओ|और आप))?$/u.test(q)) return 'अच्छा लगा सुनकर! बताइए, आज क्या देखना चाहेंगे?'
+  if (/^(?:who are you|are you (?:a human|human|real)|tum kaun ho|aap kaun ho|kya tum insaan ho|तुम कौन हो|आप कौन हैं|क्या तुम इंसान हो)$/u.test(q)) return 'मैं सार्थी हूँ, एक AI shopping साथी। आप मुझसे बात करके shopping में मदद ले सकते हैं।'
+  if (/^(?:help|madad|what can you do|how can you help|tum kya kar sakte ho|aap kya kar sakte ho|तुम क्या कर सकते हो|आप क्या कर सकते हैं|मदद)$/u.test(q)) return 'मैं supported stores पर products ढूँढने और उनकी तुलना में मदद कर सकता हूँ। बताइए, क्या देखना चाहेंगे?'
+  if (/^(?:thanks|thank you|thank you so much|shukriya|dhanyavad|शुक्रिया|धन्यवाद)(?:[, ]+(?:saarthi|bhai))?$/u.test(q)) return 'ज़रूर! और किस चीज़ में मदद करूँ?'
+  return null
+}
+
+export function requestedReviewRating(message: string): number | null {
+  const text = message.trim().replace(/[.!?।]+$/u, '').toLowerCase()
+  if (/^(?:clear|reset|remove) (?:the )?review filter$/.test(text)) return 0
+  const match = /^(?:(?:filter|show)(?: only)?|sirf) ([1-5])[- ]star reviews?(?: dikhao)?$/.exec(text)
+  return match ? Number(match[1]) : null
+}
 export interface ShoppingPreferences { budget?: string; specs: Record<string, string> }
 export interface BrowserDialogue {
   tabId?: string; query?: string; site?: 'amazon' | 'flipkart'; searchUrl?: string; productUrl?: string; resultIndex?: number
@@ -8,12 +47,28 @@ export interface BrowserDialogue {
 }
 
 export function isMarketShoppingRequest(message: string): boolean {
-  if (/\b(not|dont|don't|nahi|mat|checkout|pay)\b|नहीं|मत/i.test(message)) return false
+  const negationText = message.replace(/\b(?:yoga|door|bath|floor|prayer|exercise|fitness|mouse|table|place) mats?\b/gi, 'matproduct')
+  if (/\b(not|dont|don't|nahi|mat|checkout|pay)\b|नहीं|मत/i.test(negationText)) return false
+  if (/\b(?:need|want|chahiye)\s+(?:help|madad)|(?:मदद|help)\s+चाहि(?:ए|ये)/i.test(message)) return false
+  if (socialConversationReply(message) || /\b(open|navigate|scroll|switch|login|delete)\b/i.test(message)) return false
+  if (/\b(?:on|par|pe|only)\s+(?:amazon|flipkart|myntra|ajio|croma)\b/i.test(message)) return false
+  // Match the backend's product profiles before reading an already-open product.
+  // Otherwise a new TV/appliance/grocery request can analyze the previous item.
+  const productNoun = /\b(shoes?|sneakers?|footwear|joote|jute|phones?|mobiles?|smartphones?|iphone|laptops?|notebook computer|macbook|headphones?|earphones?|earbuds?|speakers?|cameras?|smartwatch|tablets?|monitors?|routers?|printers?|consoles?|t[ -]?shirts?|shirts?|jeans|trousers?|dresses|dress|kurta|saree|jackets?|clothes|clothing|fridge|refrigerators?|washing machine|air conditioner|microwave|mixers?|vacuum|dishwasher|appliances?|tv|televisions?|chairs?|tables?|sofas?|beds?|mattress|furniture|wardrobe|shelves|curtains?|lamps?|lipstick|makeup|cosmetics?|shampoo|sunscreen|serum|perfume|skincare|moisturizer|atta|rice|dal|milk|sugar|groceries|grocery|flour|coffee|tea|biscuits?|oil|vegetables?|fruits?|apples?|books?|novel|isbn|textbooks?|stationery|notebooks?|toys?|lego|puzzles?|dolls?|board games?|rackets?|bats?|footballs?|dumbbells?|treadmill|yoga mat|sports|fitness|helmet|tyres?|tires?|car accessories|bike accessories|engine oil)\b|जूते|शूज|फोन|मोबाइल|लैपटॉप|हेडफोन|कैमरा|कपड़े|शर्ट|साड़ी|जींस|फ्रिज|वॉशिंग मशीन|मिक्सर|टेलीविजन|टीवी|कुर्सी|मेज|सोफा|बिस्तर|फर्नीचर|लिपस्टिक|शैम्पू|क्रीम|आटा|चावल|दाल|दूध|तेल|सब्जी|फल|किताब|पुस्तक|खिलौने|खिलौना|बैट|रैकेट|डम्बल|हेलमेट|टायर/i
   return /\bacross\s+(?:websites|stores)|\bcompare\s+prices\b|\bsab\s+(?:websites|sites)|सभी\s*(?:वेबसाइट|साइट)/i.test(message) ||
-    /\b(shoes?|sneakers?|joote|jute)\b|जूते|शूज/i.test(message) &&
-    /\b(want|need|find|buy|chahiye|lena|lene|search|compare)\b|चाहिए|लेना|खोजो/i.test(message) &&
-    /\b(puma|nike|adidas|reebok|skechers|size|black|white|blue|red)\b|\d/i.test(message) &&
-    !/\b(?:on|par|pe|only)\s+(?:amazon|flipkart)\b/i.test(message)
+    /\b(want|need|find|buy|chahiye|lena|lene|search|compare|suggest|recommend|batao|btao)\b|चाहि(?:ए|ये)|लेना|खरीदना|खोजो|ढूँढो|ढूंढो|सुझाओ/i.test(message) &&
+    (/^(?:i (?:want|need)|mujhe|मुझे)\s+/i.test(message.trim()) || productNoun.test(message))
+}
+
+/** A direct option request resolves only fresh evidence in the owned visible result. */
+export function shoppingOptionUrl(message: string, result: MarketResult | null | undefined, now = Date.now()): string | null {
+  const match = /^(?:open|show) (?:shopping )?option ([1-9]\d?)$|^option ([1-9]\d?) kholo$/i.exec(message.trim().replace(/[.!?।]+$/u, ''))
+  if (!match || !result?.discovery) return null
+  const options = [...(result.unverified_listings || []).map((item) => item.listing), ...(result.observed_offers || []).map((item) => item.offer)]
+  const option = options[Number(match[1] || match[2]) - 1]
+  if (!option || safeConversationUrl(option.url) !== option.url || retailerProfile(option.url)?.search !== false) return null
+  const age = now - Date.parse(option.observed_at)
+  return Number.isFinite(age) && age >= 0 && age <= 600000 ? option.url : null
 }
 
 /** Remember only verified browser outcomes; never infer a result from an intended click. */
@@ -105,13 +160,14 @@ export function safeConversationUrl(raw: string): string | null {
     if (url.protocol !== 'https:' || url.username || url.password || url.port || !url.hostname.includes('.') ||
       /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(url.hostname) ||
       /\.(localhost|local|internal)$/i.test(url.hostname)) return null
-    if (/\/(?:cart|checkout|payment|buy|order|logout|delete)(?:[/?-]|$)/i.test(url.pathname)) return null
+    const myntraProduct = ['www.myntra.com', 'myntra.com'].includes(url.hostname) && /\/\d{5,}\/buy\/?$/.test(url.pathname) && retailerProfile(url.href)?.search === false
+    if (/\/(?:cart|checkout|payment|account|login|signin|order|logout|delete)(?:[/?-]|$)/i.test(decodeURIComponent(url.pathname)) || /\/buy(?:[/?-]|$)/i.test(url.pathname) && !myntraProduct) return null
     return url.href
   } catch { return null }
 }
 export function planConversation(text: string, tabs: { id: string; title: string; url: string }[], pendingSearch?: string, activeTabId = tabs[0]?.id): ConversationPlan {
   // ASR adds sentence punctuation to commands. Keep explicit address bytes intact.
-  const spoken = /https?:\/\/|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/i.test(text) ? text.trim() : text.trim().replace(/[.!?।]+$/u, '')
+  const spoken = /https?:\/\/|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/i.test(text) ? text.trim() : text.trim().replace(/[,.!?।]+$/u, '')
   const q = spoken.replace(/^(?:please|bhai|saarthi)[, ]+/i, '').replace(/\s+please[.!]?$/i, '')
     .replace(/अमेज़न|अमेजन/g, 'amazon').replace(/फ्लिपकार्ट/g, 'flipkart').replace(/गूगल/g, 'google')
   if (!q || q.length > 2000) return { reply: 'Please keep your request between 1 and 2000 characters.' }
@@ -119,10 +175,8 @@ export function planConversation(text: string, tabs: { id: string; title: string
   const siteOnly = /^(amazon|flipkart|google)(?: par| pe)?[.!]?$/i.exec(q)
   if (pendingSearch && siteOnly) return search(pendingSearch, siteOnly[1].toLowerCase())
   if (pendingSearch && /^(amazon|flipkart|google)\s+पर$/i.test(q)) return search(pendingSearch, q.split(/\s/)[0].toLowerCase())
-  if (/^(hi|hello|hey|namaste|namaskar|hii+|हाय|नमस्ते)[!. ]*$/i.test(q)) return { reply: 'Namaste! Main Saarthi hoon. Website khol sakta hoon, search aur tabs navigate kar sakta hoon, aur product specs/reviews compare kar sakta hoon. Kya dhoondhna hai?' }
-  if (/^(?:aap|tum)\s+kaise\s+ho|^how are you|^कैसे हो|^आप कैसे हैं/i.test(q)) return { reply: 'Main theek hoon, shukriya! Aap kaise hain? Aaj kya khareedna chahte hain? Brand, model, colour aur size bataiye; matching products ke prices aur offers saath mein check karte hain.' }
-  if (/^(help|what can you do|tum kya kar sakte ho|madad)[?.!]*$/i.test(q)) return { reply: 'Try “Amazon kholo”, “search headphones on Flipkart”, “back”, “next tab”, or ask about an open product. I use captured evidence for shopping answers. Buying and checkout are disabled.' }
-  if (/^(thanks|thank you|shukriya|dhanyavad)[.!]*$/i.test(q)) return { reply: 'Welcome! Agla product dekhna hai ya inki comparison chahiye?' }
+  const social = socialConversationReply(q)
+  if (social) return { reply: social }
   if (/^(?:do not|don’t|dont|mat|nahi|नहीं|मत)\b/i.test(q) || /\b(?:mat|nahi)\s+(?:kholo|karo|jao)\b/i.test(q)) return { reply: 'Theek hai, navigation nahi karunga. Batao kya dekhna hai.' }
   if (/\b(?:and then|then|aur phir|phir|&&)\b|[;\n]/i.test(q)) return { reply: 'Please give one browser command at a time so I can verify its result.' }
   if (/^(?:go )?back$|^peeche(?: jao)?$|^pichhe(?: jao)?$|^पीछे(?: जाओ)?$/i.test(q)) return { command: { kind: 'back' } }
@@ -140,11 +194,11 @@ export function planConversation(text: string, tabs: { id: string; title: string
   }
   const tab = /^(?:switch to|open|go to) tab (\d+)$|^tab (\d+) kholo$/i.exec(q)
   if (tab) { const target = tabs[Number(tab[1] || tab[2]) - 1]; return target ? { command: { kind: 'switch', tabId: target.id } } : { reply: 'That tab number is not open.' } }
-  const hindiSearch = /^(amazon|flipkart|google)\s+(?:par|pe|पर)\s+(.+?)\s+(?:search karo|dhundo|dhoondo|सर्च करो|खोजो)$/i.exec(q)
+  const hindiSearch = /^(amazon|flipkart|google)\s+(?:par|pe|per|on|पर)\s+(.+?)\s+(?:search(?: karo)?|dhundo|dhoondo|सर्च करो|खोजो)$/i.exec(q)
   if (hindiSearch) return search(hindiSearch[2], hindiSearch[1].toLowerCase())
   const askSearch = /^(.+?)\s+(?:search karo|dhundo|dhoondo|सर्च करो|खोजो)$/i.exec(q)
   if (askSearch) return { reply: 'Kahan search karun—Amazon, Flipkart ya Google?', pendingSearch: askSearch[1] }
-  const find = /^(?:search|find|dhundo|dhoondo)\s+(.+?)(?:\s+(?:on|par|pe)\s+(amazon|flipkart|google))?$/i.exec(q)
+  const find = /^(?:search|find|dhundo|dhoondo)\s+(.+?)(?:\s+(?:on|par|pe|per)\s+(amazon|flipkart|google))?$/i.exec(q)
   if (find) return find[2] ? search(find[1], find[2].toLowerCase()) : { reply: 'Kahan search karun—Amazon, Flipkart ya Google?', pendingSearch: find[1] }
   const need = /^(?:mujhe|मुझे)\s+(.+?)\s+(?:chahiye|चाहिए)$|^(?:i need|i want|show me)\s+(.+)$/i.exec(q)
   if (need && !/\b(?:buy|pay|checkout|delete|login)\b/i.test(q)) return { reply: 'Amazon ya Flipkart par dekhein?', pendingSearch: (need[1] || need[2]).trim() }

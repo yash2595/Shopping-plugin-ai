@@ -229,6 +229,13 @@ class RuntimeService:
         row, principal, state = self.owned(db, owner, conversation_id)
         saved_origin = (row.public_reply or {}).get("origin")
         raw = data.model_dump(mode="json")
+        for listing in (raw.get("search") or {}).get("listings", []):
+            if listing.get("details") is None:
+                listing.pop("details", None)
+        if isinstance(raw.get("search"), dict) and not raw["search"].get("listings"):
+            # Preserve pre-listing receipt fingerprints and exact replay after
+            # upgrade. Nonempty new evidence remains part of the signed payload.
+            raw["search"].pop("listings", None)
         if audio is not None:
             raw["audio_hash"] = hashlib.sha256(audio.data).hexdigest()
             raw["audio_format"] = audio.format
@@ -521,6 +528,7 @@ class RuntimeService:
                 <= (utcnow() - observed.observed_at).total_seconds()
                 <= self.runtime.conversation.orchestrator.ai.config.max_snapshot_age_seconds
                 or any(offer.observed_at > observed.observed_at for offer in observed.offers)
+                or any(item.observed_at > observed.observed_at for item in observed.listings)
             ):
                 reject("SEARCH_RECEIPT_TARGET_OR_TIME_MISMATCH")
             return MarketEvent(

@@ -201,6 +201,9 @@ export class ShoppingApiClient {
   private readonly fetchFn: typeof fetch
   private readonly tokenProvider: TokenProvider
   private readonly allowAnonymousRegistration: boolean
+  private cloudFallbackConsent = false
+
+  setCloudFallbackConsent(allowed: boolean) { this.cloudFallbackConsent = allowed === true }
 
   constructor(config: ApiClientConfig = {}) {
     this.baseUrl = (config.baseUrl || 'http://localhost:8000').replace(/\/+$/, '')
@@ -271,6 +274,12 @@ export class ShoppingApiClient {
     const token = await this.bootstrapAuth()
     const response = await this.authenticatedRequest('/v1/auth/usage', { method: 'GET', token })
     return await response.json() as UsageRead
+  }
+
+  async getPrivacyNotice(): Promise<{ operator_name: string | null; contact_email: string | null; operator_setup_complete: boolean; voice_output_provider: string; analysis_provider: string; legacy_analysis_provider: string; cloud_fallback_enabled: boolean; retention_cleanup: string; retention_days: Record<string, number>; deletion: string }> {
+    const response = await this.fetchFn(`${this.baseUrl}/v1/auth/privacy`)
+    if (!response.ok) throw new NetworkError('The processing notice is unavailable. Check the backend connection.')
+    return response.json()
   }
 
   async eraseShoppingData(): Promise<void> {
@@ -376,6 +385,7 @@ export class ShoppingApiClient {
           'Content-Type': options.contentType || 'application/json',
           Accept: 'application/json',
           Authorization: `Bearer ${options.token}`,
+          ...(path.startsWith('/v1/ai/') && this.cloudFallbackConsent ? { 'X-Shopping-Cloud-Opt-In': 'true' } : {}),
           ...options.headers,
         },
         body: options.body,
@@ -477,6 +487,26 @@ export class ShoppingApiClient {
 
   async getAiConversation(conversationId: string): Promise<RuntimeReply> {
     return this.runtimeJson(this.runtimePath(conversationId), 'GET')
+  }
+
+  async restoreAiConversation(): Promise<RuntimeReply | null> {
+    // Restore must not create a fresh identity or dispatch/claim saved work.
+    const token = await this.tokenProvider.get()
+    if (!token) return null
+    const response = await this.authenticatedRequest('/v1/ai/conversations/latest', { method: 'GET', token })
+    const value = await response.json()
+    if (value === null) return null
+    if (!value || typeof value !== 'object' ||
+        typeof value.conversation_id !== 'string' || !/^[a-zA-Z0-9_.:-]{1,100}$/.test(value.conversation_id) ||
+        typeof value.session_id !== 'string' || !Number.isSafeInteger(value.version) || value.version < 0 ||
+        !['chat', 'needs_input', 'ready_for_search', 'ready_to_navigate', 'awaiting_browser', 'working', 'complete', 'paused', 'cancelled', 'error'].includes(value.status) ||
+        typeof value.message !== 'string' || typeof value.speech_text !== 'string' ||
+        !Array.isArray(value.products) || value.products.length > 20 ||
+        !Array.isArray(value.work_ids) || value.work_ids.length > 20 ||
+        !value.work_ids.every((id: unknown) => typeof id === 'string' && /^[a-zA-Z0-9_.:-]{1,100}$/.test(id))) {
+      throw new ApiError('Saved shopping state could not be validated. Start a new request.', 502)
+    }
+    return value as RuntimeReply
   }
 
   async sendAiEvent(conversationId: string, event: RuntimeEvent): Promise<RuntimeReply> {

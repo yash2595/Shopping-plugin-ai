@@ -1,7 +1,7 @@
 import { app, BrowserWindow, WebContentsView, ipcMain, session } from 'electron'
 import * as path from 'path'
 import * as fs from 'fs'
-import { extractStructuredOffers, extractOfferCandidates, readProductPricing, highlightObservedLink } from '../src/utils/offerExtractor.js'
+import { extractStructuredOffers, extractOfferCandidates, extractShoppingListings, captureStructuredProduct, captureShoppingBenefits, readProductPricing, highlightObservedLink, filterRenderedReviews, retailerProfile } from '../src/utils/offerExtractor.js'
 
 // Keep Electron's runtime profile in the writable project workspace. The host
 // profile can be access-denied in managed environments, which breaks Chromium
@@ -903,35 +903,16 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
   if (data.kind === 'open_result') {
     if (!Number.isInteger(data.index) || data.index! < 1 || data.index! > 5) return { success: false, message: 'Choose a result number from 1 to 5.' }
     const source = new URL(wc.getURL())
-    if (!['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(source.hostname) ||
-        !['/s', '/search'].includes(source.pathname)) return { success: false, message: 'Open a supported Amazon or Flipkart search page first.' }
+    const profile = retailerProfile(source.href)
+    if (!profile?.search) return { success: false, message: 'Open a supported store search page first.' }
     const version = documentVersions.get(data.tabId) || 0
     try {
-      const links = await wc.executeJavaScript(`(() => {
-        const selector = location.hostname.endsWith('amazon.in') ? '[data-component-type="s-search-result"] h2 a[href], [data-component-type="s-search-result"] a[href] h2' : 'a[href*="/p/itm"]';
-        const results = [];
-        for (const node of [...document.querySelectorAll(selector)].slice(0, 100)) {
-          const a = node.closest('a'); if (!a) continue;
-          const rect = a.getBoundingClientRect(); const style = getComputedStyle(a);
-          if (!rect.width || !rect.height || style.display === 'none' || style.visibility === 'hidden') continue;
-          try {
-            const u = new URL(a.href, location.href);
-            if (u.protocol !== 'https:' || u.username || u.password || u.port || u.hostname !== location.hostname) continue;
-            const asin = /\\/dp\\/([A-Z0-9]{10})(?:[/?]|$)/i.exec(u.pathname);
-            const path = asin ? '/dp/' + asin[1] : /\\/p\\/itm[a-z0-9]+/i.test(u.pathname) ? u.pathname : null;
-            if (!path) continue;
-            const href = u.origin + path;
-            if (!results.includes(href)) results.push(href);
-            if (results.length === 5) break;
-          } catch {}
-        }
-        return results;
-      })()`)
+      const links = await wc.executeJavaScript(`(${extractOfferCandidates.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
       if (wc.getURL() !== source.href || activeTabId !== data.tabId || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'Search results changed. Please repeat your request.' }
       if (!Array.isArray(links) || typeof links[data.index! - 1] !== 'string') return { success: false, message: 'That product result is unavailable. Check the search page or scroll to load results.' }
       // Reuse URL validation and actual-load receipt; never click page-provided controls.
       const chosen = new URL(links[data.index! - 1])
-      if (chosen.origin !== source.origin || !/\/dp\/[A-Z0-9]{10}$|\/p\/itm[a-z0-9]+/i.test(chosen.pathname)) throw new Error()
+      if (chosen.origin !== source.origin || retailerProfile(chosen.href)?.search !== false) throw new Error()
       data = { ...data, kind: 'navigate', url: chosen.href }
     } catch { return { success: false, message: 'Product result navigation is unavailable.' } }
   }
@@ -960,16 +941,17 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
       if (destination.protocol !== 'https:' || destination.username || destination.password || destination.port ||
           !destination.hostname.includes('.') || /^(localhost|127\.|0\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/i.test(destination.hostname) ||
           /\.(localhost|local|internal)$/i.test(destination.hostname) ||
-          /\/(?:cart|checkout|payment|buy|order|logout|delete)(?:[/?-]|$)/i.test(destination.pathname)) throw new Error()
+          /\/(?:cart|checkout|payment|account|login|signin|order|logout|delete)(?:[/?-]|$)/i.test(decodeURIComponent(destination.pathname)) ||
+          /\/buy(?:[/?-]|$)/i.test(destination.pathname) && !(destination.hostname === 'www.myntra.com' && retailerProfile(destination.href)?.search === false)) throw new Error()
     } catch { return { success: false, message: 'This destination is not allowed for assistant navigation.' } }
   }
   const history = wc.navigationHistory
-  if (destination) {
+  if (destination && retailerProfile(destination.href)?.search === false) {
     const version = documentVersions.get(data.tabId) || 0
     const source = wc.getURL()
     try {
-      const highlighted = await wc.executeJavaScript(`(${highlightObservedLink.toString()})(${JSON.stringify(destination.href)})`)
-      if (highlighted) await new Promise((resolve) => setTimeout(resolve, 650))
+      const highlighted = await wc.executeJavaScript(`(${highlightObservedLink.toString()})(${JSON.stringify(destination.href)}, ${JSON.stringify(retailerProfile(destination.href))})`)
+      if (highlighted === true) await new Promise((resolve) => setTimeout(resolve, 650))
     } catch { /* The guarded native load still verifies its result. */ }
     if (activeTabId !== data.tabId || !mainWindow?.isFocused() || wc.getURL() !== source || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'The page changed or work stopped before opening the highlighted result.' }
   }
@@ -1118,12 +1100,14 @@ ipcMain.handle('backend:request', async (event, data: {
     for (const [key, value] of Object.entries(data.headers || {})) {
       const name = key.toLowerCase()
       if (['content-type', 'x-event-id', 'x-expected-version'].includes(name) && typeof value === 'string') headers[name] = value
+      if (name === 'x-shopping-cloud-opt-in' && value === 'true') headers[name] = value
       if (name === 'authorization' && secureAuthToken) headers.Authorization = `Bearer ${secureAuthToken}`
     }
     const response = await fetch(target, { method: data.method, headers, body: data.body,
       redirect: 'error', credentials: 'omit', signal: AbortSignal.timeout(120000) })
     const reader = response.body?.getReader()
     const chunks: Uint8Array[] = []
+    const responseLimit = data.method === 'POST' && target.pathname === '/v1/ai/voice/synthesize' ? 1400000 : 1048576
     let size = 0
     if (reader) {
       try {
@@ -1131,7 +1115,7 @@ ipcMain.handle('backend:request', async (event, data: {
           const part = await reader.read()
           if (part.done) break
           size += part.value.byteLength
-          if (size > 1048576) throw new Error('Response too large')
+          if (size > responseLimit) throw new Error('Response too large')
           chunks.push(part.value)
         }
       } finally { await reader.cancel().catch(() => undefined) }
@@ -1154,16 +1138,15 @@ ipcMain.handle('browser:extract-offers', async (event, tabId: string) => {
   if (tabId !== activeTabId || !mainWindow?.isFocused() || !view || view.webContents.isDestroyed()) return { success: false }
   const wc = view.webContents, address = wc.getURL(), version = documentVersions.get(tabId) || 0
   try {
-    const source = new URL(address)
-    if (source.protocol !== 'https:' || source.username || source.password || source.port ||
-        !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(source.hostname) ||
-        !(source.hostname.endsWith('amazon.in') ? source.pathname === '/s' || /\/(?:dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)/i.test(source.pathname) : source.pathname === '/search' || /\/p\/itm[a-z0-9]+(?:\/|$)/i.test(source.pathname))) return { success: false }
-    const offers = await wc.executeJavaScript(`(${extractStructuredOffers.toString()})(document, window.location.href)`)
-    const candidates = await wc.executeJavaScript(`(${extractOfferCandidates.toString()})(document, window.location.href)`)
+    const profile = retailerProfile(address)
+    if (!profile) return { success: false }
+    const offers = await wc.executeJavaScript(`(${extractStructuredOffers.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
+    const candidates = await wc.executeJavaScript(`(${extractOfferCandidates.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
+    const listings = await wc.executeJavaScript(`(${extractShoppingListings.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
     if (wc.isDestroyed() || wc.getURL() !== address || (documentVersions.get(tabId) || 0) !== version || activeTabId !== tabId || !mainWindow?.isFocused()) return { success: false }
-    if (!Array.isArray(offers) || offers.length > 20 || JSON.stringify(offers).length > 100000 || !Array.isArray(candidates) || candidates.length > 3) return { success: false }
+    if (!Array.isArray(offers) || offers.length > 20 || JSON.stringify(offers).length > 100000 || !Array.isArray(candidates) || candidates.length > 3 || !Array.isArray(listings) || listings.length > 3) return { success: false }
     const observed_at = new Date().toISOString()
-    return { success: true, document_id: `document-${wc.id}-${version}`, candidates, offers: offers.map((offer) => ({ ...offer,
+    return { success: true, document_id: `document-${wc.id}-${version}`, candidates, listings: listings.map((item) => ({ ...item, observed_at })).filter((item) => !offers.some((offer) => offer.url === item.url)), offers: offers.map((offer) => ({ ...offer,
       offer_id: crypto.randomUUID(), snapshot_id: crypto.randomUUID(), observed_at })) }
   } catch { return { success: false } }
 })
@@ -1178,7 +1161,19 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
   }
 
   const sourceUrl = targetView.webContents.getURL()
+  if (targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Bring the product tab to the foreground.' }
   const parsedSource = new URL(sourceUrl)
+  const profile = retailerProfile(sourceUrl)
+  if (profile?.search === false && !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(parsedSource.hostname)) {
+    const wc = targetView.webContents, version = documentVersions.get(targetId) || 0
+    if (targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Bring the product tab to the foreground.' }
+    try {
+      const captured = await wc.executeJavaScript(`(${captureStructuredProduct.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
+      const benefits = captured?.success ? await wc.executeJavaScript(`(${captureShoppingBenefits.toString()})(document, window.location.href, ${JSON.stringify(profile)})`) : {}
+      if (wc.isDestroyed() || wc.getURL() !== sourceUrl || targetId !== activeTabId || !mainWindow?.isFocused() || (documentVersions.get(targetId) || 0) !== version) return { success: false, error: 'The product document changed.' }
+      return captured?.success && captured.snapshot ? { ...captured, snapshot: { ...captured.snapshot, ...benefits, document_id: `document-${wc.id}-${version}` } } : { success: false, error: 'Structured product details are unavailable.' }
+    } catch { return { success: false, error: 'Structured product details could not be read.' } }
+  }
   if (parsedSource.protocol !== 'https:' || parsedSource.username || parsedSource.password || !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(parsedSource.hostname)) {
     return { success: false, error: 'Open a supported Amazon.in or Flipkart product page' }
   }
@@ -1226,7 +1221,7 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
             return { success: false, error: 'This is not an identified product page' };
           }
           const specs = {};
-          for (const row of Array.from(document.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #technicalSpecifications_section_1 tr, ._14cfVK tr, ._3k-BhJ tr, table.specification tr')).slice(0, 100)) {
+          for (const row of Array.from(document.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #technicalSpecifications_section_1 tr, ._14cfVK tr, ._3k-BhJ tr, table.specification tr')).slice(0, 100).sort((a, b) => Number(/camera|sensor|stabili|battery|processor|chipset|ram|memory|display|screen|refresh|storage|material|weight|warranty|size|brand|model/i.test(b.querySelector('th, td')?.textContent || '')) - Number(/camera|sensor|stabili|battery|processor|chipset|ram|memory|display|screen|refresh|storage|material|weight|warranty|size|brand|model/i.test(a.querySelector('th, td')?.textContent || '')))) {
             const cells = row.querySelectorAll('th, td');
             if (cells.length < 2) continue;
             const key = clip((cells[0].innerText || cells[0].textContent || '').trim(), 80);
@@ -1269,7 +1264,11 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
     if (targetView.webContents.isDestroyed() || targetView.webContents.getURL() !== sourceUrl || (documentVersions.get(targetId) || 0) !== version) {
       return { success: false, error: 'The page changed while reading; capture it again' }
     }
-    if (rawData?.snapshot) rawData.snapshot.document_id = documentId
+    if (rawData?.snapshot) {
+      const benefits = await targetView.webContents.executeJavaScript(`(${captureShoppingBenefits.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
+      if (targetView.webContents.isDestroyed() || targetView.webContents.getURL() !== sourceUrl || (documentVersions.get(targetId) || 0) !== version || targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'The product document changed.' }
+      rawData.snapshot = { ...rawData.snapshot, ...benefits, document_id: documentId }
+    }
     return rawData
   } catch (error) {
     return { success: false, error: String(error) }
@@ -1278,11 +1277,13 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
 
 ipcMain.handle('browser:analysis-skill', async (event, data: {
   skill: string; document_id: string; source_url: string; spec_key?: string | null;
-  review_id?: string | null; expected_text: string;
+  review_id?: string | null; expected_text: string; rating?: number;
 }) => {
   assertTrustedUi(event)
-  if (!data || !['highlight_spec', 'scroll_to_reviews'].includes(data.skill)
-      || typeof data.expected_text !== 'string' || !data.expected_text || Array.from(data.expected_text).length > 500
+  const filtering = data?.skill === 'filter_reviews'
+  if (!data || !['highlight_spec', 'scroll_to_reviews', 'filter_reviews'].includes(data.skill)
+      || (filtering ? !Number.isInteger(data.rating) || data.rating! < 0 || data.rating! > 5 :
+        typeof data.expected_text !== 'string' || !data.expected_text || Array.from(data.expected_text).length > 500)
       || typeof data.spec_key === 'string' && Array.from(data.spec_key).length > 80
       || typeof data.review_id === 'string' && !/^review-\d{1,2}$/.test(data.review_id)) {
     return { success: false, error: 'Unsupported page action' }
@@ -1296,6 +1297,14 @@ ipcMain.handle('browser:analysis-skill', async (event, data: {
   if (expectedDocument !== data.document_id || source.origin + source.pathname !== data.source_url || source.protocol !== 'https:'
       || !['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(source.hostname)) {
     return { success: false, error: 'Page changed. Capture fresh evidence before continuing.' }
+  }
+  if (filtering && !/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)|\/p\/itm[a-z0-9]+/i.test(source.pathname)) return { success: false, error: 'Open an identified product page before filtering loaded reviews.' }
+  if (filtering) {
+    try {
+      const result = await view.webContents.executeJavaScript(`(${filterRenderedReviews.toString()})(${JSON.stringify(data.rating)})`)
+      if (!mainWindow?.isFocused() || view !== views.get(activeTabId) || view.webContents.getURL() !== currentUrl || expectedDocument !== `document-${view.webContents.id}-${documentVersions.get(activeTabId) || 0}`) return { success: false, error: 'The product page changed; filter outcome is unconfirmed.' }
+      return result
+    } catch { return { success: false, error: 'Loaded reviews could not be filtered.' } }
   }
   const args = { skill: data.skill, spec_key: data.spec_key, review_id: data.review_id, expected_text: data.expected_text }
   try {

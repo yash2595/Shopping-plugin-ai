@@ -24,7 +24,7 @@ from shopping_ai.navigation import (
 from shopping_ai.voice import AudioClip
 from sqlalchemy.orm import Session
 
-from app.ai.runtime import inference_fallback
+from app.ai.runtime import cloud_fallback_allowed, inference_fallback
 from app.config import get_settings
 from app.db import get_db
 from app.deps import get_current_user
@@ -53,9 +53,20 @@ from app.services.local_voice import (
 )
 from app.services.runtime_service import reject
 
+async def cloud_fallback_consent(request: Request):
+    marker = cloud_fallback_allowed.set(
+        request.headers.get("X-Shopping-Cloud-Opt-In") == "true"
+    )
+    try:
+        yield
+    finally:
+        cloud_fallback_allowed.reset(marker)
+
+
 router = APIRouter(
     prefix="/v1/ai",
     tags=["AI runtime"],
+    dependencies=[Depends(cloud_fallback_consent)],
     responses={
         status: {"model": ErrorResponse} for status in (401, 403, 404, 409, 413, 415, 422, 429, 503)
     },
@@ -263,6 +274,19 @@ async def start(
     svc=Depends(service),
 ):
     return await svc.start(db, current.id, session_id, data)
+
+
+@router.get("/conversations/latest", response_model=PublicReply | None)
+def restore_latest(
+    response: Response,
+    current: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+    svc=Depends(service),
+):
+    """Read only: restore this identity's saved reply; never resume browser work."""
+    response.headers["Cache-Control"] = "no-store"
+    row = svc.repo.latest_conversation(db, current.id)
+    return svc.summary(db, current.id, row.conversation_id) if row else None
 
 
 @router.get("/conversations/{conversation_id}", response_model=PublicReply)

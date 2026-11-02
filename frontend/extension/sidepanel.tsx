@@ -17,6 +17,14 @@ async function boot() {
   await rpc('consent', false)
   let expectedSwitch: number | null = null
   const native: ElectronAPI = {
+    restoreBrowserTabs: async () => {
+      const current = await chrome.tabs.query({ currentWindow: true })
+      const tabs = current.filter((tab) => tab.id !== undefined && !tab.url?.startsWith(chrome.runtime.getURL('')))
+        .map((tab) => ({ id: String(tab.id), title: tab.title || 'Browser tab', url: tab.url || '', isActive: !!tab.active, isLoading: tab.status === 'loading', canGoBack: false, canGoForward: false }))
+      const active = tabs.find((tab) => tab.isActive)
+      if (!active) throw new Error('The active browser tab is unavailable.')
+      return { tabs, activeTabId: active.id }
+    },
     getNavigationContext: () => rpc('context'), conversationNavigation: (data) => { if (data.kind === 'switch') expectedSwitch = Number(data.targetTabId); return rpc('navigation', data) },
     getAuthToken: () => rpc('getToken'), setAuthToken: (token) => rpc('setToken', token), clearAuthToken: () => rpc('clearToken'),
     requestBackend: (data) => rpc('backend', data),
@@ -38,8 +46,9 @@ async function boot() {
   native.extractPageSnapshot = async (id) => { await consent(); return originalCapture(id) }
   native.extractSearchOffers = async (id) => { await consent(); return originalOffers(id) }
   document.addEventListener('change', (event) => { if ((event.target as HTMLElement)?.matches('input[aria-label="Allow shopping analysis"]')) void consent() })
-  chrome.tabs.onActivated.addListener(({ tabId }) => { if (tabId === expectedSwitch) { expectedSwitch = null; return }; location.reload() })
-  chrome.tabs.onRemoved.addListener(() => location.reload())
+  chrome.tabs.onActivated.addListener(({ tabId }) => { if (tabId === expectedSwitch) { expectedSwitch = null; return }; window.dispatchEvent(new Event('saarthi:browser-context-changed')) })
+  chrome.tabs.onRemoved.addListener(() => window.dispatchEvent(new Event('saarthi:browser-context-changed')))
+  chrome.tabs.onCreated.addListener(() => window.dispatchEvent(new Event('saarthi:browser-tabs-changed')))
   createRoot(document.getElementById('root')!).render(<App initialTabs={initialTabs} />)
 }
 void boot().catch((error: Error) => { document.getElementById('root')!.textContent = 'Saarthi could not open: ' + error.message })

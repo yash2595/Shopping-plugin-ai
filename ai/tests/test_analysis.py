@@ -30,6 +30,13 @@ def captured(now, product_id="phone-a", **updates):
     )
 
 
+def test_analysis_preserves_the_full_bounded_discovery_preferences():
+    specs = {f"preference-{index}": "observed requirement" for index in range(20)}
+    assert AnalysisRequest(question="Does it match?", required_specs=specs).required_specs == specs
+    with pytest.raises(ValueError):
+        AnalysisRequest(question="Does it match?", required_specs=specs | {"extra": "value"})
+
+
 def test_spec_answer_cites_exact_captured_value_and_highlight_target(now):
     result = analyze(
         AnalysisRequest(question="Battery kitni hai?", products=[captured(now)]), now=now

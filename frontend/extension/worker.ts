@@ -1,5 +1,5 @@
 import { safeConversationUrl } from '../src/utils/browserConversation.ts'
-import { extractStructuredOffers, extractOfferCandidates, readProductPricing, highlightObservedLink } from '../src/utils/offerExtractor.ts'
+import { extractStructuredOffers, extractOfferCandidates, extractShoppingListings, captureStructuredProduct, captureShoppingBenefits, readProductPricing, highlightObservedLink, filterRenderedReviews, retailerProfile } from '../src/utils/offerExtractor.ts'
 import { captureProduct } from './capture.ts'
 import type { ElectronAPI } from '../src/types/electron'
 
@@ -43,15 +43,19 @@ export function createExtensionController(api: typeof chrome) {
     }
     if (data.kind === 'switch') {
       const target = Number(data.targetTabId)
+      if (!Number.isSafeInteger(target)) throw new Error('That browser tab is not available.')
       const tab = await api.tabs.get(target)
-      if (!Number.isSafeInteger(target) || tab.windowId !== (await api.tabs.get(tabId)).windowId) throw new Error('That browser tab is not available in this window.')
+      if (tab.windowId !== (await api.tabs.get(tabId)).windowId) throw new Error('That browser tab is not available in this window.')
+      const current = await context()
+      if (current.tabId !== before.tabId || current.url !== before.url || current.target.document_id !== before.target.document_id || (epochs.get(tabId) || 0) !== epoch) throw new Error('The source changed or work stopped before switching tabs.')
       await api.tabs.update(target, { active: true })
-      return { success: true, message: 'Active tab changed.' }
+      const after = await context()
+      return { success: after.tabId === String(target), message: after.tabId === String(target) ? 'Active tab changed and verified.' : 'The requested tab switch could not be verified.' }
     }
     if (data.kind === 'scroll_down' || data.kind === 'scroll_up') {
-      const func = data.kind === 'scroll_down' ? () => { window.scrollBy(0, 600); return true } : () => { window.scrollBy(0, -600); return true }
-      await runInDocument(before, func)
-      return { success: true, message: 'Page scrolled.' }
+      const func = data.kind === 'scroll_down' ? () => { const y = window.scrollY; window.scrollBy(0, 600); return window.scrollY !== y } : () => { const y = window.scrollY; window.scrollBy(0, -600); return window.scrollY !== y }
+      const moved = await runInDocument(before, func)
+      return { success: moved === true, message: moved === true ? 'Page scrolled.' : 'The page did not scroll; it may already be at its edge.' }
     }
     let destination = data.url
     if (data.kind === 'open_result') {
@@ -62,8 +66,9 @@ export function createExtensionController(api: typeof chrome) {
     }
     if (data.kind === 'navigate' || data.kind === 'open_result') {
       if (!destination || safeConversationUrl(destination) !== destination) throw new Error('Unsafe browser destination.')
-      if (new URL(destination).origin === new URL(before.url).origin && /\/dp\/[a-z0-9]{10}|\/p\/itm[a-z0-9]+/i.test(new URL(destination).pathname)) {
-        const highlighted = await runInDocument(before, highlightObservedLink, [destination])
+      const profile = retailerProfile(destination)
+      if (new URL(destination).origin === new URL(before.url).origin && profile && !profile.search) {
+        const highlighted = await runInDocument(before, highlightObservedLink, [destination, profile])
         if (highlighted) await new Promise((resolve) => setTimeout(resolve, 650))
       }
       // Recheck after any awaited extraction, immediately before the effect.
@@ -132,10 +137,18 @@ export function createExtensionController(api: typeof chrome) {
     if (action === 'highlight') {
       if (!(await api.storage.session.get('analysisConsent')).analysisConsent) throw new Error('Allow shopping analysis before reading the page.')
       const data = payload as Parameters<ElectronAPI['showAnalysisEvidence']>[0]
+      if (!data) throw new Error('A page action is required.')
+      const filtering = data.skill === 'filter_reviews'
       const before = await context(), source = new URL(before.url)
       if (source.protocol !== 'https:' || source.port || !['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(source.hostname) ||
           data.document_id !== before.target.document_id || data.source_url !== source.origin + source.pathname ||
-          !['highlight_spec', 'scroll_to_reviews'].includes(data.skill) || typeof data.expected_text !== 'string' || !data.expected_text || data.expected_text.length > 1000) throw new Error('The evidence source changed.')
+          !['highlight_spec', 'scroll_to_reviews', 'filter_reviews'].includes(data.skill) ||
+          (filtering ? !Number.isInteger(data.rating) || data.rating! < 0 || data.rating! > 5 :
+            typeof data.expected_text !== 'string' || !data.expected_text || data.expected_text.length > 1000)) throw new Error('The evidence source changed.')
+      if (filtering) {
+        if (!/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)|\/p\/itm[a-z0-9]+/i.test(source.pathname)) throw new Error('Open an identified product page before filtering reviews.')
+        return runInDocument(before, filterRenderedReviews, [data.rating!])
+      }
       const results = await api.scripting.executeScript({ target: { tabId: before.target.tab_id, documentIds: [before.target.document_id.slice(9)] }, world: 'ISOLATED',
         func: (input: typeof data) => {
           const nodes = document.querySelectorAll(input.skill === 'highlight_spec' ? '#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #technicalSpecifications_section_1 tr, table.specification tr, ._14cfVK tr' : '[data-hook="review"], ._27M-vq')
@@ -156,18 +169,25 @@ export function createExtensionController(api: typeof chrome) {
       if (!(await api.storage.session.get('analysisConsent')).analysisConsent) throw new Error('Allow shopping analysis before reading the page.')
       const before = await context()
       if (payload !== before.tabId) throw new Error('The active tab changed.')
-      const source = new URL(before.url)
-      if (source.protocol !== 'https:' || source.port || source.username || source.password || !['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(source.hostname)) throw new Error('Open a supported shopping page.')
+      const profile = retailerProfile(before.url)
+      if (!profile) throw new Error('Open a supported public search or identified product page.')
       if (action === 'capture') {
+        if (!['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(new URL(before.url).hostname)) {
+          const read = await runInDocument(before, captureStructuredProduct, [null, null, profile])
+          const benefits = read?.success ? await runInDocument(before, captureShoppingBenefits, [null, null, profile]) : {}
+          return read?.success && read.snapshot ? { ...read, snapshot: { ...read.snapshot, ...benefits, document_id: before.target.document_id } } : { success: false, error: 'Structured product details are unavailable.' }
+        }
         const pricing = await runInDocument(before, readProductPricing)
         if (!pricing) throw new Error('Product pricing could not be read.')
         const read = await runInDocument(before, captureProduct, [pricing])
-        return read?.success && read.snapshot ? { ...read, snapshot: { ...read.snapshot, document_id: before.target.document_id } } : read
+        const benefits = read?.success ? await runInDocument(before, captureShoppingBenefits, [null, null, profile]) : {}
+        return read?.success && read.snapshot ? { ...read, snapshot: { ...read.snapshot, ...benefits, document_id: before.target.document_id } } : read
       }
-      if (!['/s', '/search'].includes(source.pathname) && !/\/(?:dp|gp\/product)\/[a-z0-9]{10}(?:\/|$)|\/p\/itm[a-z0-9]+(?:\/|$)/i.test(source.pathname)) throw new Error('Offer reading requires a search or identified product page.')
-      const offers = await runInDocument(before, extractStructuredOffers) || []
-      const candidates = await runInDocument(before, extractOfferCandidates) || []
-      return { success: true, document_id: before.target.document_id, candidates, offers: offers.map((offer) => ({ ...offer, offer_id: crypto.randomUUID(), snapshot_id: crypto.randomUUID(), observed_at: new Date().toISOString() })) }
+      const offers = await runInDocument(before, extractStructuredOffers, [null, null, profile]) || []
+      const candidates = await runInDocument(before, extractOfferCandidates, [null, null, profile]) || []
+      const listings = await runInDocument(before, extractShoppingListings, [null, null, profile]) || []
+      const observed_at = new Date().toISOString()
+      return { success: true, document_id: before.target.document_id, candidates, listings: listings.map((item) => ({ ...item, observed_at })).filter((item) => !offers.some((offer) => offer.url === item.url)), offers: offers.map((offer) => ({ ...offer, offer_id: crypto.randomUUID(), snapshot_id: crypto.randomUUID(), observed_at })) }
     }
     if (action === 'backend') {
       const data = payload as Parameters<ElectronAPI['requestBackend']>[0]
@@ -178,13 +198,15 @@ export function createExtensionController(api: typeof chrome) {
       const headers: Record<string, string> = { Accept: 'application/json' }
       for (const [key, value] of Object.entries(data.headers || {})) {
         if (['content-type', 'x-event-id', 'x-expected-version'].includes(key.toLowerCase()) && typeof value === 'string') headers[key] = value
+        if (key.toLowerCase() === 'x-shopping-cloud-opt-in' && value === 'true') headers['x-shopping-cloud-opt-in'] = value
         if (key.toLowerCase() === 'authorization' && token) headers.Authorization = `Bearer ${token}`
       }
       const response = await fetch('http://127.0.0.1:8000' + requested.pathname + requested.search, { method: data.method, headers, body: data.body, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(120000) })
       if (response.status === 204 && data.method === 'DELETE' && requested.pathname === '/v1/auth/data') await api.storage.session.set({ analysisConsent: false })
       const reader = response.body?.getReader(), chunks: Uint8Array[] = []
+      const responseLimit = data.method === 'POST' && requested.pathname === '/v1/ai/voice/synthesize' ? 1400000 : 1048576
       let size = 0
-      if (reader) try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > 1048576) throw new Error('Backend response is too large.'); chunks.push(part.value) } } finally { await reader.cancel().catch(() => {}) }
+      if (reader) try { while (true) { const part = await reader.read(); if (part.done) break; size += part.value.byteLength; if (size > responseLimit) throw new Error('Backend response is too large.'); chunks.push(part.value) } } finally { await reader.cancel().catch(() => {}) }
       const bytes = new Uint8Array(size); let offset = 0
       for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.length }
       return { status: response.status, headers: { 'content-type': response.headers.get('content-type') || 'application/json' }, body: new TextDecoder().decode(bytes) }

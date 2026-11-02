@@ -5,10 +5,12 @@
  */
 
 import type { AnalysisProduct, ShoppingAnalysis } from '../types/assistant'
+import { retailerProfile } from './offerExtractor.ts'
 
 export function isSupportedProductAddress(address: string): boolean {
   try {
     const url = new URL(address)
+    if (retailerProfile(address)?.search === false) return true
     return url.protocol === 'https:' && !url.username && !url.password &&
       ['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(url.hostname) &&
       (/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)/i.test(url.pathname) || /\/p\/itm[a-z0-9]+(?:\/|$)/i.test(url.pathname))
@@ -40,7 +42,7 @@ export function rawCaptureFallback(capture: AnalysisProduct, now = Date.now()): 
   try { source = new URL(capture.source_url) } catch { return result }
   const age = now - Date.parse(p.observed_at)
   if (source.protocol !== 'https:' || source.username || source.password ||
-      !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(source.hostname) ||
+      !isSupportedProductAddress(capture.source_url) ||
       !Number.isFinite(age) || age < 0 || age > 120000) return result
   const facts: [string, string, string][] = [['title', 'title', p.title]]
   if (p.price !== null && p.currency) facts.push(['price', 'price', `${p.currency} ${p.price}`])

@@ -12,6 +12,49 @@ import {
 } from '../src/services/apiClient.ts'
 
 describe('ShoppingApiClient Integration Unit Tests', () => {
+  test('public privacy notice neither registers an identity nor sends bearer credentials', async () => {
+    let calls = 0
+    const client = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('private-token'), customFetch: async (url, init) => {
+      calls++
+      assert.ok(String(url).endsWith('/v1/auth/privacy'))
+      assert.equal(new Headers(init?.headers).get('Authorization'), null)
+      return Response.json({ operator_setup_complete: false, payments_enabled: false })
+    } })
+    assert.equal((await client.getPrivacyNotice()).operator_setup_complete, false)
+    assert.equal(calls, 1)
+  })
+
+  test('restore never registers a new identity or dispatches saved work', async () => {
+    let calls = 0
+    const anonymous = new ShoppingApiClient({ tokenProvider: createMockTokenProvider(), customFetch: async () => { calls++; throw new Error('No registration on restore') } })
+    assert.equal(await anonymous.restoreAiConversation(), null)
+    assert.equal(calls, 0)
+    const existing = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async (url, init) => {
+      calls++
+      assert.ok(String(url).endsWith('/v1/ai/conversations/latest'))
+      assert.equal(init?.method, 'GET')
+      assert.equal(init?.body, undefined)
+      return Response.json(null)
+    } })
+    assert.equal(await existing.restoreAiConversation(), null)
+    assert.equal(calls, 1)
+    const invalid = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async () => Response.json({ version: -1, work_ids: ['malformed'] }) })
+    await assert.rejects(invalid.restoreAiConversation(), /could not be validated/)
+  })
+
+  test('optional cloud AI fallback is off by default and withdrawal applies to the next request', async () => {
+    const permission: (string | null)[] = []
+    const client = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async (_url, init) => {
+      permission.push(new Headers(init?.headers).get('X-Shopping-Cloud-Opt-In'))
+      return Response.json({ plan_id: 'plan', status: 'needs_input', steps: [] })
+    } })
+    await client.planBrowserNavigation('search headphones', [], null)
+    client.setCloudFallbackConsent(true)
+    await client.planBrowserNavigation('search headphones', [], null)
+    client.setCloudFallbackConsent(false)
+    await client.planBrowserNavigation('search headphones', [], null)
+    assert.deepEqual(permission, [null, 'true', null])
+  })
   test('local voice uses authenticated bounded JSON through the packaged bridge', async () => {
     const bodies: Record<string, unknown>[] = []
     const client = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async (url, init) => {

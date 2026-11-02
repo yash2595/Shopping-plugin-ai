@@ -1,6 +1,60 @@
 # Copilot Browser
 
+## Voice and personal suggestions — 1 November 2026
+
+The exact reported request, a camera-priority phone under INR 20,000, now retains
+both budget and qualitative priorities. Suggestions quote captured product specs
+and short review samples, show cautions, and exclude observed out-of-stock,
+over-budget and wrong-currency items. Camera megapixels are not a quality score.
+“Selfies”, “video quality” and offer/discount/coupon follow-ups reach the saved
+shopping request even while a product page is open. Refinements require confirmation.
+
+The visible dispatcher opens at most three observed products per relevant store
+and reads their specs and public promotion wording. Current Flipkart grid specs,
+the selected heading and SKU-bound review samples are supported alongside the
+older readers. Every read rechecks document, foreground and Stop state. A stated
+list/current price difference is shown only with matching explicit list-price
+evidence; conditional bank/card/coupon savings are never deducted. Missing full
+retailer conditions, eligibility and delivery charges remain unknown.
+
+Voice now displays the microphone name, input meter and actual captions. Quiet
+speech after silence is retained. Unclear recordings, unchanged clarifications,
+assistant echo and repeated failures cannot retry forever. A bounded set of short
+read-only controls has a lower recognition threshold; amounts and confirmations
+retain the strict threshold. Observed Hindi ASR spellings फॉन/कैम्रा are understood
+without changing numeric values. Aarav uses clearer stable delivery.
+
+Latest automated checks: 758 core + 238 backend + 149 client tests (1,145), plus
+desktop/MV3/native builds and type checks. Recorded Inworld-to-local-ASR testing
+is distinct from physical-microphone acceptance. Live manual browsing loaded a
+Flipkart product; Amazon returned HTTP 503. Universal site/offer compatibility,
+human-microphone-to-browser acceptance and real photo/video quality remain
+unverified. Earlier dated validation sections below are historical results.
+
 ## Shopping assistant flow
+
+Saarthi accepts general shopping needs, including phones, laptops, clothing,
+appliances, furniture, groceries, beauty, books, toys, sports and arbitrary items.
+A model is optional in discovery mode: describe the need/budget/preferences, or
+say "no preference", then confirm the search. Exact mode asks category-specific
+variants instead of shoe size everywhere. Voice results describe up to three
+fresh listing options and their uncertainty; say "open option 1" to inspect one.
+"Refine search red" or "something cheaper" changes preferences with a new
+confirmation. These commands also work after opening an option. Starting a new
+shopping need clears previous product captures to avoid comparing different
+shopping categories accidentally.
+
+The catalogue adds BigBasket, Crossword, Pepperfry, Urban Ladder, Hamleys and
+Decathlon. Category/brand choose relevant stores; arbitrary unknown items use the
+general marketplaces. Matching public JSON-LD supplies generic product facts;
+unknown stock, selected variant, reviews and delivered costs are never invented.
+Source variant selections must be explicitly bound by public product/offer URLs;
+unrecognized selections, truncated arrays and malformed scalar evidence fail closed.
+New category requests on an open product page start the new shopping need instead
+of analyzing the old product. Later preferred brands are shown in the intake card.
+Discovery options are not exact-match cheapest offers. Catalogue coverage is
+curated, not automatic discovery of every seller on the internet.
+
 
 The side panel is a voice conversation with the Saarthi avatar: Start talking,
 speak a request, wait for verified navigation and hear the automatic reply. It
@@ -11,6 +65,58 @@ then compare them. Explicit budget/RAM/storage/colour requirements stay in memor
 Clear removes them and the captures. Stale/unknown values do not become invented
 facts or recommendations. This is a captured-evidence assistant, not global web
 search or an automatic purchasing agent.
+
+The live activity card is outside the scrolling product evidence area. It shows
+the latest request, actual destination/search terms, planned steps, execution
+status and Pause/Resume/Stop controls. Store searches, page captures and each
+bounded product-detail visit have distinct progress rows; incomplete work is
+labelled unconfirmed when stopped or failed. Only an observed/accepted result
+becomes completed. The full execution history remains in Activity details.
+Navigation opens verified URLs in the visible browser; it does not animate form
+typing or a human cursor. Observed product links are outlined when available,
+and captured specs/reviews can be highlighted with Show on page. General page
+clicking, guaranteed highlighting of every action and universal retailer layouts
+are not implemented. The latest 137 client checks and desktop/MV3 builds passed;
+the component render check is not physical screen or live retailer acceptance.
+
+Relevant-store mode uses a 19-store India catalogue, selected by product category
+and brand. Puma shoes include Amazon, Flipkart, Myntra, Ajio, Nykaa Fashion,
+Tata CLiQ and official Puma; electronics and beauty select different stores.
+Shared native/MV3 readers consume bounded public structured data on these sites.
+Up to three observed detail links are checked per store, up to 32 store tasks and
+ten minutes overall. Progress names the actual store/query. New-store selected
+offers can be rechecked against destination JSON-LD. Matching public JSON-LD product facts can be captured on all catalogue retailers;
+detailed review DOM capture still uses the Amazon/Flipkart adapters.
+
+Listing-only prices appear separately with exact identity/size, seller, stock and
+delivered-cost warnings. They never enter best-price ranking. Blocked and missing
+stores remain visible; 403/challenges are not bypassed. Version 0.3.0 declares
+explicit retailer host permissions, so an older loaded Chrome package must be
+updated before using the new sites. This is a curated expandable catalogue, not
+automatic internet-wide store discovery or a universal layout reader.
+
+Say “restore previous shopping” to read the existing identity's saved conversation
+without starting browser work. “Continue saved search” continues pending read-only
+checks with fresh target verification; an already claimed/unconfirmed attempt is
+never repeated. Saved prices may be old. Clear and Stop remain distinct from
+closing the panel: close pauses local effects, Stop cancels the saved task.
+Interrupting voice or submitting an offer button preserves completed shopping
+context. Browser/app exit can clear the anonymous token; no cross-identity or
+automatic persistent-account recovery is claimed.
+
+“Filter 1 star reviews” (or ratings 2–5) filters only a sample of up to 30 review
+cards already loaded on the current supported product page. “Clear review filter”
+restores their prior display. The action never clicks a retailer control; unread or
+later cards can remain visible. Source/document/focus changes reject the result.
+The Data and privacy cloud-fallback checkbox is off by default and must accompany
+configured server credentials before a failed local request may use cloud AI.
+Inworld reply synthesis has its own disclosed provider configuration.
+
+Manual Chrome tab changes pause voice/work and refresh tab metadata without a
+panel reload, preserving in-session conversation and captures. Start talking again
+on the intended tab. Assistant-controlled switches retain the ongoing plan. Source,
+document and cancellation are rechecked immediately before the tab-switch effect;
+an unrelated manual change cannot redirect a waiting command to a new target.
 
 Start the backend on port 8000 with `AI_RUNTIME_ENABLED=true` and the Amazon.in /
 Flipkart origins in `AI_BROWSER_ORIGINS` (see the backend `.env.example`). From

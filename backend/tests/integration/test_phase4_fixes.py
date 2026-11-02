@@ -17,6 +17,72 @@ from app.services.auth_service import AuthService
 settings = get_settings()
 
 
+def test_global_ai_budget_cannot_be_bypassed_with_another_identity(db_session, monkeypatch):
+    from app.repositories.usage_repo import UsageRepository
+    from fastapi import HTTPException
+    from datetime import date
+    monkeypatch.setattr(settings, "GLOBAL_AI_REQUESTS_PER_DAY", 1)
+    service = AuthService()
+    first, _ = service.register_anonymous_user(db_session)
+    second, _ = service.register_anonymous_user(db_session)
+    one = service.authenticate_token(db_session, first)
+    two = service.authenticate_token(db_session, second)
+    repo = UsageRepository()
+    day = date(2099, 1, 1)
+    assert repo.increment_and_get_count(db_session, one.id, day, "ai_daily") == 1
+    with pytest.raises(HTTPException) as caught:
+        repo.increment_and_get_count(db_session, two.id, day, "ai_daily")
+    assert caught.value.status_code == 429
+    assert repo.get_count(db_session, two.id, day, "ai_daily") == 0
+    assert repo.increment_and_get_count(db_session, two.id, date(2099, 1, 2), "ai_daily") == 1
+
+
+def test_global_budget_is_atomic_across_independent_database_connections(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from datetime import date
+    from fastapi import HTTPException
+    from sqlalchemy import create_engine, delete
+    from sqlalchemy.engine import make_url
+    from app.models.user import User
+    from app.repositories.usage_repo import UsageRepository
+
+    assert make_url(settings.TEST_DATABASE_URL).database.endswith('_test')
+    monkeypatch.setattr(settings, 'GLOBAL_AI_REQUESTS_PER_DAY', 1)
+    engine = create_engine(settings.TEST_DATABASE_URL, connect_args={'prepare_threshold': None})
+    owners = []
+    barrier = Barrier(2)
+    try:
+        with Session(engine) as db:
+            service = AuthService()
+            for _ in range(2):
+                token, _ = service.register_anonymous_user(db)
+                owners.append(service.authenticate_token(db, token).id)
+            db.commit()
+
+        def reserve(owner):
+            with Session(engine) as db:
+                db.execute(text("SET LOCAL lock_timeout = '3s'"))
+                barrier.wait(timeout=5)
+                try:
+                    UsageRepository().increment_and_get_count(db, owner, date(2097, 8, 4), 'ai_daily')
+                    db.commit()
+                    return 'admitted'
+                except HTTPException as error:
+                    db.rollback()
+                    assert error.status_code == 429
+                    return 'limited'
+
+        with ThreadPoolExecutor(max_workers=2) as executor:
+            results = list(executor.map(reserve, owners))
+        assert sorted(results) == ['admitted', 'limited']
+    finally:
+        with Session(engine) as db:
+            db.execute(delete(User).where(User.id.in_(owners)))
+            db.commit()
+        engine.dispose()
+
+
 def test_a1_recorded_at_server_time_and_future_timestamp_rejected(
     client: TestClient,
     auth_headers: dict[str, str],

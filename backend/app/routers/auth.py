@@ -1,33 +1,91 @@
-from app.config import get_settings
-from app.db import get_db
-from app.deps import bearer_scheme, get_auth_service, get_current_user
-from app.models.user import User
-from app.schemas.auth import EraseShoppingData, RegisterResponse, UsageRead
-from app.repositories.usage_repo import UsageRepository
 from datetime import datetime, timedelta, timezone
-from app.services.auth_service import AuthService
+
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from fastapi.security import HTTPAuthorizationCredentials
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
+from app.db import get_db
+from app.deps import bearer_scheme, get_auth_service, get_current_user
+from app.models.user import User
+from app.repositories.usage_repo import UsageRepository
+from app.schemas.auth import EraseShoppingData, RegisterResponse, UsageRead
+from app.services.auth_service import AuthService
+
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
 
+@router.get("/privacy")
+def privacy_notice(response: Response):
+    config = get_settings()
+    response.headers["Cache-Control"] = "no-store"
+    return {
+        "operator_name": config.PRIVACY_OPERATOR_NAME or None,
+        "contact_email": config.PRIVACY_CONTACT_EMAIL or None,
+        "operator_setup_complete": bool(
+            config.PRIVACY_OPERATOR_NAME and config.PRIVACY_CONTACT_EMAIL
+        ),
+        "purpose": "Voice shopping assistance, user-requested browser navigation and product comparisons",
+        "collected": [
+            "spoken request transcripts",
+            "selected product URLs and facts",
+            "shopping preferences",
+            "anonymous or signed-in identity",
+            "usage counters",
+        ],
+        "not_collected": [
+            "retailer passwords",
+            "retailer cookies",
+            "payment fields",
+            "camera video",
+        ],
+        "voice_output_provider": config.AI_VOICE_OUTPUT_PROVIDER,
+        "inworld_receives_reply_text": config.AI_VOICE_OUTPUT_PROVIDER == "inworld",
+        "analysis_provider": config.AI_RUNTIME_PROVIDER,
+        "legacy_analysis_provider": config.AI_PROVIDER,
+        "cloud_fallback_enabled": config.AI_RUNTIME_PROVIDER == "local"
+        and config.AI_LOCAL_FALLBACK == "cloud",
+        "retention_days": {
+            "messages": config.MESSAGE_RETENTION_DAYS,
+            "snapshots": config.SNAPSHOT_RETENTION_DAYS,
+            "sessions_and_ai_checkpoints_after_inactivity": config.SESSION_INACTIVE_RETENTION_DAYS,
+            "review_summaries": config.REVIEW_SUMMARY_RETENTION_DAYS,
+            "notifications": config.NOTIFICATION_RETENTION_DAYS,
+            "usage": config.USAGE_RETENTION_DAYS,
+        },
+        "retention_cleanup": "configured_worker_schedule"
+        if config.RETENTION_CLEANUP_INTERVAL_SECONDS
+        else "external_scheduler_required",
+        "deletion": "Authenticated DELETE /v1/auth/data with explicit confirmation removes active shopping records. Identity and quota counters remain; backups and external providers have separate retention.",
+        "audio_storage": "Local speech routes process audio in memory without saving recordings",
+        "payments_enabled": False,
+        "compliance_status": "Technical processing notice; operator contacts and deployment-specific legal review remain required",
+    }
+
+
 @router.get("/usage", response_model=UsageRead)
-def own_usage(current_user: User = Depends(get_current_user), db: Session = Depends(get_db)):
+def own_usage(
+    current_user: User = Depends(get_current_user), db: Session = Depends(get_db)
+):
     config = get_settings()
     now = datetime.now(timezone.utc)
     repo = UsageRepository()
     ai = repo.get_count(db, current_user.id, now.date(), "ai_daily")
     speech = repo.get_count(db, current_user.id, now.date(), "speech_daily")
     return UsageRead(
-        day=now.date(), resets_at=datetime.combine(now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc),
-        ai_requests=ai, ai_limit=config.MAX_AI_CALLS_PER_USER_PER_DAY,
+        day=now.date(),
+        resets_at=datetime.combine(
+            now.date() + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc
+        ),
+        ai_requests=ai,
+        ai_limit=config.MAX_AI_CALLS_PER_USER_PER_DAY,
         ai_remaining=max(0, config.MAX_AI_CALLS_PER_USER_PER_DAY - ai),
-        speech_requests=speech, speech_limit=config.MAX_SPEECH_CALLS_PER_USER_PER_DAY,
+        speech_requests=speech,
+        speech_limit=config.MAX_SPEECH_CALLS_PER_USER_PER_DAY,
         speech_remaining=max(0, config.MAX_SPEECH_CALLS_PER_USER_PER_DAY - speech),
         processing_provider=config.AI_RUNTIME_PROVIDER,
-        cloud_fallback_enabled=config.AI_RUNTIME_PROVIDER == "local" and config.AI_LOCAL_FALLBACK == "cloud",
+        cloud_fallback_enabled=config.AI_RUNTIME_PROVIDER == "local"
+        and config.AI_LOCAL_FALLBACK == "cloud",
     )
 
 
@@ -42,7 +100,9 @@ def erase_own_shopping_data(
     return Response(status_code=204)
 
 
-@router.post("/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED)
+@router.post(
+    "/register", response_model=RegisterResponse, status_code=status.HTTP_201_CREATED
+)
 def register_anonymous_user(
     db: Session = Depends(get_db),
     auth_service: AuthService = Depends(get_auth_service),

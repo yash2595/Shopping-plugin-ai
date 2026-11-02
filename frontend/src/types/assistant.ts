@@ -39,6 +39,8 @@ export interface ShoppingPanelIntegration {
   onPauseNavigation?: () => void
   onResumeNavigation?: () => Promise<void>
   analysisConsent?: boolean
+  cloudFallbackConsent?: boolean
+  onCloudFallbackConsent?: (allowed: boolean) => void
   onAnalysisConsent?: (allowed: boolean) => void
   onEraseStoredData?: () => Promise<void>
   onCheckUsage?: () => Promise<void>
@@ -49,8 +51,11 @@ export interface ShoppingPanelIntegration {
   analysis?: ShoppingAnalysis | null
   analysisError?: string
   onAskShopping?: (question: string) => Promise<void>
-  onVoiceTurn?: (question: string) => Promise<string>
+  onRestoreShopping?: () => Promise<void>
+  onContinueShopping?: () => Promise<void>
+  onVoiceTurn?: (question: string) => Promise<string | import('../services/voiceConversation').VoiceTurnResult>
   onStopShopping?: () => void
+  onInterruptShopping?: () => void
 }
 
 export interface UsageRead {
@@ -119,7 +124,7 @@ export interface RuntimeProduct {
 }
 
 export interface RuntimeReply {
-  market_draft?: { brand: string | null; model: string | null; attributes: Record<string, string>; condition: string | null; postcode: string | null } | null
+  market_draft?: { mode?: 'exact' | 'discovery'; product_kind?: string | null; product_name?: string | null; budget?: string | null; brand: string | null; model: string | null; attributes: Record<string, string>; condition: string | null; postcode: string | null } | null
   inference_fallback: 'deterministic' | 'cloud' | null
   conversation_id: string
   session_id: string
@@ -140,10 +145,16 @@ export interface RuntimeReply {
 }
 
 export interface MarketResult {
+  discovery?: { query: string; category: string; brand: string | null; preferences: Record<string, string> } | null
+  max_total?: string | null
   search_id: string; status: 'searching' | 'complete' | 'partial'; message: string; speech_text: string
   requested_identity?: { brand: string; model: string; attributes: Record<string, string>; condition: string } | null
   cheapest_offer_ids: string[]; unresolved_store_ids: string[]
-  store_coverage?: { store_id: string; url: string; status: string; observed_offer_count: number }[]
+  store_coverage?: { store_id: string; url: string; status: string; observed_offer_count: number; unverified_listing_count?: number }[]
+  unverified_listings?: { store_id: string; verification: 'identity_unverified'; listing: import('../utils/offerExtractor').ShoppingListing }[]
+  preference_summary?: string | null
+  recommendations?: { option_number: number; source: { store_id: string; listing: import('../utils/offerExtractor').ShoppingListing };
+    priority_evidence: string[]; tradeoffs: string[]; advertised_saving: string | null; assessment: string }[]
   observed_offers?: { store_id: string; identity_match: boolean; reasons: string[]; offer: {
     offer_id: string; url: string; seller: string; observed_at: string; in_stock: boolean | null
     price: string; currency: string; shipping: string | null; extra_tax_and_fees: string | null; conditional_discount_note: string | null
@@ -217,7 +228,7 @@ export interface RuntimeReceipt {
     cart_coverage?: 'complete' | 'partial' | 'unknown'
     error_code?: string
   }
-  search?: { status: 'complete' | 'failed' | 'blocked' | 'timed_out'; offers: Record<string, unknown>[];
+  search?: { status: 'complete' | 'failed' | 'blocked' | 'timed_out'; offers: Record<string, unknown>[]; listings?: import('../utils/offerExtractor').ShoppingListing[];
     target: RuntimeTarget; observed_at: string }
   navigation?: Record<string, unknown>
 }

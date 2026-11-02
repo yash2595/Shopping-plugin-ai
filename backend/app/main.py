@@ -186,7 +186,7 @@ def create_app() -> FastAPI:
             allow_origins=list(get_settings().CORS_ALLOWED_ORIGINS),
             allow_credentials=False,
             allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-Event-ID", "X-Expected-Version"],
+            allow_headers=["Authorization", "Content-Type", "X-Event-ID", "X-Expected-Version", "X-Shopping-Cloud-Opt-In"],
             expose_headers=["Idempotent-Replay", "X-Conversation-Version", "X-Request-ID"],
         )
 

@@ -11,7 +11,7 @@ export function captureProduct(pricing: ProductPricing = { price: null, currency
   const { price, currency, in_stock: stock } = pricing
   const availability = stock === true ? 'in_stock' : stock === false ? 'out_of_stock' : 'unknown'
   const specs: Record<string, string> = {}
-  for (const row of Array.from(document.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #technicalSpecifications_section_1 tr, table.specification tr, ._14cfVK tr')).slice(0, 100)) {
+  for (const row of Array.from(document.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #technicalSpecifications_section_1 tr, table.specification tr, ._14cfVK tr')).slice(0, 100).sort((a, b) => Number(/camera|sensor|stabili|battery|processor|chipset|ram|memory|display|screen|refresh|storage|material|weight|warranty|size|brand|model/i.test(b.querySelector('th, td')?.textContent || '')) - Number(/camera|sensor|stabili|battery|processor|chipset|ram|memory|display|screen|refresh|storage|material|weight|warranty|size|brand|model/i.test(a.querySelector('th, td')?.textContent || '')))) {
     const cells = row.querySelectorAll('th, td')
     if (cells.length < 2) continue
     const key = clip(cells[0].textContent || '', 80), value = clip(cells[1].textContent || '', 500)

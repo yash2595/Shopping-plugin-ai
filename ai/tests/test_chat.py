@@ -50,6 +50,10 @@ def test_local_ollama_transport_never_sends_cloud_key_and_uses_max_tokens():
         body = json.loads(request.content)
         assert body["max_tokens"] == 1000
         assert "max_completion_tokens" not in body
+        assert body["temperature"] == 0 and body["reasoning_effort"] == "none"
+        assert body["response_format"]["type"] == "json_schema"
+        assert body["response_format"]["json_schema"]["name"] == "Meaning"
+        assert body["response_format"]["json_schema"]["strict"] is True
         return httpx.Response(200, json=completion({"intent": "greeting"}))
 
     async def scenario():
@@ -85,6 +89,29 @@ def completion(value, **updates):
             | updates
         ]
     }
+
+
+def test_social_generation_filters_history_and_requires_hindi_script():
+    calls = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        data = json.loads(body["messages"][1]["content"])
+        calls.append(data)
+        assert data["kind"] == "wellbeing_answer"
+        assert data["previous_social_remarks"] == ["hello"]
+        return httpx.Response(200, json=completion({"text": "I am fine, thank you!"}))
+
+    async def check():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            model = ChatProvider(settings(), client=client)
+            with pytest.raises(ProviderError, match="SOCIAL_LANGUAGE_MISMATCH"):
+                await model.converse(
+                    "main theek hoon", "hi-Latn", ("hello", "Puma private shopping details")
+                )
+
+    asyncio.run(check())
+    assert len(calls) == 1
 
 
 def test_real_transport_contract_wires_natural_dialogue_to_confirmed_search(now):
@@ -255,7 +282,7 @@ def test_provider_failure_returns_safe_conversation_reply(now):
                 ConversationTurn(request_id="one", message="hi"),
                 expected_version=state.version,
             )
-            assert reply.status == "error" and "secret" not in reply.model_dump_json()
+            assert reply.status == "chat" and "secret" not in reply.model_dump_json()
             assert reply.action is None and not reply.search_tasks
 
     asyncio.run(scenario())

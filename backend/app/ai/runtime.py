@@ -6,9 +6,17 @@ from contextvars import ContextVar
 from urllib.parse import urlsplit
 
 from shopping_ai.config import AIConfig
-from shopping_ai.intents import BasicInterpreter
-from shopping_ai.market import Store
-from shopping_ai.market_dialogue import OfflineDetailInterpreter
+from shopping_ai.intents import (
+    BasicInterpreter,
+    explicit_refresh_request,
+    social_fallback,
+)
+from shopping_ai.market import Store, india_store_catalogue
+from shopping_ai.market_dialogue import (
+    OfflineDetailInterpreter,
+    is_shopping_request,
+    validate_detail_proposal,
+)
 from shopping_ai.providers.base import ProviderError
 from shopping_ai.providers.chat import ChatProvider, ChatSettings
 from shopping_ai.providers.mock import MockProvider
@@ -16,6 +24,7 @@ from shopping_ai.providers.speech import AudioService, SpeechProvider, SpeechSet
 from shopping_ai.runtime import create_runtime
 
 inference_fallback = ContextVar("inference_fallback", default=None)
+cloud_fallback_allowed = ContextVar("cloud_fallback_allowed", default=False)
 
 
 class LocalFirstProvider:
@@ -24,7 +33,14 @@ class LocalFirstProvider:
     name = "local_first"
 
     def __init__(
-        self, local, decisions, interpreter, details, *, timeout, fallback_kind="deterministic"
+        self,
+        local,
+        decisions,
+        interpreter,
+        details,
+        *,
+        timeout,
+        fallback_kind="deterministic",
     ):
         self.local = local
         self.decisions, self.interpreter, self.details = decisions, interpreter, details
@@ -36,26 +52,96 @@ class LocalFirstProvider:
             async with asyncio.timeout(self.timeout):
                 return await getattr(self.local, operation)(*args)
         except (ProviderError, TimeoutError):
-            inference_fallback.set(self.fallback_kind)
+            kind = self.fallback_kind
+            if kind == "cloud" and not cloud_fallback_allowed.get():
+                from shopping_ai.navigation import RulesBrowserPlanner
+
+                kind = "deterministic"
+                fallback = {
+                    "decide": MockProvider,
+                    "interpret": BasicInterpreter,
+                    "extract": OfflineDetailInterpreter,
+                    "plan_navigation": RulesBrowserPlanner,
+                }[operation]()
+            inference_fallback.set(kind)
             return await getattr(fallback, operation)(*args)
 
     async def plan_navigation(self, request):
         from shopping_ai.navigation import RulesBrowserPlanner
-        fallback = self.decisions if self.fallback_kind == "cloud" else RulesBrowserPlanner()
+
+        fallback = (
+            self.decisions if self.fallback_kind == "cloud" else RulesBrowserPlanner()
+        )
         return await self._call("plan_navigation", fallback, request)
 
     async def decide(self, context):
         return await self._call("decide", self.decisions, context)
 
     async def interpret(self, message, awaiting):
+        known = await BasicInterpreter().interpret(message, awaiting)
+        if known.intent in {
+            "market_costs", "market_savings", "market_coverage",
+            "market_exclusions", "market_availability",
+        }:
+            return known
+        if is_shopping_request(message) or explicit_refresh_request(message):
+            return await BasicInterpreter().interpret(message, awaiting)
         return await self._call("interpret", self.interpreter, message, awaiting)
 
+    async def converse(self, message, language, history):
+        # Social remarks stay local even when an optional cloud fallback is enabled.
+        # No product/page context or cross-user conversation is retained here.
+        converse = getattr(self.local, "converse", None)
+        if converse is None:
+            return social_fallback(message, language)
+        try:
+            async with asyncio.timeout(min(12, self.timeout)):
+                return await converse(message, language, history)
+        except (ProviderError, TimeoutError):
+            inference_fallback.set("deterministic")
+            return social_fallback(message, language)
+
     async def extract(self, message, draft):
+        if draft.product_kind is not None or is_shopping_request(message):
+            try:
+                known = await OfflineDetailInterpreter().extract(message, draft)
+                return validate_detail_proposal(draft, known, message)
+            except ValueError:
+                # Ambiguous literal details are clarification, never model licence
+                # to choose one of the user's conflicting sizes/colours.
+                return draft
         return await self._call("extract", self.details, message, draft)
 
 
 @asynccontextmanager
 async def configured_runtime(settings):
+    if settings.AI_RELEVANT_STORES_ENABLED:
+        explicit = tuple(
+            Store.model_validate(store) for store in settings.AI_SEARCH_STORES
+        )
+        if len({store.store_id for store in explicit}) != len(explicit) or len(
+            {store.origin for store in explicit}
+        ) != len(explicit):
+            raise ValueError("Duplicate configured store IDs or origins")
+        stores = {
+            store.store_id: store.model_dump() for store in india_store_catalogue()
+        }
+        for store in explicit:
+            original = stores.get(store.store_id, {})
+            if original and original["origin"] != store.origin:
+                raise ValueError(
+                    "A curated retailer ID cannot be reassigned to another origin"
+                )
+            stores[store.store_id] = original | store.model_dump(exclude_unset=True)
+        settings.AI_SEARCH_STORES = list(stores.values())
+        settings.AI_BROWSER_ORIGINS = tuple(
+            dict.fromkeys(
+                (
+                    *settings.AI_BROWSER_ORIGINS,
+                    *(store["origin"] for store in stores.values()),
+                )
+            )
+        )
     for origin in settings.AI_BROWSER_ORIGINS:
         parsed = urlsplit(origin)
         if (
@@ -71,12 +157,14 @@ async def configured_runtime(settings):
             raise ValueError("AI_BROWSER_ORIGINS requires plain trusted HTTPS origins")
     stores = tuple(Store.model_validate(store) for store in settings.AI_SEARCH_STORES)
     if stores and (
-        not 2 <= len(stores) <= 6
+        not 2 <= len(stores) <= 32
         or len({store.store_id for store in stores}) != len(stores)
         or len({store.origin for store in stores}) != len(stores)
         or any(store.origin not in settings.AI_BROWSER_ORIGINS for store in stores)
     ):
-        raise ValueError("Search requires 2-6 distinct stores with explicitly allowed browser origins")
+        raise ValueError(
+            "Search requires 2-32 distinct stores with explicitly allowed browser origins"
+        )
     config = AIConfig(
         timeout_seconds=float(settings.AI_CORE_TIMEOUT_SECONDS),
         max_concurrent_calls=settings.AI_MAX_CONCURRENT_CALLS,
@@ -91,7 +179,8 @@ async def configured_runtime(settings):
             OfflineDetailInterpreter(),
         )
         if settings.AI_RUNTIME_PROVIDER == "chat" or (
-            settings.AI_RUNTIME_PROVIDER == "local" and settings.AI_LOCAL_FALLBACK == "cloud"
+            settings.AI_RUNTIME_PROVIDER == "local"
+            and settings.AI_LOCAL_FALLBACK == "cloud"
         ):
             decisions = await stack.enter_async_context(
                 ChatProvider(
@@ -115,7 +204,9 @@ async def configured_runtime(settings):
                         token_parameter="max_tokens",
                     ),
                     config.model_copy(
-                        update={"timeout_seconds": float(settings.AI_LOCAL_TIMEOUT_SECONDS)}
+                        update={
+                            "timeout_seconds": float(settings.AI_LOCAL_TIMEOUT_SECONDS)
+                        }
                     ),
                     navigation_model=settings.AI_LOCAL_NAVIGATION_MODEL or None,
                 )

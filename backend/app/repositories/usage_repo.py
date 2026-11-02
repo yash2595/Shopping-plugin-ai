@@ -1,10 +1,12 @@
 import datetime
 import uuid
-from typing import Optional
-from sqlalchemy import select
+
+from fastapi import HTTPException
+from sqlalchemy import func, select, text
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.models.usage import UsageCounter
 
 
@@ -19,6 +21,29 @@ class UsageRepository:
         """
         Atomically increment counter for (user_id, day, key) and return the updated count.
         """
+        if key in {"ai_daily", "speech_daily"}:
+            # One database-wide admission lock spans the sum and increment.
+            # Fresh anonymous identities and separate API workers share this cap.
+            db.execute(text("SELECT pg_advisory_xact_lock(1935762481)"))
+            config = get_settings()
+            limit = (
+                config.GLOBAL_AI_REQUESTS_PER_DAY
+                if key == "ai_daily"
+                else config.GLOBAL_SPEECH_REQUESTS_PER_DAY
+            )
+            total = db.scalar(
+                select(func.coalesce(func.sum(UsageCounter.count), 0)).where(
+                    UsageCounter.day == day, UsageCounter.key == key
+                )
+            )
+            if total >= limit:
+                raise HTTPException(
+                    status_code=429,
+                    detail={
+                        "code": "GLOBAL_USAGE_LIMIT_REACHED",
+                        "message": "Today's service capacity is exhausted. Please try after the UTC daily reset.",
+                    },
+                )
         stmt = (
             insert(UsageCounter)
             .values(

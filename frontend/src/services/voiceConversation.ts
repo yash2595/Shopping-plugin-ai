@@ -1,13 +1,17 @@
 export type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error'
-export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean }
+export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number }
 export interface VoiceIO {
   listen(callbacks: { partial: (text: string) => void; final: (text: string, confidence?: number) => void;
-    error: (message: string) => void; end: () => void; processing?: () => void }): () => void
+    error: (message: string) => void; end: () => void; processing?: () => void;
+    inputLevel?: (level: number) => void; microphone?: (name: string) => void }): () => void
   speak(text: string, done: () => void, error: (message: string) => void, started?: () => void): () => void
   dispose?: () => void
 }
-interface VoiceHandlers { allowed: () => boolean; turn: (text: string) => Promise<string>;
+export interface VoiceTurnResult { text: string; needsInput?: boolean; progressKey?: string; failed?: boolean }
+interface VoiceHandlers { allowed: () => boolean; turn: (text: string) => Promise<string | VoiceTurnResult>;
   interrupt: () => void; changed: (state: VoiceState) => void }
+const stopRequest = /^(?:stop|cancel|ruko|ruk jao|bas|band karo|रुको|रुक जाओ|बस|बस करो|बंद करो)[.!।]*$/i
+const shortReadOnlyCommand = /^(?:(?:open|visit|go to) (?:amazon|flipkart|google)|(?:amazon|flipkart|google|अमेज़न|अमेजन|फ्लिपकार्ट|गूगल) (?:kholo|khol do|खोलो|खोल दो)|(?:go )?(?:back|forward)|scroll (?:up|down))[.!?।]*$/i
 
 /** One opt-in, half-duplex conversation. Epochs fence late audio and task replies. */
 export class VoiceConversation {
@@ -15,6 +19,12 @@ export class VoiceConversation {
   private cancelIO: (() => void) | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private emptyTurns = 0
+  private unclearTurns = 0
+  private clarificationKey = ''
+  private clarificationTurns = 0
+  private failedTurns = 0
+  private lastReply = ''
+  private spokenHistory: string[] = []
   private state: VoiceState = { enabled: false, phase: 'idle', transcript: '', message: 'Voice conversation is off.' }
   private io: VoiceIO
   private handlers: VoiceHandlers
@@ -31,13 +41,17 @@ export class VoiceConversation {
     this.stop(false)
     if (!this.handlers.allowed()) { this.publish({ phase: 'error', message: 'Allow browser speech before starting a voice conversation.' }); return }
     this.emptyTurns = 0
-    this.publish({ enabled: true, transcript: '' })
-    this.say('Namaste! Main Saarthi hoon. Aap kaise hain? Aaj main aapki shopping mein kis tarah madad kar sakta hoon?', this.epoch)
+    this.unclearTurns = 0; this.clarificationKey = ''; this.clarificationTurns = 0; this.failedTurns = 0
+    this.lastReply = ''
+    this.spokenHistory = []
+    this.publish({ enabled: true, transcript: '', reply: '', microphone: '', inputLevel: 0 })
+    this.say('नमस्ते! मैं सार्थी हूँ, आपका AI shopping साथी। आप कैसे हैं?', this.epoch)
   }
   stop(interrupt = true) {
     const alreadyIdle = !this.state.enabled && this.state.phase === 'idle'
     this.epoch++; this.cancel()
     this.io.dispose?.()
+    this.lastReply = ''
     if (alreadyIdle) return
     if (interrupt && this.state.enabled) this.handlers.interrupt()
     this.publish({ enabled: false, phase: 'idle', transcript: '', audible: false, message: 'Voice conversation ended. Microphone is off.' })
@@ -69,6 +83,8 @@ export class VoiceConversation {
     }
     try {
       this.cancelIO = this.io.listen({
+        inputLevel: (level) => { if (!settled && this.valid(epoch)) this.publish({ inputLevel: level }) },
+        microphone: (name) => { if (!settled && this.valid(epoch)) this.publish({ microphone: name }) },
         processing: () => {
           if (settled || !this.valid(epoch)) return
           clearTimeout(this.timer)
@@ -78,10 +94,17 @@ export class VoiceConversation {
         partial: (text) => { if (!settled && this.valid(epoch)) this.publish({ transcript: Array.from(text).slice(0, 2000).join('') }) },
         final: (text, confidence) => {
           if (settled || !this.valid(epoch)) return
-          settled = true; this.cancel(); this.emptyTurns = 0
-          if (confidence !== undefined && (!Number.isFinite(confidence) || confidence < 0.55 || confidence > 1)) {
-            this.say('Aapki baat saaf nahi sunai di. Dobara bolenge? Koi browser action nahi kiya.', epoch); return
+          settled = true; this.cancel()
+          if (stopRequest.test(text.trim())) { this.stop(); return }
+          // Sequence log probability is lower for very short utterances. Only
+          // exact, bounded read-only controls get the lower floor; shopping
+          // amounts, arbitrary destinations and confirmations keep 0.55.
+          const floor = shortReadOnlyCommand.test(text.trim()) ? 0.4 : 0.55
+          if (confidence !== undefined && (!Number.isFinite(confidence) || confidence < floor || confidence > 1)) {
+            this.publish({ transcript: Array.from(text).slice(0, 2000).join('') })
+            this.unclear(epoch); return
           }
+          this.emptyTurns = 0
           void this.accept(text, epoch)
         },
         error: (message) => { if (!settled && this.valid(epoch)) { settled = true; this.fail(message) } }, end: ended,
@@ -90,26 +113,59 @@ export class VoiceConversation {
       else this.timer = setTimeout(ended, 25000)
     } catch (error) { this.fail(error instanceof Error ? error.message : 'Speech recognition could not start.') }
   }
+  private unclear(epoch: number) {
+    if (++this.unclearTurns >= 2) {
+      this.say('आवाज़ साफ़ नहीं समझ आ रही, इसलिए अभी रुक रहा हूँ। Microphone पास करके Start talking दबाइए।', epoch, false)
+    } else this.say('माफ़ कीजिए, आपकी बात साफ़ नहीं सुनाई दी। एक बार फिर बोलेंगे?', epoch)
+  }
   private async accept(raw: string, epoch: number) {
     if (!this.valid(epoch)) return
     const text = raw.trim()
-    if (!text || Array.from(text).length > 2000) { this.say('Request saaf aur thodi chhoti boliye. Koi browser action nahi kiya.', epoch); return }
-    if (/^(?:stop|cancel|ruko|ruk jao|bas|band karo|रुको|रुक जाओ|बस|बस करो|बंद करो)[.!।]*$/i.test(text)) { this.stop(); return }
+    if (!text || Array.from(text).length > 2000) { this.unclear(epoch); return }
+    if (stopRequest.test(text)) { this.stop(); return }
+    if (/^(?:repeat(?: that| please)?|say that again|phir se bolo|dobara bolo|kya kaha|फिर से बोलो|दोबारा बोलो|क्या कहा)[.!?।]*$/i.test(text) && this.lastReply) { this.say(this.lastReply, epoch); return }
+    const fingerprint = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+    if (text.length >= 20 && this.spokenHistory.some((spoken) => fingerprint(text) === fingerprint(spoken))) { this.unclear(epoch); return }
+    this.unclearTurns = 0
     this.publish({ phase: 'thinking', transcript: text, message: 'Samajh raha hoon aur browser ka result check kar raha hoon…' })
-    this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Request timed out. Voice stopped; check the browser before trying again.') }, 120000)
+    this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Request timed out. Voice stopped; check the browser before trying again.') }, 650000)
     try {
       const reply = await this.handlers.turn(text)
-      if (this.valid(epoch)) this.say(reply || 'Aage kya dekhna hai?', epoch)
-    } catch { if (this.valid(epoch)) this.say('Is baar request poori nahi hui. Dobara bataiye ya doosra tareeka try karein.', epoch) }
+      if (!this.valid(epoch)) return
+      const result = typeof reply === 'string' ? { text: reply } : reply
+      this.failedTurns = result.failed ? this.failedTurns + 1 : 0
+      if (this.failedTurns >= 2) {
+        this.say('काम दो बार पूरा नहीं हो पाया, इसलिए अभी रुक रहा हूँ। Screen पर error देखिए; ठीक होने पर Start talking से शुरू करें।', epoch, false)
+        return
+      }
+      if (result.needsInput) {
+        const key = result.progressKey ?? result.text
+        this.clarificationTurns = key === this.clarificationKey ? this.clarificationTurns + 1 : 1
+        this.clarificationKey = key
+        if (this.clarificationTurns >= 3) {
+          this.say('आपकी बात अभी साफ़ नहीं समझ पा रहा, इसलिए बार-बार वही सवाल नहीं दोहराऊँगा। Voice रोक रहा हूँ। Start talking से फिर शुरू कर सकते हैं।', epoch, false)
+          return
+        }
+      } else { this.clarificationKey = ''; this.clarificationTurns = 0 }
+      this.say(result.text || 'आगे क्या देखना चाहेंगे?', epoch)
+    } catch {
+      if (this.valid(epoch)) {
+        if (++this.failedTurns >= 2) this.say('काम पूरा नहीं हो पा रहा, इसलिए Voice रोक रहा हूँ। Screen पर error देखकर फिर शुरू करें।', epoch, false)
+        else this.say('इस बार बात पूरी नहीं हो पाई। एक बार फिर बताइए, मैं कोशिश करता हूँ।', epoch)
+      }
+    }
   }
-  private say(text: string, epoch: number) {
+  private say(text: string, epoch: number, listenAfter = true) {
     if (!this.valid(epoch)) { this.stop(); return }
     this.cancel()
-    this.publish({ phase: 'speaking', audible: false, message: 'Reply ki awaaz taiyaar ho rahi hai…' })
+    this.lastReply = text
+    this.spokenHistory = [...this.spokenHistory, text].slice(-4)
+    this.publish({ phase: 'speaking', audible: false, inputLevel: 0, reply: text, message: 'Reply ki awaaz taiyaar ho rahi hai…' })
     let settled = false
     const done = () => {
       if (settled || !this.valid(epoch)) return
       settled = true; this.cancel()
+      if (!listenAfter) { this.stop(false); this.publish({ message: text }); return }
       // Let speaker playback drain before opening the microphone (no self-commands).
       this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, 350)
     }
@@ -178,33 +234,47 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         const status = await api.getLocalVoiceStatus()
         if (cancelled) return
         if (!status.enabled || !status.playback_ready) throw new Error(status.output_provider === 'inworld' ? 'Inworld Aarav is not configured. Set the backend Inworld key and voice configuration, then restart it.' : 'Local reply voice is not ready. Start the backend with local voice enabled.')
-        for (const part of speechSegments(text)) {
+        const prepare = async (part: string) => {
           const clip = await api.synthesizeLocalSpeech(part)
-          if (cancelled) return
-          if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 950000) throw new Error('The voice service returned invalid audio.')
+          if (cancelled) return null
+          if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 1400000) throw new Error('The voice service returned invalid audio.')
           const raw = atob(clip.audio_base64)
           const bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0))
           if (raw.slice(0, 4) !== 'RIFF' || raw.slice(8, 12) !== 'WAVE') throw new Error('The reply is not a valid WAV recording.')
-          const buffer = await ctx.decodeAudioData(bytes.buffer)
+          return ctx.decodeAudioData(bytes.buffer)
+        }
+        const parts = speechSegments(text)
+        // One bounded clip ahead overlaps synthesis with playback. No unhandled
+        // rejection or further requests may escape Stop/Interrupt.
+        type Prepared = { buffer: AudioBuffer | null; error?: unknown }
+        const next = (part: string): Promise<Prepared> => prepare(part).then((buffer) => ({ buffer }), (error: unknown) => ({ buffer: null, error }))
+        let pending = parts.length ? next(parts[0]) : null
+        for (let index = 0; pending; index++) {
+          const prepared: Prepared = await pending
           if (cancelled) return
+          if (prepared.error) throw prepared.error
+          const buffer = prepared.buffer
+          if (!buffer) return
           if (ctx.state !== 'running') throw new Error('Speaker playback is blocked. Press Test speaker once to enable audio.')
+          pending = index + 1 < parts.length ? next(parts[index + 1]) : null
           await new Promise<void>((resolve) => {
-            source = ctx.createBufferSource(); source.buffer = buffer; source.connect(ctx.destination)
-            source.onended = () => { source?.disconnect(); source = null; host.electronAPI?.setOrbSpeaking(false); resolve() }
-            source.start(); host.electronAPI?.setOrbSpeaking(true); started?.()
+            const clipSource = ctx.createBufferSource(); source = clipSource
+            clipSource.buffer = buffer; clipSource.connect(ctx.destination)
+            clipSource.onended = () => { clipSource.disconnect(); if (source === clipSource) source = null; host.electronAPI?.setOrbSpeaking(false); resolve() }
+            clipSource.start(); host.electronAPI?.setOrbSpeaking(true); started?.()
           })
           if (cancelled) return
         }
         done()
       })().catch((reason) => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error(failure(reason)) } })
-      return () => { cancelled = true; if (source) { source.stop(); source.disconnect(); source = null }; host.electronAPI?.setOrbSpeaking(false) }
+      return () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.electronAPI?.setOrbSpeaking(false) }
     },
     listen(callbacks) {
       let cancelled = false, stream: MediaStream | null = null, recorder: MediaRecorder | null = null
       let input: MediaStreamAudioSourceNode | null = null, analyser: AnalyserNode | null = null
       let timer: ReturnType<typeof setInterval> | undefined
       const chunks: Blob[] = []
-      let bytes = 0, speechAt = 0, lastSpeech = 0, totalAt = 0
+      let bytes = 0, speechAt = 0, lastSpeech = 0, totalAt = 0, voicedFrames = 0
       const cleanup = () => { clearInterval(timer); timer = undefined; input?.disconnect(); input = null; analyser?.disconnect(); analyser = null; stream?.getTracks().forEach((track) => track.stop()); stream = null }
       const stop = () => { if (recorder?.state === 'recording') recorder.stop() }
       void (async () => {
@@ -214,6 +284,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         if (!host.navigator.mediaDevices?.getUserMedia) throw new Error('Microphone capture is unavailable in this browser.')
         stream = await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false })
         if (cancelled) { cleanup(); return }
+        callbacks.microphone?.((stream.getAudioTracks?.()[0]?.label || 'Default microphone').slice(0, 120))
         const ctx = getContext()
         input = ctx.createMediaStreamSource(stream); analyser = ctx.createAnalyser(); analyser.fftSize = 2048; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
@@ -240,8 +311,12 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (cancelled || !analyser) return
           analyser.getFloatTimeDomainData(samples)
           const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length)
+          callbacks.inputLevel?.(Math.min(1, rms / 0.05))
           const now = Date.now()
-          if (rms > 0.018) { speechAt ||= now; lastSpeech = now }
+          // Preserve quiet speech while ignoring isolated clicks. The recorder
+          // already buffers from listen-start, so the first syllable is retained.
+          voicedFrames = rms > 0.008 ? voicedFrames + 1 : 0
+          if (voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
           if (speechAt && (now - lastSpeech > 1000 && now - speechAt > 500 || now - speechAt > 12000) || now - totalAt > 18000) stop()
         }, 60)
       })().catch((reason) => { cleanup(); if (!cancelled) callbacks.error(failure(reason)) })

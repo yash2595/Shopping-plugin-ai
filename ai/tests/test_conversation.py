@@ -381,6 +381,55 @@ def test_budget_first_then_category(conversation, principal, state):
     assert category.state.requirements.budget == Decimal("1500")
 
 
+@pytest.mark.parametrize(
+    "utterance,expected",
+    [
+        ("budget 20 hazar", "20000"),
+        ("under 1.5 lakh", "150000.0"),
+        ("budget 20 thousand", "20000"),
+        ("budget 20 thousands", "20000"),
+        ("under twenty thousand", "20000"),
+        ("budget twenty five thousand", "25000"),
+        ("budget bees hazaar", "20000"),
+        ("मेरा बजट बीस हजार है", "20000"),
+        ("बजट पच्चीस हज़ार", "25000"),
+        ("मुझे बीस हजार के अंदर फोन चाहिए", "20000"),
+        ("पच्चीस हजार रुपये से कम", "25000"),
+        ("बजट २०००० रुपये", "20000"),
+        ("budget 1,50,000", "150000"),
+        ("under 150,000", "150000"),
+        ("I need a phone under Rs. 20,000.", "20000"),
+        ("My budget is Rs. 20,000. I need a phone.", "20000"),
+    ],
+)
+def test_spoken_budget_preserves_scale_and_literal_source(utterance, expected):
+    from shopping_ai.intents import explicit_budget, requirements_supported
+
+    amount = explicit_budget(utterance, None)
+    assert amount == Decimal(expected)
+    assert requirements_supported(Requirements(budget=amount), utterance, None)
+
+
+@pytest.mark.parametrize(
+    "utterance",
+    [
+        "budget 20 or 30 thousand",
+        "budget twenty or thirty thousand",
+        "budget badal do",
+        "under 1,2",
+        "budget USD 20000",
+        "budget 20 pounds",
+        "budget -2000",
+        "budget 0",
+        "budget 1.001",
+    ],
+)
+def test_ambiguous_or_unsupported_spoken_budgets_are_not_partial_ceilings(utterance):
+    from shopping_ai.intents import explicit_budget
+
+    assert explicit_budget(utterance, None) is None
+
+
 def test_explicit_budget_correction_overrides_old_value(conversation, principal, state):
     first = respond(conversation, principal, state, "earbuds under 2000")
     correction = respond(conversation, principal, first.state, "budget 1500", "turn_2")
@@ -393,6 +442,66 @@ def test_greeting_does_not_read_product(conversation, principal, state):
     reply = respond(conversation, principal, state, "hello")
     assert reply.status == "chat" and reply.action is None
     assert reply.state.active_run is None
+
+
+@pytest.mark.parametrize(
+    "text", ["main theek hoon", "aap kaise ho?", "मैं ठीक हूँ", "thanks", "who are you", "help"]
+)
+def test_social_turn_preserves_pending_shoe_detail_without_claiming_work(
+    conversation, principal, state, text
+):
+    from shopping_ai.market_dialogue import MarketDraft
+
+    draft = MarketDraft(
+        product_kind="shoes", brand="Puma", attributes={"colour": "black", "size": "10"}
+    )
+    state = state.model_copy(update={"market_draft": draft})
+    reply = respond(conversation, principal, state, text)
+    assert reply.status == "chat" and reply.state.market_draft == draft
+    assert reply.action is None and reply.navigation is None and not reply.search_tasks
+    assert "model" in reply.message  # Resume the existing question; do not reset intake.
+
+
+def test_social_model_is_bounded_validated_and_never_receives_product_page(
+    conversation, principal, state
+):
+    from shopping_ai.intents import SocialReply
+
+    class Social:
+        async def converse(self, message, language, history):
+            assert message == "main theek hoon" and language == "hi-Latn"
+            assert history == ("main theek hoon",)
+            return SocialReply(text="सुनकर अच्छा लगा! आज क्या ढूँढ रहे हैं?")
+
+    conversation.interpreter = Social()
+    reply = respond(conversation, principal, state, "main theek hoon")
+    assert reply.speech_text == "सुनकर अच्छा लगा! आज क्या ढूँढ रहे हैं?"
+    assert reply.action is None and not reply.search_tasks
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "hello search Puma shoes on Flipkart",
+        "I am fine, buy it",
+        "thanks then open cart",
+        "main theek hoon Puma size 10",
+    ],
+)
+def test_social_prefix_never_hides_an_action_or_product_request(text):
+    from shopping_ai.intents import social_kind
+
+    assert social_kind(text) is None
+
+
+@pytest.mark.parametrize(
+    "text", [" ", "I found shoes for 999", "[shouting] hello", "I am human", "Flipkart खोल दिया"]
+)
+def test_social_output_cannot_invent_actions_prices_identity_or_delivery_tags(text):
+    from shopping_ai.intents import SocialReply
+
+    with pytest.raises(ValueError):
+        SocialReply(text=text)
 
 
 def test_ordinal_reference_answers_from_correct_evidence(conversation, principal, state, product):

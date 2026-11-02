@@ -87,7 +87,22 @@ def test_usage_is_private_bounded_and_aggregate_requires_operator_secret(client,
     aggregate = client.get('/internal/jobs/usage', headers={'X-Job-Secret': get_settings().JOB_SECRET})
     assert aggregate.status_code == 200 and aggregate.headers['Cache-Control'] == 'no-store'
     assert aggregate.json()['ai_requests'] >= 1
-    assert set(aggregate.json()) == {'day', 'ai_requests', 'speech_requests', 'measurement'}
+    assert set(aggregate.json()) == {'day', 'ai_requests', 'speech_requests', 'measurement', 'service_budgets'}
+    assert aggregate.json()['service_budgets']['ai_daily']['remaining'] >= 0
+
+
+def test_public_privacy_notice_has_no_secrets_and_reports_incomplete_operator_setup(client, monkeypatch):
+    from app.config import get_settings
+    monkeypatch.setattr(get_settings(), 'PRIVACY_OPERATOR_NAME', '')
+    monkeypatch.setattr(get_settings(), 'PRIVACY_CONTACT_EMAIL', '')
+    response = client.get('/v1/auth/privacy')
+    assert response.status_code == 200
+    assert response.headers['Cache-Control'] == 'no-store'
+    notice = response.json()
+    assert notice['operator_setup_complete'] is False
+    assert notice['operator_name'] is None and notice['contact_email'] is None
+    assert notice['payments_enabled'] is False
+    assert 'INWORLD_API_KEY' not in response.text and 'DATABASE_URL' not in response.text
 
 
 def test_logout_revokes_token_and_prevents_replay(client, auth_headers):

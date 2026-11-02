@@ -5,6 +5,7 @@ its action. The default interpreter is a deliberately limited offline fallback.
 """
 
 import asyncio
+import re
 from typing import Annotated, Literal, Self
 from uuid import uuid4
 
@@ -19,13 +20,17 @@ from shopping_ai.intents import (
     Meaning,
     Requirements,
     SlotName,
+    SocialReply,
     explicit_mutation_request,
     explicit_open_request,
     explicit_refresh_request,
     requirements_supported,
+    social_fallback,
+    social_kind,
     unsupported_compound_request,
 )
 from shopping_ai.market import (
+    DiscoveryRequest,
     MarketResult,
     MarketSearch,
     ProductIdentity,
@@ -43,6 +48,8 @@ from shopping_ai.market_dialogue import (
     DetailInterpreter,
     MarketDraft,
     OfflineDetailInterpreter,
+    is_shopping_request,
+    product_kind,
     validate_detail_proposal,
 )
 from shopping_ai.models import (
@@ -111,7 +118,7 @@ class ConversationState(Contract):
     active_market: MarketSearch | None = None
     market_draft: MarketDraft | None = None
     pending_navigation: OfferNavigation | None = None
-    market_display_ids: tuple[Identifier, ...] = Field(default_factory=tuple, max_length=120)
+    market_display_ids: tuple[Identifier, ...] = Field(default_factory=tuple, max_length=640)
 
     @model_validator(mode="after")
     def coherent_context(self) -> Self:
@@ -163,7 +170,7 @@ class ConversationReply(Contract):
     navigation: OfferNavigation | None = None
     facts: tuple[Fact, ...] = Field(default_factory=tuple, max_length=10)
     comparison: ComparisonResult | None = None
-    search_tasks: tuple[SearchTask, ...] = Field(default_factory=tuple, max_length=6)
+    search_tasks: tuple[SearchTask, ...] = Field(default_factory=tuple, max_length=32)
     market_result: MarketResult | None = None
     market_answer: MarketAnswer | None = None
     offer_verification: OfferPageVerification | None = None
@@ -265,11 +272,11 @@ class Conversation:
         self._detail_capacity = asyncio.Semaphore(orchestrator.ai.config.max_concurrent_calls)
         self.stores = tuple(Store.model_validate(store.model_dump()) for store in stores)
         if self.stores and (
-            not 2 <= len(self.stores) <= 6
+            not 2 <= len(self.stores) <= 32
             or len({store.store_id for store in self.stores}) != len(self.stores)
             or len({store.origin for store in self.stores}) != len(self.stores)
         ):
-            raise ValueError("Configure 2-6 distinct supported stores")
+            raise ValueError("Configure 2-32 distinct supported stores")
 
     @staticmethod
     def _check(state: ConversationState, principal: Principal, version: int) -> ConversationState:
@@ -317,6 +324,11 @@ class Conversation:
             if comparison is not None
             else text
         )
+        draft = updates.get("market_draft", state.market_draft)
+        if draft is not None and speech == text:
+            prompt = draft.prompt(state.language)
+            if text.endswith(prompt):
+                speech = text[: -len(prompt)] + draft.spoken_prompt(state.language)
         history = (*state.history, Message(role="assistant", text=text[:2000]))[-12:]
         next_state = ConversationState.model_validate(
             state.model_dump() | updates | {"version": state.version + 1, "history": history}
@@ -361,10 +373,14 @@ class Conversation:
         state: ConversationState,
         principal: Principal,
         *,
-        identity: ProductIdentity,
+        identity: ProductIdentity | None,
         delivery_context: str,
         stores: tuple[Store, ...],
         expected_version: int,
+        discovery: DiscoveryRequest | None = None,
+        category=None,
+        max_total=None,
+        use_saved_budget=True,
     ) -> ConversationReply:
         """Start only after the caller has clarified and confirmed exact identity.
 
@@ -392,15 +408,25 @@ class Conversation:
             stores=stores,
             now=self.orchestrator.ai.clock(),
             timeout_seconds=self.orchestrator.ai.config.search_timeout_seconds,
-            max_total=state.requirements.budget,
+            max_total=state.requirements.budget
+            if use_saved_budget and max_total is None
+            else max_total,
+            discovery=discovery,
+            category=category,
         )
         return self._reply(
             state,
             "ready_for_search",
             self._text(
                 state,
-                "Search plan ready. The browser adapter must now check the configured stores.",
-                "Search plan taiyar hai. Browser adapter ab configured stores check karega.",
+                f"I will check {len(market.tasks)} relevant stores "
+                + (
+                    "for matching options. No exact product is selected yet."
+                    if discovery
+                    else "for this exact product and variant."
+                ),
+                f"अब {len(market.tasks)} relevant stores पर "
+                + ("आपकी पसंद के options देखूँगा।" if discovery else "इसी model और variant के लिए देखूँगा।"),
             ),
             active_market=market,
             market_draft=None,
@@ -499,6 +525,17 @@ class Conversation:
 
     async def _interpret(self, message: str, awaiting: SlotName | None) -> Meaning:
         config = self.orchestrator.ai.config
+        if (
+            self.stores
+            and is_shopping_request(message)
+            and (
+                isinstance(self.interpreter, BasicInterpreter)
+                or getattr(self.interpreter, "name", None) == "local_first"
+            )
+        ):
+            return Meaning(intent="market_search")
+        if social_kind(message) and hasattr(self.interpreter, "converse"):
+            return Meaning(intent="greeting")
         try:
             async with asyncio.timeout(config.capacity_wait_seconds):
                 await self._intent_capacity.acquire()
@@ -507,7 +544,12 @@ class Conversation:
         try:
             async with asyncio.timeout(config.timeout_seconds):
                 raw = await self.interpreter.interpret(message, awaiting)
-            return Meaning.model_validate(raw.model_dump(warnings=False))
+            meaning = Meaning.model_validate(raw.model_dump(warnings=False))
+            return (
+                Meaning(intent="market_search")
+                if self.stores and is_shopping_request(message)
+                else meaning
+            )
         finally:
             self._intent_capacity.release()
 
@@ -571,7 +613,57 @@ class Conversation:
                     "karo, ya cart mein add karo. Combined request clear karni hogi.",
                 ),
             )
-        if state.market_draft is not None and not busy:
+        if not busy and state.active_market and state.active_market.discovery:
+            text = turn.message.strip().rstrip(".!?।")
+            refine = re.fullmatch(r"(?:refine search|change preferences)\s+(.+)", text, re.I)
+            camera_focus = (
+                re.fullmatch(
+                    r"(?:mainly |mostly |focus on |zyada |ज़्यादा )?"
+                    r"(?:selfies?|photos?|photography|video|सेल्फी|फोटो|वीडियो)"
+                    r"(?: quality| zyada| chahiye| ज़्यादा| चाहिए)?",
+                    text,
+                    re.I,
+                )
+                if any(
+                    key.startswith("priority_camera")
+                    for key in state.active_market.discovery.preferences
+                )
+                else None
+            )
+            cheaper = re.fullmatch(
+                r"(?:something cheaper|show cheaper|cheaper|thoda sasta|sasta|सस्ता)"
+                r"(?: dikhao| chahiye| दिखाओ)?",
+                text,
+                re.I,
+            )
+            if refine or cheaper or camera_focus:
+                saved = state.active_market.discovery
+                query = saved.query
+                for value in sorted(saved.preferences.values(), key=len, reverse=True):
+                    query = re.sub(
+                        r"(?<!\w)" + re.escape(value) + r"(?!\w)", " ", query, flags=re.I
+                    )
+                query = " ".join(query.split()) or saved.query
+                draft = MarketDraft(
+                    mode="discovery",
+                    product_kind=product_kind(saved.query) or "other",
+                    product_name=query,
+                    brand=saved.brand,
+                    attributes=dict(saved.preferences),
+                    budget=state.active_market.max_total,
+                )
+                state = state.model_copy(update={"market_draft": draft})
+                if cheaper:
+                    return self._reply(
+                        state,
+                        "needs_input",
+                        "What maximum budget should I use?"
+                        if state.language == "en"
+                        else "Maximum budget कितना रखें?",
+                        market_draft=draft,
+                    )
+                return await self._collect_market_details(state, refine[1] if refine else text)
+        if state.market_draft is not None and not busy and social_kind(turn.message) is None:
             return await self._collect_market_details(state, turn.message)
         try:
             meaning = await self._interpret(turn.message, state.awaiting)
@@ -605,6 +697,46 @@ class Conversation:
                     "Request samajh nahi aayi. Dobara try karo.",
                 ),
             )
+        if social_kind(turn.message) is not None:
+            reply = social_fallback(turn.message, state.language)
+            resuming_details = state.market_draft is not None and not busy
+            # Identity remains explicit and deterministic. An optional model adds
+            # conversational wording only; it cannot produce actions or touch slots.
+            converse = getattr(self.interpreter, "converse", None)
+            if (
+                converse
+                and social_kind(turn.message) not in {"identity", "help"}
+                and not resuming_details
+            ):
+                config = self.orchestrator.ai.config
+                try:
+                    async with asyncio.timeout(min(12, config.timeout_seconds)):
+                        async with self._intent_capacity:
+                            result = await converse(
+                                turn.message,
+                                state.language,
+                                tuple(item.text for item in state.history if item.role == "user")[
+                                    -4:
+                                ],
+                            )
+                            reply = SocialReply.model_validate(result)
+                except (ProviderError, TimeoutError, ValueError):
+                    pass
+            text = reply.text
+            if resuming_details:
+                # Keep a single relevant question; a casual thanks must not append
+                # a generic model follow-up and then ask the saved question again.
+                acknowledgements = {
+                    "greeting": ("I'm here.", "जी, मैं यहीं हूँ।"),
+                    "wellbeing_question": ("I'm ready to help.", "मैं आपकी मदद के लिए तैयार हूँ।"),
+                    "wellbeing_answer": ("Good to hear!", "अच्छा लगा सुनकर!"),
+                    "thanks": ("Of course.", "ज़रूर।"),
+                }
+                ack = acknowledgements.get(social_kind(turn.message))
+                if ack:
+                    text = ack[0 if state.language == "en" else 1]
+                text += " " + state.market_draft.prompt(state.language)
+            return self._reply(state, "chat", text)
         if meaning.intent in {"add_to_cart", "select_variant"} and not explicit_mutation_request(
             turn.message, meaning.intent
         ):
@@ -625,8 +757,9 @@ class Conversation:
                 "chat",
                 self._text(
                     state,
-                    "I can explain products and help with variant/cart actions. What do you need?",
-                    "Product details ya variant/cart action mein help chahiye?",
+                    "Tell me what you are looking for. We can compare supported stores "
+                    "and explain product details together.",
+                    "बताइए, क्या ढूँढ रहे हैं? साथ में products और supported stores की तुलना कर सकते हैं।",
                 ),
             )
         if busy and meaning.intent not in {
@@ -671,7 +804,7 @@ class Conversation:
             )
         patch = meaning.slots.model_dump(exclude_none=True)
         identity_changed = False
-        if state.active_market is not None:
+        if state.active_market is not None and state.active_market.identity is not None:
             attributes = state.active_market.identity.attributes
             for key in ("category", "colour", "size"):
                 if key not in patch:
@@ -827,6 +960,10 @@ class Conversation:
                 state,
                 principal,
                 identity=market.identity,
+                discovery=market.discovery,
+                category=market.category,
+                max_total=market.max_total,
+                use_saved_budget=False,
                 delivery_context=market.delivery_context,
                 stores=self.stores,
                 expected_version=state.version,
@@ -1264,8 +1401,12 @@ class Conversation:
             return self.begin_market_search(
                 state,
                 state.principal,
-                identity=draft.identity(),
-                delivery_context=draft.postcode,
+                identity=draft.identity() if draft.mode == "exact" else None,
+                discovery=draft.discovery() if draft.mode == "discovery" else None,
+                category=draft.category,
+                max_total=draft.budget,
+                use_saved_budget=False,
+                delivery_context=draft.postcode or "delivery not specified",
                 stores=self.stores,
                 expected_version=state.version,
             )
