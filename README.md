@@ -1,4 +1,42 @@
-# Shopping Plugin AI
+<div align="center">
+
+# Saarthi — Hinglish Voice-First AI Companion
+
+### Boliye, Saarthi karega. Speak in Hinglish, get real work done.
+
+[![Python](https://img.shields.io/badge/Python-3776AB?style=for-the-badge&logo=python&logoColor=white)]()
+[![FastAPI](https://img.shields.io/badge/FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)]()
+[![React](https://img.shields.io/badge/React-20232A?style=for-the-badge&logo=react&logoColor=61DAFB)]()
+[![Electron](https://img.shields.io/badge/Electron-47848F?style=for-the-badge&logo=electron&logoColor=white)]()
+[![Chrome Extension](https://img.shields.io/badge/Chrome-MV3-4285F4?style=for-the-badge&logo=googlechrome&logoColor=white)]()
+
+</div>
+
+> **Saarthi** is a voice-first AI companion for people who think in Hinglish. You speak naturally — *"yeh mehnga hai, 1500 ke andar dusra dikhao"* — and Saarthi understands, shows every step it takes on screen, and acts **only after your confirmation**. Shopping is where it started; forms, email drafting and everyday tasks are where it is going. *(Repository rename coming soon — it does far more than shopping.)*
+
+## ✨ What Saarthi Does
+
+- 🎙️ **Hinglish voice conversation** — local Whisper speech-to-text, natural spoken replies, interrupt anytime
+- 🛍️ **Evidence-backed shopping help** — product specs, review analysis, comparisons and price/offer evidence from the actual page, never invented
+- 🧭 **Guarded browser navigation** — opens, scrolls and highlights on real websites, rechecking the page before every action
+- 🪟 **White-box by design** — everything Saarthi understood, is doing and verified stays visible on screen
+- ✅ **Confirmation-gated actions** — cart, purchase, send and book steps never run without explicit user approval
+- 🧠 **Honest AI core** — Gemini/Ollama with structured validation and a visible rules fallback; no fake "done" claims
+- 🖥️ **Desktop panel + Chrome extension** — one shared conversation across surfaces
+
+## 🏗️ Architecture
+
+```
+Voice (Whisper STT) → AI Brain (Gemini / Ollama + rules fallback)
+        → Bounded Planner → Guarded Browser Executor → Evidence on Screen
+        → Spoken Reply (TTS) → User Confirmation for sensitive steps
+```
+
+## 📚 Engineering Notes
+
+The detailed implementation record follows below.
+
+---
 
 The latest visual architecture report sets a local-first analytical assistant as
 the target: evidence-backed product/review answers and safe browsing skills,
