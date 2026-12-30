@@ -309,6 +309,9 @@ class Listing(Contract):
     price: Money
     currency: Currency
     observed_at: AwareDatetime
+    # Page JSON-LD aggregateRating se hi; na mile to None, invent nahi.
+    rating: Annotated[Decimal, Field(gt=0, le=5)] | None = None
+    rating_count: Annotated[int, Field(ge=0, le=100_000_000)] | None = None
     details: ListingDetails | None = None
 
 
@@ -951,17 +954,17 @@ def rank_offers(
         )
     if state.discovery:
         progress = (
-            ("Store checks अभी pending हैं।" if hi else "Store checks are still pending.")
+            ("Store checks abhi pending hain." if hi else "Store checks are still pending.")
             if pending
             else (
-                "Returned store observations नीचे हैं।"
+                "Returned store observations neeche hain."
                 if hi
                 else "Returned store observations are shown below."
             )
         )
         message = (
-            f"{state.discovery.query}। {progress} Exact model/variant अभी select नहीं हुआ; "
-            "listing prices final deals नहीं हैं।"
+            f"{state.discovery.query}. {progress} Exact model/variant abhi select nahi hua; "
+            "listing prices final deals nahi hain."
             if hi
             else f"{state.discovery.query}. {progress} No exact model/variant is selected; "
             "listing prices are not verified final deals."
@@ -1060,10 +1063,15 @@ def rank_offers(
         budget_note = (
             f"{state.currency} {state.max_total:.2f}"
             if state.max_total is not None
+            else "budget fix nahi hai"
+            if hi
             else "budget not specified"
         )
         preference_summary = (
-            f"Your need: {state.discovery.query}; {budget_note}. "
+            f"Tumhari need: {state.discovery.query}; {budget_note}. "
+            f"Priorities: {', '.join(priorities) or 'fix nahi hain'}."
+            if hi
+            else f"Your need: {state.discovery.query}; {budget_note}. "
             f"Priorities: {', '.join(priorities) or 'not specified'}."
         )
     if listing_count:
@@ -1089,8 +1097,8 @@ def rank_offers(
             + options
             + ". "
             + (
-                "ये listing item prices हैं; delivery और availability अभी verify नहीं हुई। "
-                "कौन सा खोलूँ? जैसे open option 1, या refine search के साथ पसंद बदलें।"
+                "Ye listing item prices hain; delivery aur availability abhi verify nahi hui. "
+                "Kaunsa kholun? Jaise open option 1, ya refine search se pasand badal do."
                 if hi
                 else "These are listing item prices; delivery and availability are unverified. "
                 "Which should I open? Say open option 1, or refine search with your preferences."
@@ -1098,8 +1106,9 @@ def rank_offers(
         )
     if recommendations:
         lead = (
-            f"आपके {state.max_total or 'तय नहीं'} रुपये budget में "
-            f"{', '.join(priorities) or 'आपकी पसंद'} को ध्यान में रखकर ये options चुने हैं। "
+            f"Tumhare {state.max_total or 'abhi fix nahi'} rupees budget mein "
+            f"{', '.join(priorities) or 'tumhari pasand'} ko dhyaan mein rakhkar "
+            "ye options chune hain. "
             if hi
             else f"For your {state.currency} {state.max_total or 'unspecified'} budget and "
             f"{', '.join(priorities) or 'stated preferences'}, "
@@ -1126,18 +1135,18 @@ def rank_offers(
             )
             if concern:
                 spoken_options[-1] += (
-                    " एक review में यह दिक्कत लिखी है: " if hi else " Caution from one review: "
+                    " Ek review mein ye dikkat likhi hai: " if hi else " Caution from one review: "
                 ) + concern.removeprefix("Review sample: ")
         conditions = (
-            " Bank और coupon offers की eligibility और delivery charges अभी verify नहीं हैं। "
-            "Conditional discount price से नहीं घटाया है।"
+            " Bank aur coupon offers ki eligibility aur delivery charges abhi verify nahi hain. "
+            "Conditional discount price se nahi ghataya hai."
             if hi
             else " Bank/coupon eligibility and delivery costs are not verified; "
             "conditional offers are not deducted."
         )
         if any(topic.startswith("camera") for topic in priorities):
             conditions += (
-                " Camera specs से असली photo और video quality साबित नहीं होती।"
+                " Camera specs se asli photo aur video quality saabit nahi hoti."
                 if hi
                 else " Camera specifications alone do not prove photo/video quality."
             )
@@ -1153,19 +1162,30 @@ def rank_offers(
             + " ".join(spoken_options)
             + conditions
             + (
-                " कौन सा खोलूँ? Camera के लिए photos, selfies या video में क्या ज़्यादा जरूरी है?"
+                " Kaunsa kholun? Camera ke liye photos, selfies ya video mein "
+                "kya zyada zaroori hai?"
                 if hi and "camera" in priorities
+                else " Kaunsa option kholun ya refine karun?"
+                if hi
                 else " Which option should I open or refine?"
             )
         )
         message += (
             "\n"
             + preference_summary
-            + " Candidates match captured priority evidence; overall quality is unverified."
+            + (
+                " Candidates captured priority evidence se match karte hain; "
+                "overall quality verify nahi hai."
+                if hi
+                else " Candidates match captured priority evidence; overall quality is unverified."
+            )
         )
     elif state.discovery and priorities and not pending:
         note = (
-            " Your priority evidence could not be verified from the returned pages; "
+            " Tumhari priority ka evidence returned pages se verify nahi hua; "
+            "koi quality recommendation invent nahi ki."
+            if hi
+            else " Your priority evidence could not be verified from the returned pages; "
             "no quality recommendation was invented."
         )
         speech += note
