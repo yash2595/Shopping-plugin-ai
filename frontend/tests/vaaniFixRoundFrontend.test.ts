@@ -226,6 +226,7 @@ test('backend pata: default live, user badal sake, galat pata reject', () => {
   assert.equal(resolveBackendUrl(null, { protocol: 'http:', hostname: 'localhost', origin: 'http://localhost:7319' }), 'http://localhost:8000')
   assert.equal(resolveBackendUrl(null, { protocol: 'https:', hostname: 'vaani-ai-tddf.onrender.com', origin: LIVE_BACKEND_URL }), LIVE_BACKEND_URL)
   assert.equal(resolveBackendUrl('http://localhost:8000', null), 'http://localhost:8000')
+  assert.equal(resolveBackendUrl('http://localhost:8000', { protocol: 'https:', hostname: 'vaani-ai-tddf.onrender.com', origin: LIVE_BACKEND_URL }), LIVE_BACKEND_URL)
   assert.equal(normalizeBackendUrl('http://evil.test'), null)
   assert.equal(normalizeBackendUrl('https://user:pass@evil.test'), null)
   assert.equal(normalizeBackendUrl('https://example.com/path'), null)

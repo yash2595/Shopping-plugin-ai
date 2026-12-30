@@ -184,7 +184,7 @@ class LocalVoice:
         self.voice_verified = False
         self.model = None
         self.model_lock = threading.Lock()
-        self.capacity = asyncio.Semaphore(1)
+        self.capacity = asyncio.Semaphore(3)
 
     @property
     def gemini_configured(self) -> bool:
@@ -304,8 +304,16 @@ class LocalVoice:
             voice_name=voice_name,
         )
 
+    async def _acquire_capacity(self):
+        # Overlap par 0.5s me fail karke galat wajah dene ki jagah
+        # queue me ruko; phir bhi na mile to saaf VOICE_BUSY.
+        try:
+            await asyncio.wait_for(self.capacity.acquire(), timeout=15)
+        except TimeoutError:
+            raise RuntimeError("VOICE_BUSY") from None
+
     async def run(self, function, *args):
-        await asyncio.wait_for(self.capacity.acquire(), timeout=0.5)
+        await self._acquire_capacity()
         task = asyncio.create_task(asyncio.to_thread(function, *args))
 
         def release(done):
@@ -320,7 +328,7 @@ class LocalVoice:
         """Gemini jaisi async call ke liye wahi ek-slot capacity aur
         120s seema jo thread wale run() me hai; local raasta waisa hi
         rehta hai, ye uske saath alag saaf raasta hai."""
-        await asyncio.wait_for(self.capacity.acquire(), timeout=0.5)
+        await self._acquire_capacity()
         task = asyncio.create_task(factory())
 
         def release(done):

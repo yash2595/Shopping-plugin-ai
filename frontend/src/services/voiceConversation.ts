@@ -293,6 +293,13 @@ export class VoiceConversation {
           // Pakke error (izaazat, mic nahi, seva band/taiyaar nahi) par
           // dobara sunne ka loop mat chalao — wajah dikhakar roko.
           if (/izaazat|mic.*nahi mila|busy|taiyaar nahi|band hai/i.test(message)) { this.fail(message); return }
+          // Limit/busy par error ko TTS me bolna wahi quota/capacity
+          // aur khaata hai — screen par dikhao, thoda ruk ke suno.
+          if (/limit|busy/i.test(message)) {
+            this.publish({ phase: 'listening', message })
+            this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, 5000)
+            return
+          }
           this.say(`${message} Dobara bolo, sun rahi hoon.`, epoch)
         }, end: ended,
       })
@@ -461,7 +468,8 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
   }
   const failure = (error: unknown) => {
     const code = (error as { code?: string } | null)?.code || ''
-    if (code.includes('RATE_LIMITED')) return 'Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.'
+    if (code === 'VOICE_BUSY') return 'Awaaz wali seva abhi busy hai. Kuch second ruk ke dobara bolo.'
+    if (code.includes('RATE_LIMITED') || code === 'rate_limited') return 'Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.'
     if (code.includes('STT_FAILED') || code.includes('TRANSCRIPTION_FAILED')) return 'Awaaz saaf samajh nahi aayi. Mic paas karke saaf bolo — ya type karke bhej do.'
     if (code.includes('TTS_FAILED') || code.includes('VOICE_FAILED') || code.includes('PLAYBACK')) return 'Jawab ki awaaz nahi ban payi. Jawab screen par likha hai.'
     if (code === 'INVALID_AUDIO' || code === 'INVALID_LOCAL_AUDIO') return 'Recording saaf nahi bani. Mic check karke dobara bolo.'
@@ -569,9 +577,16 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         // awaaz milti thi. Echo cancellation aur auto gain chalu hain —
         // AGC dheemi awaaz uthata hai. STT khud -60dB tak sahi sunta hai
         // (live proof), isliye saaf raw awaaz hi behtar hai.
-        const micStream = host.navigator.mediaDevices?.getUserMedia
-          ? await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
-          : (() => { throw new Error('Is browser me mic se sunna uplabdh nahi hai.') })()
+        const getMic = host.navigator.mediaDevices?.getUserMedia?.bind(host.navigator.mediaDevices)
+        if (!getMic) throw new Error('Is browser me mic se sunna uplabdh nahi hai.')
+        // Kuch mic sampleRate/channel ki shart nahi maante — shart
+        // fail ho to saada audio maango, mic band mat karo.
+        const micStream = await getMic({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
+          .catch((reason: unknown) => {
+            const name = (reason as { name?: string } | null)?.name || ''
+            if (name === 'OverconstrainedError' || name === 'NotFoundError') return getMic({ audio: true, video: false })
+            throw reason
+          })
         stream = micStream
         if (cancelled) { cleanup(); return }
         callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))

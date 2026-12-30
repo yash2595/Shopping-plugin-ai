@@ -177,6 +177,29 @@ describe('ShoppingApiClient Integration Unit Tests', () => {
     assert.strictEqual(registerCalled, false)
   })
 
+  test('parallel bootstrapAuth ek hi register karta hai; 429 limit error banta hai', async () => {
+    let registers = 0
+    const client = new ShoppingApiClient({
+      baseUrl: 'http://test-backend:8000',
+      tokenProvider: createMockTokenProvider(),
+      customFetch: async () => {
+        registers++
+        await new Promise((resolve) => setTimeout(resolve, 20))
+        return Response.json({ access_token: 'tok', token_type: 'bearer', expires_at: '2026-12-31T23:59:59Z' }, { status: 201 })
+      },
+    })
+    const tokens = await Promise.all([client.bootstrapAuth(), client.bootstrapAuth(), client.bootstrapAuth()])
+    assert.deepEqual(tokens, ['tok', 'tok', 'tok'])
+    assert.equal(registers, 1)
+    const limited = new ShoppingApiClient({
+      baseUrl: 'http://test-backend:8000',
+      tokenProvider: createMockTokenProvider(),
+      customFetch: async () => Response.json({ error: { code: 'rate_limited', message: 'Too many' } }, { status: 429 }),
+    })
+    await assert.rejects(limited.bootstrapAuth(), (error: unknown) =>
+      error instanceof RateLimitError && error.code === 'rate_limited')
+  })
+
   test('createSession posts to /v1/sessions with Authorization header', async () => {
     const tokenProvider = createMockTokenProvider('existing-token-abc')
     let calledHeaders: Headers | undefined

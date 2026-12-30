@@ -76,6 +76,8 @@ services:
       # nahi hai (404), isliye CORS me sirf asal origin rakha hai.
       - key: CORS_ALLOWED_ORIGINS
         value: '["https://vaani-ai-tddf.onrender.com"]'
+      - key: TRUST_PROXY_HEADERS
+        value: "true"
       - key: REGISTER_RATE_LIMIT_PER_HOUR
         value: "200"
       - key: HEALTH_RATE_LIMIT_PER_MINUTE

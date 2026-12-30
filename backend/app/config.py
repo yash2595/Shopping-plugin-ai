@@ -80,6 +80,10 @@ class Settings(BaseSettings):
     # Sirf in proxy IPs ke peeche se aaya X-Forwarded-For mana jayega.
     # Khali matlab kisi par bharosa nahi (spoof-proof default).
     TRUSTED_PROXY_IPS: tuple[str, ...] = ()
+    # Render jaise platform par direct access band hota hai aur
+    # proxy X-Forwarded-For lagata hai; wahan ye on karo taaki
+    # register limit har user ki alag bucket me jaye, sabki ek me nahi.
+    TRUST_PROXY_HEADERS: bool = False
 
     # Authentication
     AUTH_TOKEN_EXPIRE_DAYS: int = Field(default=30, ge=1, le=365)

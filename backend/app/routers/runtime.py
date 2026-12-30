@@ -126,6 +126,8 @@ async def voice_transcribe(data: VoiceAudio, current: User = Depends(get_current
     except ValueError:
         reject("INVALID_LOCAL_AUDIO" if provider == "local" else "INVALID_AUDIO", 422)
     except Exception as exc:
+        if str(exc) == "VOICE_BUSY":
+            reject("VOICE_BUSY", 429)
         if str(exc) == "GEMINI_STT_RATE_LIMITED":
             reject("GEMINI_STT_RATE_LIMITED", 429)
         reject(
@@ -161,6 +163,8 @@ async def voice_synthesize(data: VoiceText, current: User = Depends(get_current_
             reject("INVALID_SPEECH_TEXT", 422)
         reject("INWORLD_VOICE_FAILED_CHECK_KEY_OR_VOICE" if status.output_provider == "inworld" else "LOCAL_PLAYBACK_FAILED", 503)
     except Exception as exc:
+        if str(exc) == "VOICE_BUSY":
+            reject("VOICE_BUSY", 429)
         if str(exc) == "GEMINI_TTS_RATE_LIMITED":
             reject("GEMINI_TTS_RATE_LIMITED", 429)
         reject(

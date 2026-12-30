@@ -51,7 +51,12 @@ export function resolveBackendUrl(
   location?: BackendLocation | null,
 ): string {
   const chosen = normalizeBackendUrl(stored)
-  if (chosen) return chosen
+  // Live page par purana localhost pata chal jaye to har request
+  // wahi girti hai aur voice band lagti hai. Loopback pata sirf
+  // loopback page/extension par maano, live origin par nahi.
+  const chosenLoopback = chosen ? LOOPBACK.includes(new URL(chosen).hostname) : false
+  const pageLoopback = location ? LOOPBACK.includes(location.hostname) : false
+  if (chosen && !(chosenLoopback && location && /^https?:$/.test(location.protocol) && !pageLoopback)) return chosen
   if (location && /^https?:$/.test(location.protocol)) {
     if (LOOPBACK.includes(location.hostname)) return LOCAL_BACKEND_URL
     // Live web: UI jis origin se aaya, API bhi wahi.

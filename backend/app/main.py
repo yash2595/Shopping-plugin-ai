@@ -247,7 +247,20 @@ class IpRateLimit:
     @staticmethod
     def client_ip(scope) -> str:
         peer = (scope.get("client") or ("unknown", 0))[0]
-        trusted = set(get_settings().TRUSTED_PROXY_IPS)
+        settings = get_settings()
+        trusted = set(settings.TRUSTED_PROXY_IPS)
+        if settings.TRUST_PROXY_HEADERS:
+            forwarded = (
+                dict(scope.get("headers", []))
+                .get(b"x-forwarded-for", b"")
+                .decode("latin-1")
+            )
+            chain = [part.strip() for part in forwarded.split(",") if part.strip()]
+            # Aakhri wala platform proxy ne lagaya hai; usse pehle
+            # wale client khud ghusa sakta hai, isliye wahi maano.
+            if chain:
+                return chain[-1]
+            return peer
         if peer not in trusted:
             return peer
         forwarded = (

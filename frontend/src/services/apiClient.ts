@@ -221,6 +221,20 @@ export interface ApiClientConfig {
 
 // In-memory fallback if Electron IPC is not accessible (e.g. unit tests or standalone browser mode)
 let memoryTokenVault: string | null = null
+const TOKEN_STORAGE_KEY = 'vaani.authToken'
+// Anonymous token refresh par bhi wahi rahe: warna har refresh naya
+// user + naya register banta tha aur shared register limit bhar jaati
+// thi. sessionStorage tab band hote hi saaf ho jata hai.
+function storedToken(): string | null {
+  try { return typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(TOKEN_STORAGE_KEY) } catch { return null }
+}
+function storeToken(token: string | null) {
+  try {
+    if (typeof sessionStorage === 'undefined') return
+    if (token) sessionStorage.setItem(TOKEN_STORAGE_KEY, token)
+    else sessionStorage.removeItem(TOKEN_STORAGE_KEY)
+  } catch { /* storage band ho to memory vault chalega */ }
+}
 
 export const defaultTokenProvider: TokenProvider = {
   get: async () => {
@@ -231,7 +245,7 @@ export const defaultTokenProvider: TokenProvider = {
         return memoryTokenVault
       }
     }
-    return memoryTokenVault
+    return memoryTokenVault || storedToken()
   },
   set: async (token: string) => {
     if (typeof window !== 'undefined' && window.electronAPI?.setAuthToken) {
@@ -241,7 +255,7 @@ export const defaultTokenProvider: TokenProvider = {
         // ignore and set memory vault
       }
     }
-    memoryTokenVault = token
+    memoryTokenVault = token; storeToken(token)
   },
   clear: async () => {
     if (typeof window !== 'undefined' && window.electronAPI?.clearAuthToken) {
@@ -251,7 +265,7 @@ export const defaultTokenProvider: TokenProvider = {
         // ignore
       }
     }
-    memoryTokenVault = null
+    memoryTokenVault = null; storeToken(null)
   },
 }
 
@@ -280,6 +294,7 @@ export class ShoppingApiClient {
   private readonly tokenProvider: TokenProvider
   private readonly allowAnonymousRegistration: boolean
   private cloudFallbackConsent = false
+  private bootstrapPromise: Promise<string> | null = null
 
   setCloudFallbackConsent(allowed: boolean) { this.cloudFallbackConsent = allowed === true }
 
@@ -307,6 +322,14 @@ export class ShoppingApiClient {
    * If not cached in the secure vault, registers an anonymous user with the backend.
    */
   async bootstrapAuth(): Promise<string> {
+    // Ek saath kai call aayein to register ek hi baar: parallel race
+    // me har call naya user bana raha tha aur limit tez bhar rahi thi.
+    if (this.bootstrapPromise) return this.bootstrapPromise
+    this.bootstrapPromise = this.bootstrapAuthOnce().finally(() => { this.bootstrapPromise = null })
+    return this.bootstrapPromise
+  }
+
+  private async bootstrapAuthOnce(): Promise<string> {
     const existing = await this.tokenProvider.get()
     if (existing && existing.trim().length > 0) {
       return existing.trim()
@@ -331,6 +354,8 @@ export class ShoppingApiClient {
         } catch {
           detail = await response.text()
         }
+        if (response.status === 429) throw new RateLimitError(
+          'Naya account banane ki limit lag gayi hai. Thodi der ruk ke dobara try karo — refresh karne se limit aur bharegi.', detail, 'rate_limited')
         if (response.status >= 500) throw new NetworkError('Backend abhi nahi chal raha hai. Use chalu karke dobara try karo — abhi ye kaam nahi hua hai.')
         throw new AuthError('Sign in ya account setup chahiye, tabhi ye kaam hoga.', detail)
       }
@@ -501,8 +526,9 @@ export class ShoppingApiClient {
         ? envelope.error.message : undefined
       const code = typeof envelope?.error?.code === 'string' ? envelope.error.code : undefined
       if (response.status === 401) {
-        // Clear cached token if server rejects it
-        await this.tokenProvider.clear()
+        // Sirf wahi token saaf karo jo fail hua — purani call ka late
+        // 401 naye token ko na uda de.
+        if (await this.tokenProvider.get() === options.token) await this.tokenProvider.clear()
         throw new AuthError('Sign in phir se karna hoga — purani pehchan backend ne nahi maani.', detail)
       }
       if (response.status === 404) {
@@ -535,11 +561,20 @@ export class ShoppingApiClient {
   }
 
   private async runtimeJson<T>(path: string, method: string, body?: unknown): Promise<T> {
-    const token = await this.bootstrapAuth()
-    const response = await this.authenticatedRequest(path, {
-      method, token, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
-    })
-    return await response.json() as T
+    const call = async () => {
+      const token = await this.bootstrapAuth()
+      const response = await this.authenticatedRequest(path, {
+        method, token, ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      })
+      return await response.json() as T
+    }
+    try { return await call() } catch (error) {
+      // Purana token server ne nahi mana (DB reset/expire): ek baar
+      // naya register karke wahi call dobara — user ko pehli baar
+      // me hi fail na dikhe. 401 matlab kaam shuru hi nahi hua tha.
+      if (error instanceof AuthError) return call()
+      throw error
+    }
   }
 
   async getAiCapabilities(): Promise<RuntimeCapabilities> {
