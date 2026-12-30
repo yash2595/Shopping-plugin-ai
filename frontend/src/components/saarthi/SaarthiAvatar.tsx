@@ -13,13 +13,17 @@ interface SaarthiAvatarProps {
   onBoundsChange?: (bounds: OrbOverlayBounds | null) => void
 }
 
+// Extension sidepanel `extension/sidepanel.html` par hai aur avatar files
+// package root ke avatar folder me hain, isliye wahan ek level upar ka
+// path chahiye; same-folder path extension me 404 deta tha.
+const AVATAR_BASE = location.protocol === 'chrome-extension:' ? '../avatar/' : './avatar/'
 const AVATAR_ASSETS: Record<AgentRunState, string> = {
-  idle: './avatar/idle.png',
-  listening: './avatar/listening.png',
-  processing: './avatar/processing.png',
-  executing: './avatar/saarthi-avatar.png',
-  completed: './avatar/completed.png',
-  failed: './avatar/failed.png',
+  idle: `${AVATAR_BASE}idle.png`,
+  listening: `${AVATAR_BASE}listening.png`,
+  processing: `${AVATAR_BASE}processing.png`,
+  executing: `${AVATAR_BASE}saarthi-avatar.png`,
+  completed: `${AVATAR_BASE}completed.png`,
+  failed: `${AVATAR_BASE}failed.png`,
 }
 
 export const SaarthiAvatar: React.FC<SaarthiAvatarProps> = ({ runState, isPanelOpen, onActivate, presentation = 'renderer', focused = false, speaking = false, onBoundsChange }) => {
@@ -54,7 +58,7 @@ export const SaarthiAvatar: React.FC<SaarthiAvatarProps> = ({ runState, isPanelO
   if (!visible) return null
   return (
     <div ref={anchorRef} className={`saarthi-avatar-anchor ${presentation === 'conversation' ? 'saarthi-avatar-anchor--conversation' : ''} ${presentation === 'native-overlay' ? 'saarthi-avatar-anchor--overlay' : ''} ${focused ? 'saarthi-avatar-anchor--focused' : ''}`}>
-      <button type="button" className={`saarthi-avatar ${runState}`} onClick={onActivate} aria-label={presentation === 'conversation' ? 'Talk to Saarthi avatar' : 'Activate Copilot assistant'} title="Talk to Saarthi">
+      <button type="button" className={`saarthi-avatar ${runState}`} onClick={onActivate} aria-label={presentation === 'conversation' ? 'Vaani se baat karo' : 'Vaani ko jagao'} title="Vaani se baat karo">
         <span className={`avatar-art ${speaking ? 'avatar-art--speaking' : ''}`} aria-hidden="true">
           {(Object.keys(AVATAR_ASSETS) as AgentRunState[]).map((state) => (
             <img
@@ -65,7 +69,7 @@ export const SaarthiAvatar: React.FC<SaarthiAvatarProps> = ({ runState, isPanelO
               draggable={false}
             />
           ))}
-          <video ref={speakingVideoRef} className={`avatar-speaking ${speaking ? 'avatar-speaking--active' : ''}`} src="./avatar/saarthi-speaking.webm" loop muted playsInline aria-hidden="true" />
+          <video ref={speakingVideoRef} className={`avatar-speaking ${speaking ? 'avatar-speaking--active' : ''}`} src={`${AVATAR_BASE}saarthi-speaking.webm`} loop muted playsInline aria-hidden="true" />
         </span>
         <span className="avatar-state-dot" aria-hidden="true" />
       </button>
