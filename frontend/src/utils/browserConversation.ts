@@ -1,4 +1,5 @@
 import { retailerProfile } from './offerExtractor.ts'
+import { SAARTHI_GREETING } from '../skills/saarthiSkills.ts'
 import type { MarketResult } from '../types/assistant.ts'
 
 /** Only direct user utterances enter this planner. Never feed page/model text here. */
@@ -7,30 +8,30 @@ export type BrowserCommand = { kind: 'navigate'; url: string } | { kind: 'back' 
 /** Describe the actual browser proposal; never imply synthetic typing or clicks. */
 export function describeBrowserCommand(command: BrowserCommand): string {
   if (command.kind === 'navigate') {
-    if (safeConversationUrl(command.url) !== command.url) return 'Blocked browser destination'
+    if (safeConversationUrl(command.url) !== command.url) return 'Ye jagah suraksha ke liye roki gayi hai'
     const url = new URL(command.url)
     const host = url.hostname.replace(/^www\./, '')
     const key = host === 'google.com' && url.pathname === '/search' ? 'q' : retailerProfile(url.href)?.search
       ? ['k', 'q', 'text', 'rawQuery', 'keywords', 'query'].find((name) => url.searchParams.has(name)) : null
     const query = key && url.searchParams.get(key)
     // Other query parameters may be tracking/credentials; they are not activity labels.
-    return query ? `Search ${host} for “${query}”` : `Open ${host}${url.pathname === '/' ? '' : url.pathname}`
+    return query ? `${host} par “${query}” search karo` : `${host}${url.pathname === '/' ? '' : url.pathname} kholo`
   }
-  if (command.kind === 'open_result') return `Open observed result ${command.index}`
-  if (command.kind === 'switch') return `Switch to tab ${command.tabId}`
-  return { back: 'Go back', forward: 'Go forward', reload: 'Reload this page', scroll_down: 'Scroll down', scroll_up: 'Scroll up' }[command.kind]
+  if (command.kind === 'open_result') return `Dikha hua result ${command.index} kholo`
+  if (command.kind === 'switch') return `Tab ${command.tabId} par jao`
+  return { back: 'Peeche jao', forward: 'Aage jao', reload: 'Page dobara load karo', scroll_down: 'Neeche scroll karo', scroll_up: 'Upar scroll karo' }[command.kind]
 }
 export interface ConversationPlan { reply?: string; command?: BrowserCommand; pendingSearch?: string; analyze?: boolean }
 
 /** Whole social remarks only: never swallow a shopping request after "hello". */
 export function socialConversationReply(message: string): string | null {
-  const q = message.toLowerCase().trim().replace(/[,.!?।]+$/u, '').replace(/^(?:saarthi|सारथी|सार्थी|bhai)[, ]+/u, '').replace(/\s+/g, ' ')
-  if (/^(?:hi+|hello|hey|namaste|namaskar|नमस्ते|हेलो|हाय)(?:[, ]+(?:saarthi|bhai))?$/u.test(q)) return 'नमस्ते! मैं सार्थी हूँ, आपका AI shopping साथी। आज क्या ढूँढ रहे हैं?'
-  if (/^(?:(?:hi|hello|hey|namaste)[, ]+)?(?:(?:aap|tum|tu) (?:kaise|kese) (?:ho|hain|hai)|how are you(?: doing)?|(?:आप|तुम) कैसे (?:हो|हैं))$/u.test(q)) return 'मैं तैयार हूँ, आपकी मदद के लिए! आप कैसे हैं?'
-  if (/^(?:(?:main|mai|mein|i am|i'm|i’m) )?(?:theek|thik|badhiya|badiya|accha|achha|fine|good|great)(?: (?:hoon|hun|hu))?(?:[, ]+(?:aap|tum|aur aap|aur tum|you|what about you|aap batao|tum batao))?$|^(?:मैं )?(?:ठीक|बढ़िया|अच्छा)(?: हूँ)?(?:[, ]+(?:आप बताओ|तुम बताओ|और आप))?$/u.test(q)) return 'अच्छा लगा सुनकर! बताइए, आज क्या देखना चाहेंगे?'
-  if (/^(?:who are you|are you (?:a human|human|real)|tum kaun ho|aap kaun ho|kya tum insaan ho|तुम कौन हो|आप कौन हैं|क्या तुम इंसान हो)$/u.test(q)) return 'मैं सार्थी हूँ, एक AI shopping साथी। आप मुझसे बात करके shopping में मदद ले सकते हैं।'
-  if (/^(?:help|madad|what can you do|how can you help|tum kya kar sakte ho|aap kya kar sakte ho|तुम क्या कर सकते हो|आप क्या कर सकते हैं|मदद)$/u.test(q)) return 'मैं supported stores पर products ढूँढने और उनकी तुलना में मदद कर सकता हूँ। बताइए, क्या देखना चाहेंगे?'
-  if (/^(?:thanks|thank you|thank you so much|shukriya|dhanyavad|शुक्रिया|धन्यवाद)(?:[, ]+(?:saarthi|bhai))?$/u.test(q)) return 'ज़रूर! और किस चीज़ में मदद करूँ?'
+  const q = message.toLowerCase().trim().replace(/[,.!?।]+$/u, '').replace(/^(?:vaani|वाणी|saarthi|सारथी|सार्थी|bhai)[, ]+/u, '').replace(/\s+/g, ' ')
+  if (/^(?:hi+|hello|hey|namaste|namaskar|नमस्ते|हेलो|हाय)(?:[, ]+(?:vaani|saarthi|bhai))?$/u.test(q)) return SAARTHI_GREETING
+  if (/^(?:(?:hi|hello|hey|namaste)[, ]+)?(?:(?:aap|tum|tu) (?:kaise|kese) (?:ho|hain|hai)|how are you(?: doing)?|(?:आप|तुम) कैसे (?:हो|हैं))$/u.test(q)) return 'Main badhiya hoon, aap bataiye, kaise hain? Kuch kaam hai to bolo — shopping ho ya email draft, main kar dungi.'
+  if (/^(?:(?:main|mai|mein|i am|i'm|i’m) )?(?:theek|thik|badhiya|badiya|accha|achha|fine|good|great)(?: (?:hoon|hun|hu))?(?:[, ]+(?:aap|tum|aur aap|aur tum|you|what about you|aap batao|tum batao))?$|^(?:मैं )?(?:ठीक|बढ़िया|अच्छा)(?: हूँ)?(?:[, ]+(?:आप बताओ|तुम बताओ|और आप))?$/u.test(q)) return 'Accha laga sunke. Bataiye, aaj kya karna hai?'
+  if (/^(?:who are you|are you (?:a human|human|real)|tum kaun ho|aap kaun ho|kya tum insaan ho|तुम कौन हो|आप कौन हैं|क्या तुम इंसान हो)$/u.test(q)) return 'Main Vaani hoon, aapki dost jaisi AI saathi. Bolke shopping, email draft aur browser ke kaam kar sakti hoon.'
+  if (/^(?:help|madad|what can you do|how can you help|tum kya kar sakte ho|aap kya kar sakte ho|aap kya kar sakti hain|aap kya kar sakte hain|तुम क्या कर सकते हो|आप क्या कर सकते हैं|मदद)$/u.test(q)) return 'Main bolne par shopping search aur compare, email draft, aur browser navigation kar sakti hoon. Bolo, kya karna hai?'
+  if (/^(?:thanks|thank you|thank you so much|shukriya|dhanyavad|शुक्रिया|धन्यवाद)(?:[, ]+(?:vaani|saarthi|bhai))?$/u.test(q)) return 'Arre koi baat nahi. Aur kuch karna hai to bolo.'
   return null
 }
 
@@ -93,6 +94,7 @@ export function rememberBrowserOutcome(previous: BrowserDialogue, commands: read
 export function planBrowserFeedback(text: string, state: BrowserDialogue, current: { tabId: string; url: string }): { commands?: BrowserCommand[]; reply?: string; stopped?: boolean; prompt?: BrowserDialogue['prompt']; budget?: string } | null {
   const q = text.trim().replace(/[.!?।]+$/u, '').toLowerCase()
     .replace(/अमेज़न|अमेजन/g, 'amazon').replace(/फ्लिपकार्ट/g, 'flipkart').replace(/बजट/g, 'budget').replace(/ पर /g, ' par ')
+    .replace(/,/g, ' ').replace(/\b(jaldi|turant|fauran|please|plz)\b/g, ' ').replace(/\s+/g, ' ').trim()
   if (/^(?:stop|cancel|ruko|ruk jao|bas|band karo|रुको|बस|बंद करो)$/.test(q)) return { stopped: true, reply: 'Theek hai, ruk gaya. Aage kya badalna hai?' }
   const next = /^(?:(?:nahi|nahin|no|yeh? nahi|this one is not right|ये नहीं)[, ]*)?(?:doosra|dusra|agla|next|another|दूसरा|अगला)(?: (?:result|product|one|wala))?(?: (?:dikhao|kholo|show|open|दिखाओ|खोलो))?$/.test(q)
     || /^(?:show|open) (?:the )?(?:next|another) (?:one|result|product)$/.test(q)
@@ -105,15 +107,15 @@ export function planBrowserFeedback(text: string, state: BrowserDialogue, curren
   const budget = budgetAnswer || /^(?:mera )?budget\s*(?:is|hai|:)?\s*(?:rs\.?|inr|₹)?\s*\d[\d,.]*\s*(?:k|thousand|hazar|lakh)?(?:\s*(?:hai|kar do))?$/.test(q)
   if (!next && !cheaper && !switchSite && !budget && !affirm) return null
   if (!state.query || !state.site || !state.searchUrl || state.tabId !== current.tabId || ![state.searchUrl, state.productUrl].includes(current.url)) {
-    return { reply: 'Kis search ko badalna hai? Product aur website bataiye, jaise “Flipkart par headphones search karo”.' }
+    return { reply: 'Kis search ko badalna hai? Product aur website batao, jaise “Flipkart par headphones search karo”.' }
   }
   if (affirm) return state.prompt === 'first_result' && current.url === state.searchUrl
     ? { commands: [{ kind: 'open_result', index: 1 }] }
-    : { reply: state.prompt === 'budget' ? 'Maximum budget ek amount mein bataiye, jaise “2000”.' : 'Iski details poochhni hain, compare karna hai, ya doosra result dekhna hai?', prompt: state.prompt }
+    : { reply: state.prompt === 'budget' ? 'Maximum budget ek amount me batao, jaise “2000”.' : 'Iski details poochhni hain, compare karna hai, ya doosra result dekhna hai?', prompt: state.prompt }
   if (cheaper) return { reply: `${state.query} ke liye maximum budget kitna rakhein? Jaise “budget 2000”.`, prompt: 'budget' }
   if (budget || switchSite) {
     const amount = updateShoppingPreferences((budgetAnswer ? 'budget ' : '') + q.replace(/\s+(?:hai|kar do)$/, ''), { specs: {} }).budget
-    if (budget && !amount) return { reply: 'Budget ek saaf amount mein bataiye, jaise “budget 2000”.' }
+    if (budget && !amount) return { reply: 'Budget saaf amount me batao, jaise “budget 2000”.' }
     const query = amount ? state.query.replace(/ under ₹?\d+(?:\.\d+)?$/, '') + ` under ₹${Number(amount)}` : state.query
     const site = switchSite ? switchSite[1] : state.site
     const base = site === 'amazon' ? 'https://www.amazon.in/s?k=' : 'https://www.flipkart.com/search?q='
@@ -168,17 +170,18 @@ export function safeConversationUrl(raw: string): string | null {
 export function planConversation(text: string, tabs: { id: string; title: string; url: string }[], pendingSearch?: string, activeTabId = tabs[0]?.id): ConversationPlan {
   // ASR adds sentence punctuation to commands. Keep explicit address bytes intact.
   const spoken = /https?:\/\/|\b(?:[a-z0-9-]+\.)+[a-z]{2,}\b/i.test(text) ? text.trim() : text.trim().replace(/[,.!?।]+$/u, '')
-  const q = spoken.replace(/^(?:please|bhai|saarthi)[, ]+/i, '').replace(/\s+please[.!]?$/i, '')
+  const q = spoken.replace(/^(?:please|bhai|vaani|saarthi|jaldi|turant|fauran)[, ]+/i, '').replace(/\s+(?:please|jaldi|turant)[.!]?$/i, '')
+    .replace(/\b(jaldi|turant|fauran)\s+(kholo|khol do|search karo|scroll karo|dikhao)$/i, '$2')
     .replace(/अमेज़न|अमेजन/g, 'amazon').replace(/फ्लिपकार्ट/g, 'flipkart').replace(/गूगल/g, 'google')
-  if (!q || q.length > 2000) return { reply: 'Please keep your request between 1 and 2000 characters.' }
+  if (!q || q.length > 2000) return { reply: 'Thoda chhota karke bolo na, 2000 characters ke andar rakho.' }
   const sites: Record<string, string> = { amazon: 'https://www.amazon.in/', flipkart: 'https://www.flipkart.com/', google: 'https://www.google.com/' }
   const siteOnly = /^(amazon|flipkart|google)(?: par| pe)?[.!]?$/i.exec(q)
   if (pendingSearch && siteOnly) return search(pendingSearch, siteOnly[1].toLowerCase())
   if (pendingSearch && /^(amazon|flipkart|google)\s+पर$/i.test(q)) return search(pendingSearch, q.split(/\s/)[0].toLowerCase())
   const social = socialConversationReply(q)
   if (social) return { reply: social }
-  if (/^(?:do not|don’t|dont|mat|nahi|नहीं|मत)\b/i.test(q) || /\b(?:mat|nahi)\s+(?:kholo|karo|jao)\b/i.test(q)) return { reply: 'Theek hai, navigation nahi karunga. Batao kya dekhna hai.' }
-  if (/\b(?:and then|then|aur phir|phir|&&)\b|[;\n]/i.test(q)) return { reply: 'Please give one browser command at a time so I can verify its result.' }
+  if (/^(?:do not|don’t|dont|mat|nahi|नहीं|मत)\b/i.test(q) || /\b(?:mat|nahi)\s+(?:kholo|karo|jao)\b/i.test(q)) return { reply: 'Theek hai, navigation nahi karungi. Batao kya dekhna hai.' }
+  if (/\b(?:and then|then|aur phir|phir|&&)\b|[;\n]/i.test(q)) return { reply: 'Ek baar me ek hi browser kaam bolo, taaki main uska result check karke bata sakoon.' }
   if (/^(?:go )?back$|^peeche(?: jao)?$|^pichhe(?: jao)?$|^पीछे(?: जाओ)?$/i.test(q)) return { command: { kind: 'back' } }
   if (/^(?:go )?forward$|^aage(?: jao)?$|^आगे(?: जाओ)?$/i.test(q)) return { command: { kind: 'forward' } }
   if (/^(?:refresh|reload)(?: page)?$|^page refresh karo$/i.test(q)) return { command: { kind: 'reload' } }
@@ -190,25 +193,27 @@ export function planConversation(text: string, tabs: { id: string; title: string
   if (/^(?:next|previous|last) tab$/i.test(q)) {
     const current = Math.max(0, tabs.findIndex((tab) => tab.id === activeTabId))
     const index = (current + (q.toLowerCase().startsWith('next') ? 1 : tabs.length - 1)) % tabs.length
-    return tabs.length > 1 ? { command: { kind: 'switch', tabId: tabs[index].id } } : { reply: 'Only one tab is open.' }
+    return tabs.length > 1 ? { command: { kind: 'switch', tabId: tabs[index].id } } : { reply: 'Abhi ek hi tab khula hai.' }
   }
   const tab = /^(?:switch to|open|go to) tab (\d+)$|^tab (\d+) kholo$/i.exec(q)
-  if (tab) { const target = tabs[Number(tab[1] || tab[2]) - 1]; return target ? { command: { kind: 'switch', tabId: target.id } } : { reply: 'That tab number is not open.' } }
+  if (tab) { const target = tabs[Number(tab[1] || tab[2]) - 1]; return target ? { command: { kind: 'switch', tabId: target.id } } : { reply: 'Wo wala tab khula hi nahi hai.' } }
   const hindiSearch = /^(amazon|flipkart|google)\s+(?:par|pe|per|on|पर)\s+(.+?)\s+(?:search(?: karo)?|dhundo|dhoondo|सर्च करो|खोजो)$/i.exec(q)
   if (hindiSearch) return search(hindiSearch[2], hindiSearch[1].toLowerCase())
   const askSearch = /^(.+?)\s+(?:search karo|dhundo|dhoondo|सर्च करो|खोजो)$/i.exec(q)
-  if (askSearch) return { reply: 'Kahan search karun—Amazon, Flipkart ya Google?', pendingSearch: askSearch[1] }
+  if (askSearch) return { reply: 'Kahan search karoon — Amazon, Flipkart ya Google?', pendingSearch: askSearch[1] }
   const find = /^(?:search|find|dhundo|dhoondo)\s+(.+?)(?:\s+(?:on|par|pe|per)\s+(amazon|flipkart|google))?$/i.exec(q)
-  if (find) return find[2] ? search(find[1], find[2].toLowerCase()) : { reply: 'Kahan search karun—Amazon, Flipkart ya Google?', pendingSearch: find[1] }
+  if (find) return find[2] ? search(find[1], find[2].toLowerCase()) : { reply: 'Kahan search karoon — Amazon, Flipkart ya Google?', pendingSearch: find[1] }
   const need = /^(?:mujhe|मुझे)\s+(.+?)\s+(?:chahiye|चाहिए)$|^(?:i need|i want|show me)\s+(.+)$/i.exec(q)
-  if (need && !/\b(?:buy|pay|checkout|delete|login)\b/i.test(q)) return { reply: 'Amazon ya Flipkart par dekhein?', pendingSearch: (need[1] || need[2]).trim() }
+  if (need && !/\b(?:buy|pay|checkout|delete|login)\b/i.test(q)) return { reply: 'Amazon par dekhein ya Flipkart par?', pendingSearch: (need[1] || need[2]).trim() }
+  const leChalo = /^(.+?)\s+(?:pe|par|per)\s+(?:le chalo|le jao|chalao)$/i.exec(q)
+  if (leChalo) { const url = sites[leChalo[1].trim().toLowerCase()] || safeConversationUrl(leChalo[1].trim()); return url ? { command: { kind: 'navigate', url } } : { reply: 'Kaunsi website par le chaloon? Naam ya address saaf bolo.' } }
   const open = /^(?:open|visit|navigate to|go to)\s+(.+)$|^(.+?)\s+(?:kholo|khol do|खोलो)$/i.exec(q)
   if (open) {
     const target = (open[1] || open[2]).trim()
     const url = sites[target.toLowerCase()] || safeConversationUrl(target)
-    return url ? { command: { kind: 'navigate', url } } : { reply: 'Please give a public HTTPS website address. Account changes, cart and checkout navigation are disabled.' }
+    return url ? { command: { kind: 'navigate', url } } : { reply: 'Sahi website ka address bolo na. Account, cart aur checkout wale page main nahi kholta.' }
   }
-  if (/^(?:where am i|current page|abhi kaunsa page)[?]*$/i.test(q)) return { reply: `Current tab: ${tabs.find((tab) => tab.id === activeTabId)?.title || 'Untitled'}. ${tabs.find((tab) => tab.id === activeTabId)?.url || ''}` }
+  if (/^(?:where am i|current page|abhi kaunsa page)[?]*$/i.test(q)) return { reply: `Abhi ye page khula hai: ${tabs.find((tab) => tab.id === activeTabId)?.title || 'Untitled'}. ${tabs.find((tab) => tab.id === activeTabId)?.url || ''}` }
   return { analyze: true }
 }
 function search(query: string, site: string): ConversationPlan {
