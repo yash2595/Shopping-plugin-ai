@@ -1,0 +1,65 @@
+<!doctype html>
+<!-- Local fixture: Amazon-like product page with reviews + load-more.
+     Live Amazon NOT VERIFIED. Numbers are fixed for exact test assertions:
+     6 cards initially (1 duplicate), load-more reveals 4 more (1 duplicate),
+     so 10 cards seen, 8 unique reviews, 2 duplicates removed. -->
+<html lang="en">
+<head><meta charset="utf-8"><title>Fixture Headphones One - Amazon.in</title></head>
+<body>
+  <h1>Fixture Headphones One</h1>
+  <p>₹1,999</p>
+  <div id="customer-reviews">
+    <h2>Customer reviews</h2>
+    <div data-hook="review">
+      <span data-hook="review-star-rating">5.0 out of 5 stars</span>
+      <span data-hook="review-body">Battery backup bahut badhiya hai, sound bhi clear hai</span>
+      <span data-hook="avp-badge">Verified Purchase</span>
+    </div>
+    <div data-hook="review">
+      <span data-hook="review-star-rating">5.0 out of 5 stars</span>
+      <span data-hook="review-body">Camera quality achhi hai, value for money hai</span>
+    </div>
+    <div data-hook="review">
+      <span data-hook="review-star-rating">4.0 out of 5 stars</span>
+      <span data-hook="review-body">Display bright hai, battery ek din chal jati hai</span>
+    </div>
+    <div data-hook="review">
+      <span data-hook="review-star-rating">2.0 out of 5 stars</span>
+      <span data-hook="review-body">Battery jaldi khatm hoti hai, charging slow hai</span>
+    </div>
+    <div data-hook="review">
+      <span data-hook="review-star-rating">1.0 out of 5 stars</span>
+      <span data-hook="review-body">Sound kharab hai, service support bhi slow hai</span>
+    </div>
+    <div data-hook="review">
+      <span data-hook="review-star-rating">5.0 out of 5 stars</span>
+      <span data-hook="review-body">Battery backup bahut badhiya hai, sound bhi clear hai</span>
+    </div>
+    <div id="more-reviews" hidden>
+      <div data-hook="review">
+        <span data-hook="review-star-rating">4.0 out of 5 stars</span>
+        <span data-hook="review-body">Comfort fit achha hai, quality premium lagti hai</span>
+      </div>
+      <div data-hook="review">
+        <span data-hook="review-star-rating">5.0 out of 5 stars</span>
+        <span data-hook="review-body">Performance fast hai, display smooth hai</span>
+      </div>
+      <div data-hook="review">
+        <span data-hook="review-star-rating">2.0 out of 5 stars</span>
+        <span data-hook="review-body">Battery jaldi khatm hoti hai, charging slow hai</span>
+      </div>
+      <div data-hook="review">
+        <span data-hook="review-star-rating">3.0 out of 5 stars</span>
+        <span data-hook="review-body">Price theek hai lekin delivery late hui</span>
+      </div>
+    </div>
+    <button type="button" id="load-more" data-fixture-reveal="more-reviews">Show more reviews</button>
+  </div>
+  <script>
+    document.getElementById('load-more').addEventListener('click', function () {
+      document.getElementById('more-reviews').hidden = false
+      this.hidden = true
+    })
+  </script>
+</body>
+</html>
