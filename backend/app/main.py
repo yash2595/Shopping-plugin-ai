@@ -2,7 +2,9 @@ import json
 import logging
 import math
 import re
+import time
 import uuid
+from collections import defaultdict, deque
 from contextlib import AsyncExitStack, asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request, status
@@ -12,15 +14,27 @@ from fastapi.responses import JSONResponse
 
 from app.config import get_settings
 from app.deps import create_ai_provider
+from app.observability import RequestContext, configure_logging, request_id_var
 from app.routers import (
     alerts,
+    bills,
+    brain,
+    feedback,
+    integrations,
+    memory,
     auth,
     health,
     internal,
     listings,
     notifications,
+    parity,
+    privacy,
+    reminders,
     sessions,
     snapshots,
+    travel,
+    unique,
+    workflows,
 )
 
 logger = logging.getLogger("ai_shopping_copilot")
@@ -151,6 +165,113 @@ class BoundedJSONRequests:
             raise ValueError("INVALID_JSON")
 
 
+class SecurityHeaders:
+    """API security headers on every response, including errors."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def send_with_headers(message):
+            if message["type"] == "http.response.start":
+                headers = [
+                    (k, v)
+                    for k, v in message.get("headers", [])
+                    if k.lower()
+                    not in {
+                        b"x-content-type-options",
+                        b"x-frame-options",
+                        b"referrer-policy",
+                        b"content-security-policy",
+                        b"cache-control",
+                    }
+                ]
+                headers += [
+                    (b"x-content-type-options", b"nosniff"),
+                    (b"x-frame-options", b"DENY"),
+                    (b"referrer-policy", b"no-referrer"),
+                    (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
+                    (b"cache-control", b"no-store"),
+                ]
+                message = {**message, "headers": headers}
+            await send(message)
+
+        return await self.app(scope, receive, send_with_headers)
+
+
+class IpRateLimit:
+    """Per-IP fixed-window limits for abuse-prone unauthenticated routes.
+
+    In-process only: with several workers each keeps its own counters, so an
+    edge limiter is still recommended. X-Forwarded-For sirf tab mana jata
+    hai jab seedha peer TRUSTED_PROXY_IPS me ho; warna wo attacker ke
+    haath me hai, isliye ignore hota hai (spoof-proof).
+    """
+
+    @staticmethod
+    def client_ip(scope) -> str:
+        peer = (scope.get("client") or ("unknown", 0))[0]
+        trusted = set(get_settings().TRUSTED_PROXY_IPS)
+        if peer not in trusted:
+            return peer
+        forwarded = (
+            dict(scope.get("headers", []))
+            .get(b"x-forwarded-for", b"")
+            .decode("latin-1")
+        )
+        chain = [part.strip() for part in forwarded.split(",") if part.strip()]
+        # Right se chalo: trusted proxies ko chhodo, pehla untrusted hi
+        # asal client hai. Poori chain trusted ho to sabse pehla wala.
+        for candidate in reversed(chain):
+            if candidate not in trusted:
+                return candidate
+        return chain[0] if chain else peer
+
+    def __init__(self, app):
+        self.app = app
+        self.hits = defaultdict(deque)
+
+    def _rule(self, scope):
+        settings = get_settings()
+        path, method = scope.get("path", ""), scope.get("method", "")
+        if path == "/v1/auth/register" and method == "POST":
+            return "register", settings.REGISTER_RATE_LIMIT_PER_HOUR, 3600
+        if path.startswith("/internal/"):
+            return "internal", settings.INTERNAL_RATE_LIMIT_PER_MINUTE, 60
+        if path in {"/health/ready", "/health/db"}:
+            return "health", settings.HEALTH_RATE_LIMIT_PER_MINUTE, 60
+        return None
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+        rule = self._rule(scope)
+        if rule is not None:
+            name, limit, window = rule
+            key = (name, self.client_ip(scope))
+            now = time.monotonic()
+            bucket = self.hits[key]
+            while bucket and bucket[0] <= now - window:
+                bucket.popleft()
+            if len(bucket) >= limit:
+                response = JSONResponse(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    content={
+                        "error": {
+                            "code": "rate_limited",
+                            "message": "Too many requests. Please retry later.",
+                        }
+                    },
+                    headers={"Retry-After": str(window)},
+                )
+                return await response(scope, receive, send)
+            bucket.append(now)
+        return await self.app(scope, receive, send)
+
+
 def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app):
@@ -159,6 +280,19 @@ def create_app() -> FastAPI:
         app.state.auth_service = AuthService()
         provider = create_ai_provider()
         app.state.ai_provider = provider
+        settings = get_settings()
+        if settings.AI_PROVIDER == "mock":
+            logger.warning(
+                "AI_PROVIDER=mock: legacy chat/review AI is a deterministic mock, "
+                "not a real model (ENV=%s)",
+                settings.ENV,
+            )
+        if settings.AI_RUNTIME_ENABLED and settings.AI_RUNTIME_PROVIDER == "mock":
+            logger.warning(
+                "AI_RUNTIME_PROVIDER=mock: AI runtime answers come from a mock "
+                "provider, not a real model (ENV=%s)",
+                settings.ENV,
+            )
         try:
             async with AsyncExitStack() as stack:
                 if get_settings().AI_RUNTIME_ENABLED:
@@ -173,20 +307,34 @@ def create_app() -> FastAPI:
             if close is not None:
                 close()
 
+    configure_logging(get_settings().LOG_LEVEL, get_settings().LOG_FORMAT)
+    production = get_settings().ENV == "production"
     app = FastAPI(
         title="AI Shopping Copilot Backend",
         description="Backend API for AI Shopping Copilot Chrome Extension",
         version="0.3.0",
         lifespan=lifespan,
+        # API schema/docs are not public in production.
+        docs_url=None if production else "/docs",
+        redoc_url=None if production else "/redoc",
+        openapi_url=None if production else "/openapi.json",
     )
+    # Last added runs outermost: security headers wrap every response,
+    # including rate-limit and body-limit rejections.
     app.add_middleware(BoundedJSONRequests)
+    app.add_middleware(IpRateLimit)
+    app.add_middleware(SecurityHeaders)
+    # Sabse bahar: har jawab (error samet) par request id + access log.
+    app.add_middleware(RequestContext)
     if get_settings().CORS_ALLOWED_ORIGINS:
         app.add_middleware(
             CORSMiddleware,
             allow_origins=list(get_settings().CORS_ALLOWED_ORIGINS),
             allow_credentials=False,
-            allow_methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
-            allow_headers=["Authorization", "Content-Type", "X-Event-ID", "X-Expected-Version", "X-Shopping-Cloud-Opt-In"],
+            # PUT bhi hai: workflow tool-context PUT se aata hai, bina
+            # iske browser preflight wahi rok deta tha.
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-Event-ID", "X-Expected-Version", "X-Shopping-Cloud-Opt-In", "X-Request-ID"],
             expose_headers=["Idempotent-Replay", "X-Conversation-Version", "X-Request-ID"],
         )
 
@@ -224,6 +372,35 @@ def create_app() -> FastAPI:
             headers=exc.headers,
         )
 
+    # DB band/pool-timeout imaandaar 503 hai, 500 ka jhooth nahi:
+    # client retry kar sakta hai, aur /health/ready bhi yahi batata
+    # hai. Sirf OperationalError (connection gaya) aur pool Timeout;
+    # IntegrityError jaise asal bug 500 hi rahenge, chhupenge nahi.
+    from sqlalchemy.exc import OperationalError as _DBOperationalError
+    from sqlalchemy.exc import TimeoutError as _DBPoolTimeoutError
+
+    @app.exception_handler(_DBOperationalError)
+    @app.exception_handler(_DBPoolTimeoutError)
+    def database_unavailable_handler(request: Request, exc: Exception):
+        request_id = request_id_var.get()
+        if request_id == "-":
+            request_id = uuid.uuid4().hex
+        logger.error(
+            "Database unavailable request_id=%s type=%s",
+            request_id,
+            type(exc).__name__,
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "error": {
+                    "code": "service_unavailable",
+                    "message": "Database abhi uplabdh nahi hai. Thodi der baad dobara koshish karo.",
+                }
+            },
+            headers={"X-Request-ID": request_id, "Retry-After": "5"},
+        )
+
     @app.exception_handler(RequestValidationError)
     def validation_exception_handler(request: Request, exc: RequestValidationError):
         return JSONResponse(
@@ -240,7 +417,9 @@ def create_app() -> FastAPI:
     def unhandled_exception_handler(request: Request, exc: Exception):
         # Database/provider exception strings can contain SQL parameters and user
         # text. Log only a correlation ID and exception class, never its payload.
-        request_id = uuid.uuid4().hex
+        request_id = request_id_var.get()
+        if request_id == "-":
+            request_id = uuid.uuid4().hex
         logger.error(
             "Unhandled server exception request_id=%s type=%s", request_id, type(exc).__name__
         )
@@ -258,11 +437,24 @@ def create_app() -> FastAPI:
     # 2. Register Routers
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(privacy.router)
     app.include_router(sessions.router)
     app.include_router(snapshots.router)
     app.include_router(listings.router)
     app.include_router(alerts.router)
+    app.include_router(reminders.router)
+    app.include_router(bills.router)
+    app.include_router(travel.router)
     app.include_router(notifications.router)
+    app.include_router(memory.router)
+    app.include_router(feedback.router)
+    app.include_router(brain.router)
+    app.include_router(workflows.router)
+    app.include_router(integrations.router)
+    app.include_router(unique.router)
+    app.include_router(parity.shortcuts_router)
+    app.include_router(parity.scheduled_router)
+    app.include_router(parity.site_router)
     app.include_router(internal.router)
     if get_settings().AI_RUNTIME_ENABLED:
         from app.routers.runtime import router
