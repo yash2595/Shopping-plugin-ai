@@ -408,7 +408,7 @@ class LocalVoice:
         cache_key = ""
         if len(data.text) <= 300:
             cache_key = hashlib.sha256(
-                f"{self.gemini_tts_model}|{self.gemini_tts_voice}|{language}|{data.text}".encode()
+                f"v2|{self.gemini_tts_model}|{self.gemini_tts_voice}|{language}|{data.text}".encode()
             ).hexdigest()
             cached = _TTS_CACHE.get(cache_key)
             if cached:
