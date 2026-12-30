@@ -29,7 +29,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
     PATH="/opt/venv/bin:$PATH"
 # postgresql-client: backup/restore (app.backup) ke pg_dump/pg_restore.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends postgresql-client \
+    && apt-get install -y --no-install-recommends postgresql-client ffmpeg \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 10001 shopping \
     && useradd --uid 10001 --gid shopping --no-create-home shopping

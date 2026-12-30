@@ -200,7 +200,7 @@ test('local reply reaches decoded audio playback; cancellation fences late speec
     synthesizeLocalSpeech: async () => ({ audio_base64: wav, content_type: 'audio/wav' }),
     transcribeLocalAudio: async () => { transcribed++; return { text: 'open flipkart', confidence: 0.9 } } }
   const host = { AudioContext: AudioEngine, navigator: { mediaDevices: { getUserMedia: (constraints: unknown) => {
-    assert.deepEqual(constraints, { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
+    assert.deepEqual(constraints, { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
     return new Promise((resolve) => { releaseMic = resolve })
   } } } } as unknown as Window
   const io = createLocalVoiceIO(api, host)
@@ -261,6 +261,54 @@ test('quiet microphone speech is transcribed after silence and capture is releas
     assert.equal(transcribed, 1); assert.equal(stopped, 1); assert.equal(result, 'search mobile phones')
     assert.ok(inputLevel > 0.16); assert.equal(microphone, 'Mic (naam nahi mila)')
   } finally { globalThis.setInterval = originalInterval; Date.now = originalNow; io.dispose?.() }
+})
+
+test('very quiet speech below the old VAD gate still reaches transcription; true silence asks to move mic closer', async () => {
+  const originalInterval = globalThis.setInterval, originalNow = Date.now
+  let tick!: () => void, now = 1000, level = 0.004, transcribed = 0, quietCalls = 0, ended = 0
+  class Engine {
+    state = 'running'
+    resume() { return Promise.resolve() }
+    close() { this.state = 'closed'; return Promise.resolve() }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} } }
+    createAnalyser() { return { fftSize: 1024, disconnect() {}, getFloatTimeDomainData: (values: Float32Array) => values.fill(level) } }
+  }
+  class Recorder {
+    static isTypeSupported() { return true }
+    state = 'inactive'; ondataavailable?: (event: { data: Blob }) => void
+    onstop?: () => void; onerror?: () => void
+    start() { this.state = 'recording' }
+    stop() { this.state = 'inactive'; this.ondataavailable?.({ data: new Blob(['very quiet speech']) }); this.onstop?.() }
+  }
+  const makeIo = () => createLocalVoiceIO({ getLocalVoiceStatus: async () => ({ enabled: true, transcription_ready: true, playback_ready: true }),
+    synthesizeLocalSpeech: async () => { throw new Error('No playback during capture') },
+    transcribeLocalAudio: async () => { transcribed++; return { text: 'do hazaar ke andar joote', confidence: 0.9 } },
+  }, { AudioContext: Engine, MediaRecorder: Recorder, navigator: { mediaDevices: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) } } } as unknown as Window)
+  try {
+    globalThis.setInterval = ((callback: () => void) => { tick = callback; return 0 }) as unknown as typeof setInterval
+    Date.now = () => now
+    // RMS 0.004 purane 0.006 gate se neeche hai: pehle ye recording
+    // phenk di jaati thi, ab bolna pakda jata hai aur STT ko jaata hai.
+    let result = ''
+    const io = makeIo()
+    io.listen({ partial() {}, final: (text) => { result = text }, quiet: () => { quietCalls++ }, error: (message) => assert.fail(message), end: () => { ended++ } })
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
+    tick(); now += 30; tick(); now += 600; tick()
+    level = 0; now += 4100; tick()
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(transcribed, 1); assert.equal(result, 'do hazaar ke andar joote'); assert.equal(quietCalls, 0)
+    io.dispose?.()
+    // Asli khamoshi: clip STT ko nahi jaata, user ko mic paas karne ko
+    // kaha jaata hai — chup-chaap discard nahi hota.
+    level = 0; now = 1000
+    const io2 = makeIo()
+    io2.listen({ partial() {}, final: () => assert.fail('silence delivered text'), quiet: () => { quietCalls++ }, error: (message) => assert.fail(message), end: () => { ended++ } })
+    for (let i = 0; i < 5; i++) await new Promise((resolve) => setImmediate(resolve))
+    tick(); now += 20100; tick()
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(transcribed, 1); assert.equal(quietCalls, 1); assert.equal(ended, 0)
+    io2.dispose?.()
+  } finally { globalThis.setInterval = originalInterval; Date.now = originalNow }
 })
 
 test('speech prepares only one clip ahead and Stop fences a late prefetch failure', async () => {

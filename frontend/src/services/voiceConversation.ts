@@ -120,6 +120,7 @@ export interface VoiceIO {
   listen(callbacks: { partial: (text: string) => void; final: (text: string, confidence?: number) => void;
     error: (message: string) => void; end: () => void; processing?: () => void;
     inputLevel?: (level: number) => void; microphone?: (name: string) => void;
+    quiet?: () => void;
     listeningProgress?: (seconds: number, speechStarted: boolean) => void }): ListenHandle
   speak(text: string, done: () => void, error: (message: string) => void, started?: () => void): () => void
   dispose?: () => void
@@ -280,10 +281,18 @@ export class VoiceConversation {
           this.emptyTurns = 0
           this.awaitConfirm(text, epoch)
         },
+        quiet: () => {
+          if (settled || !this.valid(epoch)) return
+          settled = true; this.cancel()
+          if (++this.emptyTurns >= 3) { this.fail('Awaaz bahut kam aa rahi hai, isliye sun nahi pa rahi. Mic muh ke paas karke ya headset lagakar “Baat shuru karo” dabao.'); return }
+          this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch, 'Awaaz bahut kam aa rahi hai — mic thoda paas karke phir bolo, sun rahi hoon.') }, 400)
+        },
         error: (message) => {
           if (settled || !this.valid(epoch)) return
           settled = true; this.cancel()
-          if (/izaazat|mic.*nahi mila|busy/i.test(message)) { this.fail(message); return }
+          // Pakke error (izaazat, mic nahi, seva band/taiyaar nahi) par
+          // dobara sunne ka loop mat chalao — wajah dikhakar roko.
+          if (/izaazat|mic.*nahi mila|busy|taiyaar nahi|band hai/i.test(message)) { this.fail(message); return }
           this.say(`${message} Dobara bolo, sun rahi hoon.`, epoch)
         }, end: ended,
       })
@@ -453,7 +462,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
   const failure = (error: unknown) => {
     const code = (error as { code?: string } | null)?.code || ''
     if (code.includes('RATE_LIMITED')) return 'Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.'
-    if (code.includes('STT_FAILED') || code.includes('TRANSCRIPTION_FAILED')) return 'Awaaz saaf samajh nahi aayi. Mic paas karke, dheere aur saaf bolo — ya type karke bhej do.'
+    if (code.includes('STT_FAILED') || code.includes('TRANSCRIPTION_FAILED')) return 'Awaaz saaf samajh nahi aayi. Mic paas karke saaf bolo — ya type karke bhej do.'
     if (code.includes('TTS_FAILED') || code.includes('VOICE_FAILED') || code.includes('PLAYBACK')) return 'Jawab ki awaaz nahi ban payi. Jawab screen par likha hai.'
     if (code === 'INVALID_AUDIO' || code === 'INVALID_LOCAL_AUDIO') return 'Recording saaf nahi bani. Mic check karke dobara bolo.'
     const name = (error as { name?: string } | null)?.name || ''
@@ -517,26 +526,27 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       let input: MediaStreamAudioSourceNode | null = null, analyser: AnalyserNode | null = null
       let timer: ReturnType<typeof setInterval> | undefined
       const chunks: Blob[] = []
-      let bytes = 0, speechAt = 0, lastSpeech = 0, totalAt = 0, voicedFrames = 0
+      let bytes = 0, speechAt = 0, lastSpeech = 0, totalAt = 0, voicedFrames = 0, peakRms = 0
       const cleanup = () => { clearInterval(timer); timer = undefined; input?.disconnect(); input = null; analyser?.disconnect(); analyser = null; stream?.getTracks().forEach((track) => track.stop()); stream = null }
       const stop = () => { if (recorder?.state === 'recording') recorder.stop() }
+      // Status saath-saath jaancho, par recording uska intezaar na kare:
+      // server jag raha ho to us beech boli baat kho jaati thi. Status
+      // taiyaar na nikle to clip bhejne se pehle saaf error milega.
+      const statusPromise = voiceStatus()
       void (async () => {
-        // Mic aur status saath-saath: status ki deri me boli gayi baat na khoye.
-        const micPromise = host.navigator.mediaDevices?.getUserMedia
-          ? host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
-          : Promise.reject(new Error('Is browser me mic se sunna uplabdh nahi hai.'))
-        const [statusResult, micResult] = await Promise.allSettled([voiceStatus(), micPromise])
-        if (micResult.status === 'fulfilled') stream = micResult.value
-        if (statusResult.status === 'rejected') throw statusResult.reason
-        const status = statusResult.value
-        if (!status.enabled || !status.transcription_ready) throw new Error(transcriptionNotReadyMessage(status))
-        if (micResult.status === 'rejected') throw micResult.reason
+        // noiseSuppression band: Chrome ka NS dheere/door ki awaaz ko
+        // shor samajh ke dabaa deta tha, phir VAD aur STT dono ko dabii
+        // awaaz milti thi. Echo cancellation aur auto gain chalu hain —
+        // AGC dheemi awaaz uthata hai. STT khud -60dB tak sahi sunta hai
+        // (live proof), isliye saaf raw awaaz hi behtar hai.
+        const micStream = host.navigator.mediaDevices?.getUserMedia
+          ? await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
+          : (() => { throw new Error('Is browser me mic se sunna uplabdh nahi hai.') })()
+        stream = micStream
         if (cancelled) { cleanup(); return }
-        const micStream = stream
-        if (!micStream) throw new Error('Mic nahi mila.')
         callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
         const ctx = getContext(); await ctx.resume().catch(() => {})
-        input = ctx.createMediaStreamSource(micStream); analyser = ctx.createAnalyser(); analyser.fftSize = 2048; input.connect(analyser)
+        input = ctx.createMediaStreamSource(micStream); analyser = ctx.createAnalyser(); analyser.fftSize = 1024; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
         const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
         if (!mimeType) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
@@ -546,10 +556,18 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         recorder.onstop = () => {
           cleanup()
           if (cancelled) return
-          if (!speechAt && !finishRequested) { callbacks.end(); return }
+          // VAD ne awaaz na bhi pakdi ho, par clip me kuch awaaz hai
+          // (peak gate) to faisla STT karega — recording phenkna band.
+          // Pehle dheere bolne wale ki poori baat yahin discard ho
+          // jaati thi aur user ko wajah bhi nahi milti thi.
+          if (!speechAt && !finishRequested && peakRms <= 0.0012) { if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return }
           callbacks.processing?.()
           const clip = new Blob(chunks, { type: mimeType })
-          void api.transcribeLocalAudio(clip).then((result) => {
+          void (async () => {
+            const status = await statusPromise
+            if (!status.enabled || !status.transcription_ready) throw new Error(transcriptionNotReadyMessage(status))
+            return api.transcribeLocalAudio(clip)
+          })().then((result) => {
             if (cancelled) return
             if (result.text.trim()) callbacks.final(result.text, result.confidence ?? undefined)
             else callbacks.end()
@@ -562,19 +580,33 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (cancelled || !analyser) return
           analyser.getFloatTimeDomainData(samples)
           const rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length)
+          if (rms > peakRms) peakRms = rms
           callbacks.inputLevel?.(Math.min(1, rms / 0.05))
           const now = Date.now()
-          // Preserve quiet speech while ignoring isolated clicks. The recorder
-          // already buffers from listen-start, so the first syllable is retained.
-          voicedFrames = rms > 0.006 ? voicedFrames + 1 : 0
-          if (voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
+          // Hysteresis: bolna shuru 0.0028 par, jaari rakhna 0.0014 par —
+          // dheere continuation beech vaakya me na kate. Counter reset
+          // ki jagah decay, taaki ek neeche frame poori ginati na mare.
+          // Backend Whisper 0.003 par awaaz maanta hai; purana 0.006
+          // gate usse 2 guna uncha tha aur quiet speech phenk deta tha.
+          const gate = speechAt ? 0.0014 : 0.0028
+          voicedFrames = rms > gate ? voicedFrames + 1 : Math.max(0, voicedFrames - 1)
+          if (rms > gate && voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
           callbacks.listeningProgress?.(Math.floor(((speechAt || totalAt) ? now - (speechAt || totalAt) : 0) / 1000), Boolean(speechAt))
           const silenceDone = speechAt && now - lastSpeech > VOICE_CAPTURE_LIMITS.silenceMs && now - speechAt > 500
           const speechDone = speechAt && now - speechAt > VOICE_CAPTURE_LIMITS.maxSpeechMs
           const waitDone = !speechAt && now - totalAt > VOICE_CAPTURE_LIMITS.maxWaitMs
           if (silenceDone || speechDone || waitDone || now - totalAt > VOICE_CAPTURE_LIMITS.maxTotalMs) stop()
-        }, 60)
-      })().catch((reason) => { cleanup(); if (!cancelled) callbacks.error(failure(reason)) })
+        }, 30)
+      })().catch(async (reason) => {
+        cleanup()
+        if (cancelled) return
+        // Seva hi taiyaar na ho to wahi asal wajah hai, mic ki dikkat
+        // uske peeche chhupni nahi chahiye.
+        const status = await statusPromise.catch(() => null)
+        if (cancelled) return
+        callbacks.error(status && (!status.enabled || !status.transcription_ready)
+          ? transcriptionNotReadyMessage(status) : failure(reason))
+      })
       const cancel = (() => {
         cancelled = true
         if (recorder) { recorder.ondataavailable = null; recorder.onstop = null; recorder.onerror = null; stop() }

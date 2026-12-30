@@ -465,7 +465,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
           <p role="status">{voiceSession.speechStarted
             ? `Sun rahi hoon — ${voiceSession.listeningSeconds || 0}/90 second. Sochne ke liye ruko to bhi sunti rahungi; 4 second chup rahoge to baat apne aap bhej dungi.`
             : `Sun rahi hoon — bolo, bolna shuru karne ke liye ${Math.max(0, 20 - (voiceSession.listeningSeconds || 0))} second intezaar karungi.`}</p>
-          <p>{(voiceSession.inputLevel || 0) > 0.16 ? 'Awaaz mil rahi hai.' : 'Bolo — awaaz aane par meter hilega.'} Baat ho jaye to “Bol liya — ab bhejo” dabao.</p>
+          <p>{(voiceSession.inputLevel || 0) > 0.05 ? 'Awaaz mil rahi hai.' : 'Bolo — awaaz aane par meter hilega.'} Baat ho jaye to “Bol liya — ab bhejo” dabao.</p>
         </div>}
         <details open className="mt-3 max-h-28 overflow-y-auto text-xs text-neutral-300"><summary className="cursor-pointer">Jo bola, jo suna</summary>
           <p className="mt-2 whitespace-pre-wrap">Maine ye suna: {heard || 'Abhi sunna shuru nahi hua.'}</p>
