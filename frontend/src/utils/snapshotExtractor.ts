@@ -32,11 +32,11 @@ export function rawCaptureFallback(capture: AnalysisProduct, now = Date.now()): 
   const p = capture.product
   const result: ShoppingAnalysis = {
     status: 'needs_input', processing: 'local_capture_fallback',
-    answer: 'The shopping service is unavailable. These are captured page details; your question has not been analyzed.',
+    answer: 'Shopping wali seva abhi nahi mili. Ye sirf page se padhi jaankari hai; aapke sawaal ki jaanch abhi nahi hui hai.',
     evidence: [], comparison: [], shortlist: [], lowest_observed_price_product_id: null,
     review_sample_size: 0, review_match_count: 0,
-    coverage: 'Current page capture only. No recommendation, review consensus or checkout action.',
-    warnings: ['LOCAL_CAPTURE_FALLBACK'], follow_up: 'Retry your question when the service is available.', skills: [],
+    coverage: 'Sirf abhi wale page ki jaankari hai. Salah, reviews ka saar ya kharid wala kaam nahi hua hai.',
+    warnings: ['LOCAL_CAPTURE_FALLBACK'], follow_up: 'Seva milte hi apna sawaal dobara poochho.', skills: [],
   }
   let source: URL
   try { source = new URL(capture.source_url) } catch { return result }
