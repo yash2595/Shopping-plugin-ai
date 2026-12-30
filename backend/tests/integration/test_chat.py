@@ -29,6 +29,7 @@ def test_replay_is_bound_to_owned_session_and_full_payload(client, auth_headers)
     payload = {"request_id": "bound-request", "text": "Show current facts"}
     first = client.post(f"/v1/sessions/{session_id}/messages", json=payload, headers=auth_headers)
     assert first.status_code == 200
+    assert first.headers["Deprecation"] == "true"  # legacy templated chat
     for path, changed, expected in [
         (session_id, {**payload, "text": "Changed message"}, 409),
         (session_id, {**payload, "snapshot_id": str(uuid.uuid4())}, 409),
