@@ -6,8 +6,10 @@ from sqlalchemy import (
     CHAR,
     DateTime,
     ForeignKey,
+    Index,
     Numeric,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -60,6 +62,16 @@ class ReviewSummary(Base):
             "listing_id",
             "reviews_hash",
             name="uq_review_summaries_listing_hash",
+        ),
+        Index(
+            "ix_review_summaries_owner_created",
+            text("(summary ->> 'owner_id')"),
+            text("created_at DESC"),
+        ),
+        Index(
+            "ix_review_summaries_listing_created",
+            "listing_id",
+            text("created_at DESC"),
         ),
     )
 
