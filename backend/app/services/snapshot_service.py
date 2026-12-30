@@ -1,4 +1,3 @@
-import decimal
 import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
@@ -25,12 +24,31 @@ class SnapshotService:
     @staticmethod
     def public_product_url(value: Optional[str]) -> Optional[str]:
         """Catalogue links never retain query/fragment credentials or tracking."""
+        import ipaddress
         from urllib.parse import urlsplit, urlunsplit
+
         if not value or len(value) > 2000:
             return None
         try:
             url = urlsplit(value)
-            if url.scheme != "https" or not url.hostname or url.username or url.password:
+            host = (url.hostname or "").lower()
+            if (
+                url.scheme != "https"
+                or not host
+                or url.username
+                or url.password
+                or url.port not in (None, 443)
+                or host in {"localhost"}
+                or host.endswith((".local", ".internal", ".lan", ".home"))
+            ):
+                return None
+            try:
+                address = ipaddress.ip_address(host)
+            except ValueError:
+                address = None
+            # Stored catalogue URLs are later navigated to by clients; a
+            # private/metadata address must never be stored as a product link.
+            if address is not None and not address.is_global:
                 return None
             return urlunsplit((url.scheme, url.netloc, url.path, "", ""))
         except ValueError:
@@ -119,19 +137,18 @@ class SnapshotService:
         # Rule: Both count >= 3 AND span >= MIN_HISTORY_SPAN_DAYS (7 days) must hold.
         # Otherwise verdict is insufficient_data with reason (not_enough_observations or history_too_short) and tracking_since.
         settings = get_settings()
-        accepted_observations = self.snapshot_repo.get_all_accepted_observations(db, listing_id=listing.id)
-        count = len(accepted_observations)
-
-        first_ts: Optional[datetime] = None
-        latest_ts: Optional[datetime] = None
-        span_days: float = 0.0
-
-        if accepted_observations:
-            timestamps = [o.recorded_at or o.captured_at for o in accepted_observations]
-            first_ts = min(timestamps)
-            latest_ts = max(timestamps)
-            span_seconds = (latest_ts - first_ts).total_seconds()
-            span_days = span_seconds / 86400.0
+        # SQL aggregate: poori observation history load nahi hoti.
+        stats = self.snapshot_repo.accepted_observation_stats(
+            db, listing_id=listing.id
+        )
+        count = stats["count"]
+        first_ts = stats["first_ts"]
+        latest_ts = stats["latest_ts"]
+        span_days = (
+            (latest_ts - first_ts).total_seconds() / 86400.0
+            if first_ts and latest_ts
+            else 0.0
+        )
 
         if count < 3:
             price_summary = PriceSummary(
@@ -154,10 +171,9 @@ class SnapshotService:
                 observation_count=count,
             )
         else:
-            prices = [obs.price for obs in accepted_observations]
-            lowest = min(prices)
-            highest = max(prices)
-            avg = round(sum(prices) / decimal.Decimal(len(prices)), 2)
+            lowest = stats["min_price"]
+            highest = stats["max_price"]
+            avg = stats["average_price"]
 
             if data.price <= lowest:
                 verdict = "good_deal"
@@ -196,43 +212,46 @@ class SnapshotService:
             return None
 
         since = utc_now() - timedelta(days=days)
-        history_obs = self.snapshot_repo.get_history_observations(db, listing_id=listing_id, since=since)
+        # Count/span/min/max/avg SQL aggregate se (imaandaar kul count,
+        # points bounded hon tab bhi); points daily bucket ya raw cap.
+        stats = self.snapshot_repo.accepted_observation_stats(
+            db, listing_id=listing_id, since=since
+        )
         first_obs = self.snapshot_repo.get_first_accepted_observation(db, listing_id=listing_id)
-
-        raw_items = [
-            HistoryObservation(
-                price=o.price,
-                in_stock=o.in_stock,
-                captured_at=o.captured_at,
-            )
-            for o in history_obs
-        ]
-
-        count = len(raw_items)
+        count = stats["count"]
 
         if resolution == "daily":
-            # Calendar buckets must not depend on the database/session timezone.
-            by_day: dict = {}
-            for o in raw_items:
-                d = o.captured_at.astimezone(timezone.utc).date()
-                if d not in by_day or o.price < by_day[d].price:
-                    by_day[d] = o
-            obs_items = sorted(by_day.values(), key=lambda x: x.captured_at)
-            obs_items = obs_items[:settings.MAX_HISTORY_DAILY_POINTS]  # PLACEHOLDER: 365
+            # UTC din-bucket SQL me; session timezone par nirbhar nahi.
+            points = self.snapshot_repo.get_daily_history_points(
+                db,
+                listing_id=listing_id,
+                since=since,
+                limit=settings.MAX_HISTORY_DAILY_POINTS,
+            )
         else:
-            obs_items = raw_items
+            points = self.snapshot_repo.get_history_observations(
+                db, listing_id=listing_id, since=since
+            )
+        obs_items = sorted(
+            (
+                HistoryObservation(
+                    price=o.price,
+                    in_stock=o.in_stock,
+                    captured_at=o.captured_at,
+                )
+                for o in points
+            ),
+            key=lambda x: x.captured_at,
+        )
 
-        first_ts: Optional[datetime] = None
-        latest_ts: Optional[datetime] = None
-        span_days: float = 0.0
-
-        if history_obs:
-            timestamps = [o.recorded_at or o.captured_at for o in history_obs]
-            first_ts = min(timestamps)
-            latest_ts = max(timestamps)
-            span_seconds = (latest_ts - first_ts).total_seconds()
-            span_days = span_seconds / 86400.0
-        elif first_obs:
+        first_ts = stats["first_ts"]
+        latest_ts = stats["latest_ts"]
+        span_days = (
+            (latest_ts - first_ts).total_seconds() / 86400.0
+            if first_ts and latest_ts
+            else 0.0
+        )
+        if not count and first_obs:
             first_ts = first_obs.recorded_at or first_obs.captured_at
 
         first_seen_val = first_obs.captured_at if first_obs else None
@@ -268,11 +287,13 @@ class SnapshotService:
                 tracking_since=tracking_since_val,
             )
 
-        prices = [o.price for o in raw_items]
-        min_price = min(prices)
-        max_price = max(prices)
-        avg_price = round(sum(prices) / decimal.Decimal(count), 2)
-        latest_price = raw_items[-1].price
+        min_price = stats["min_price"]
+        max_price = stats["max_price"]
+        avg_price = stats["average_price"]
+        latest_obs = self.snapshot_repo.get_latest_accepted_observation(
+            db, listing_id=listing_id
+        )
+        latest_price = latest_obs.price if latest_obs else max_price
 
         if latest_price <= min_price:
             verdict = "good_deal"
