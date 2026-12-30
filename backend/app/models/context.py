@@ -7,8 +7,10 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Numeric,
+    Index,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -120,6 +122,11 @@ class RejectedProduct(Base):
             "context_id",
             "listing_id",
             name="uq_rejected_products_context_listing",
+        ),
+        Index(
+            "ix_rejected_products_context_created",
+            "context_id",
+            text("created_at DESC"),
         ),
     )
 
