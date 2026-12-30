@@ -95,6 +95,12 @@ class PriceAlert(Base):
             unique=True,
             postgresql_where=text("status = 'active'"),
         ),
+        Index(
+            "ix_price_alerts_listing_status_target",
+            "listing_id",
+            "status",
+            "target_price",
+        ),
     )
 
     # Relationships
@@ -107,7 +113,19 @@ class PriceAlert(Base):
     )
 
 
+NOTIFICATION_KINDS = ("price_alert", "reminder", "bill_due")
+
+
 class AlertNotification(Base):
+    """User notification: price alert ke saath reminder/bill bhi.
+
+    Price-alert row me ``alert_id``/``arm_count`` bhare hote hain;
+    reminder/bill row me ``kind`` + ``source_id`` (reminder/bill id,
+    FK nahi taaki source mitne par bhi notification ka record rahe)
+    aur ``dedupe_key`` hota hai — ek due pal/cycle ki ek hi
+    notification, partial unique index se pakka.
+    """
+
     __tablename__ = "alert_notifications"
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -115,11 +133,25 @@ class AlertNotification(Base):
         primary_key=True,
         default=uuid.uuid4,
     )
-    alert_id: Mapped[uuid.UUID] = mapped_column(
+    alert_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         UUID(as_uuid=True),
         ForeignKey("price_alerts.id", ondelete="CASCADE"),
         index=True,
+        nullable=True,
+    )
+    kind: Mapped[str] = mapped_column(
+        String(30),
+        default="price_alert",
+        server_default="price_alert",
         nullable=False,
+    )
+    title: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    body: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
+    source_id: Mapped[Optional[uuid.UUID]] = mapped_column(
+        UUID(as_uuid=True), nullable=True
+    )
+    dedupe_key: Mapped[Optional[str]] = mapped_column(
+        String(200), nullable=True
     )
     user_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -127,9 +159,9 @@ class AlertNotification(Base):
         index=True,
         nullable=False,
     )
-    arm_count: Mapped[int] = mapped_column(
+    arm_count: Mapped[Optional[int]] = mapped_column(
         Integer,
-        nullable=False,
+        nullable=True,
     )
     channel: Mapped[str] = mapped_column(
         String(50),
@@ -158,8 +190,29 @@ class AlertNotification(Base):
 
     __table_args__ = (
         UniqueConstraint("alert_id", "arm_count", "channel", name="uq_alert_notifications_alert_arm_channel"),
+        CheckConstraint(
+            "kind IN ('price_alert','reminder','bill_due','scheduled_task')",
+            name="ck_alert_notifications_kind",
+        ),
+        CheckConstraint(
+            "(kind = 'price_alert' AND alert_id IS NOT NULL "
+            "AND arm_count IS NOT NULL) OR kind <> 'price_alert'",
+            name="ck_alert_notifications_price_alert_shape",
+        ),
+        Index(
+            "uq_alert_notifications_dedupe_key",
+            "dedupe_key",
+            unique=True,
+            postgresql_where=text("dedupe_key IS NOT NULL"),
+        ),
+        Index(
+            "ix_alert_notifications_user_created",
+            "user_id",
+            text("created_at DESC"),
+        ),
+        Index("ix_alert_notifications_created", "created_at"),
     )
 
     # Relationships
-    alert: Mapped["PriceAlert"] = relationship("PriceAlert", back_populates="notifications")
+    alert: Mapped[Optional["PriceAlert"]] = relationship("PriceAlert", back_populates="notifications")
     user: Mapped["User"] = relationship("User")
