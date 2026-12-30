@@ -2,7 +2,7 @@ import decimal
 import uuid
 from datetime import datetime
 from typing import List, Optional
-from pydantic import Field
+from pydantic import AwareDatetime, Field
 from app.schemas.common import BaseSchema
 
 
@@ -10,11 +10,11 @@ class SnapshotCreate(BaseSchema):
     retailer: str = Field(..., min_length=1, max_length=100)
     retailer_product_id: str = Field(..., min_length=1, max_length=255)
     title: str = Field(..., min_length=1, max_length=500)
-    url: Optional[str] = None
-    price: decimal.Decimal = Field(..., decimal_places=2, gt=0)
+    url: Optional[str] = Field(None, max_length=2000)
+    price: decimal.Decimal = Field(..., max_digits=12, decimal_places=2, gt=0, allow_inf_nan=False)
     availability: str = Field(..., min_length=1, max_length=50)
     document_id: Optional[str] = Field(None, max_length=255)
-    missing_fields: List[str] = Field(default_factory=list)
+    missing_fields: List[str] = Field(default_factory=list, max_length=50)
 
 
 class PriceSummary(BaseSchema):
@@ -35,9 +35,9 @@ class SnapshotResponse(BaseSchema):
 
 
 class ObservationCreate(BaseSchema):
-    price: decimal.Decimal = Field(..., decimal_places=2, gt=0)
+    price: decimal.Decimal = Field(..., max_digits=12, decimal_places=2, gt=0, allow_inf_nan=False)
     in_stock: bool
-    captured_at: Optional[datetime] = None
+    captured_at: Optional[AwareDatetime] = None
 
 
 class TriggeredAlertRead(BaseSchema):
