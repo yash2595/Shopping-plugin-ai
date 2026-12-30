@@ -1,7 +1,7 @@
 name: shopping-ai-local
 services:
   database:
-    image: postgres:17-bookworm
+    image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: shopping
       POSTGRES_DB: shopping
@@ -19,17 +19,32 @@ services:
     image: shopping-ai-local:latest
     environment: &backend-environment
       ENV: development
+      JOB_SECRET: "${JOB_SECRET:?Set JOB_SECRET to a random value of at least 32 characters}"
       DATABASE_URL: postgresql+psycopg://shopping:${SHOPPING_DB_PASSWORD}@database:5432/shopping
       DIRECT_DATABASE_URL: postgresql+psycopg://shopping:${SHOPPING_DB_PASSWORD}@database:5432/shopping
       AI_RUNTIME_ENABLED: "true"
       AI_RUNTIME_PROVIDER: mock
       AI_PROVIDER: mock
+      AI_DEMO_MODE: "true"
       RETENTION_CLEANUP_INTERVAL_SECONDS: "86400"
       AI_MUTATIONS_ENABLED: "false"
       AI_ANALYSIS_ONLY: "true"
       AUTH_MODE: anonymous
       CORS_ALLOWED_ORIGINS: '["http://localhost:5173","http://127.0.0.1:5173"]'
       AI_BROWSER_ORIGINS: '["https://www.google.com","https://demo.shop.test","https://www.amazon.in","https://amazon.in","https://www.flipkart.com","https://flipkart.com"]'
+      # Voice is opt-in and off by default (mock demo makes no speech calls).
+      # The image ships faster-whisper; weights are mounted, never downloaded.
+      # To enable: download a CTranslate2 faster-whisper model outside Git,
+      # set WHISPER_MODEL_DIR to its folder, AI_LOCAL_VOICE_ENABLED=true and
+      # INWORLD_API_KEY (Windows speech does not exist in a Linux container,
+      # so output must be Inworld here; without a key synthesize returns 503).
+      AI_LOCAL_VOICE_ENABLED: "${AI_LOCAL_VOICE_ENABLED:-false}"
+      AI_LOCAL_STT_MODEL_PATH: /models/whisper
+      AI_VOICE_OUTPUT_PROVIDER: inworld
+      INWORLD_API_KEY: "${INWORLD_API_KEY:-}"
+      INWORLD_VOICE_ID: "${INWORLD_VOICE_ID:-}"
+      INWORLD_VOICE_NAME: "${INWORLD_VOICE_NAME:-Aarav}"
+      INWORLD_MODEL_ID: "${INWORLD_MODEL_ID:-inworld-tts-2}"
     command: ["python", "-m", "alembic", "upgrade", "head"]
     depends_on:
       database:
@@ -44,6 +59,10 @@ services:
     image: shopping-ai-local:latest
     environment: *backend-environment
     ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      # Read-only faster-whisper weights (folder must contain model.bin).
+      # Empty/missing folder simply leaves transcription not-ready.
+      - ${WHISPER_MODEL_DIR:-./whisper-model}:/models/whisper:ro
     depends_on:
       migrate:
         condition: service_completed_successfully
