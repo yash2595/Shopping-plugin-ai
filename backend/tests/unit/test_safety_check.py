@@ -90,4 +90,4 @@ def test_production_refuses_default_maintenance_secret():
 
     with pytest.raises(ValidationError):
         Settings(ENV="production", JOB_SECRET="dev-job-secret-token", _env_file=None)
-    assert Settings(ENV="production", JOB_SECRET="x" * 40, _env_file=None).ENV == "production"
+    assert Settings(ENV="production", JOB_SECRET="x" * 40, DATABASE_URL="postgresql+psycopg://u:p@db:5432/saarthi", AI_PROVIDER="gemini", GEMINI_API_KEY="k", AI_RUNTIME_ENABLED=True, AI_RUNTIME_PROVIDER="local", _env_file=None).ENV == "production"
