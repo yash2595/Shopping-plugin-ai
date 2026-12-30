@@ -34,7 +34,7 @@ function harness(speakImpl?: VoiceIO['speak']) {
   return { calls, loop, states, input: () => input, finish: () => finishSpeak() }
 }
 
-test('transcript confirm bina brain ko nahi jata; sudhara hua text hi jata hai', async () => {
+test('transcript dikhta hai, sudhara hua text hi jata hai', async () => {
   const h = harness()
   try {
     h.loop.start(); h.finish(); await settle()
@@ -43,7 +43,7 @@ test('transcript confirm bina brain ko nahi jata; sudhara hua text hi jata hai',
     assert.equal(h.loop.snapshot().phase, 'confirming')
     assert.equal(h.loop.snapshot().pendingTranscript, 'Flipkart par hedphone dikhao')
     assert.match(h.loop.snapshot().message, /Maine ye suna: “Flipkart par hedphone dikhao”/)
-    assert.match(h.loop.snapshot().message, /Confirm bina aage kuch nahi bhejungi/)
+    assert.match(h.loop.snapshot().message, /3 second me apne aap aage bhej dungi/)
     // Khali sudhaar aage nahi jata, confirm card wahi rehta hai.
     h.loop.confirmTranscript('   ')
     assert.deepEqual(h.calls.turns, []); assert.equal(h.loop.snapshot().phase, 'confirming')
@@ -230,5 +230,16 @@ test('lambi baat seema: 90 second bolna, 4 second chuppi, Bol liya se khud bhejn
     assert.match(panel, /Bol liya — ab bhejo/)
     assert.match(panel, /finishListening\(\)/)
     assert.match(panel, /\/90 second/)
+  } finally { h.loop.stop(false) }
+})
+
+test('transcript 3 second baad apne aap jata hai, sudhaar par rukta hai', async () => {
+  const h = harness()
+  try {
+    h.loop.start(); h.finish(); await settle()
+    h.input().final('do hazaar ke joote', 0.95)
+    assert.deepEqual(h.calls.turns, [])
+    await new Promise((resolve) => setTimeout(resolve, 3200))
+    assert.deepEqual(h.calls.turns, ['do hazaar ke joote'])
   } finally { h.loop.stop(false) }
 })

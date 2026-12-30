@@ -91,7 +91,7 @@ class GeminiSpeechProvider:
         api_key: str,
         *,
         stt_model: str = "gemini-3.5-flash-lite",
-        tts_model: str = "gemini-2.5-flash-preview-tts",
+        tts_model: str = "gemini-3.8-flash-lite-tts",
         voice: str = "Kore",
         timeout_seconds: float = 30.0,
         client=None,
@@ -133,7 +133,9 @@ class GeminiSpeechProvider:
             await self._client.aclose()
             self._client = None
 
-    async def _generate(self, model: str, body: dict, *, limit: int, invalid_code: str) -> dict:
+    async def _generate(
+        self, model: str, body: dict, *, limit: int, invalid_code: str, url: str | None = None
+    ) -> dict:
         try:
             import httpx
         except ImportError:
@@ -146,7 +148,7 @@ class GeminiSpeechProvider:
                 follow_redirects=False,
                 timeout=self.timeout_seconds,
             )
-        url = f"{_BASE_URL}/{model}:generateContent"
+        url = url or f"{_BASE_URL}/{model}:generateContent"
         headers = {"x-goog-api-key": self._api_key.get_secret_value()}
         try:
             async with asyncio.timeout(self.timeout_seconds):
@@ -237,7 +239,11 @@ class GeminiSpeechProvider:
                     ],
                 }
             ],
-            "generationConfig": {"temperature": 0, "maxOutputTokens": 2048},
+            "generationConfig": {
+                "temperature": 0,
+                "maxOutputTokens": 1024,
+                "thinkingConfig": {"thinkingLevel": "MINIMAL"},
+            },
         }
         payload = await self._generate(
             self.stt_model,
@@ -263,11 +269,78 @@ class GeminiSpeechProvider:
         except ValidationError:
             raise ProviderError("GEMINI_STT_INVALID_OUTPUT") from None
 
+    async def _synthesize_interactions(self, text: str, *, language: str) -> AudioClip:
+        """Gemini 3.8 TTS: Interactions API (v1beta), purane preview TTS
+        se tez first-audio. Jawab ke steps me audio data dhoondho;
+        WAV aaye to waisa, raw PCM aaye to 24kHz WAV me lapeto."""
+        body = {
+            "model": self.tts_model,
+            "input": _TTS_INSTRUCTIONS[language] + text,
+            "response_format": {"type": "audio"},
+            "generation_config": {"speech_config": [{"voice": self.voice}]},
+            "store": False,
+        }
+        payload = await self._generate(
+            self.tts_model,
+            body,
+            limit=_TTS_RESPONSE_LIMIT,
+            invalid_code="GEMINI_TTS_INVALID_OUTPUT",
+            url="https://generativelanguage.googleapis.com/v1beta/interactions",
+        )
+        chunks: list[bytes] = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                kind = str(node.get("type") or "").lower()
+                data = node.get("data")
+                mime = str(node.get("mime_type") or node.get("mimeType") or "")
+                rate = re.search(r"rate=(\d+)", mime)
+                if rate and int(rate.group(1)) != _PCM_SAMPLE_RATE:
+                    raise ProviderError("GEMINI_TTS_INVALID_OUTPUT")
+                if (
+                    isinstance(data, str)
+                    and data.strip()
+                    and (kind == "audio" or mime.startswith("audio/"))
+                ):
+                    try:
+                        chunks.append(base64.b64decode("".join(data.split()), validate=True))
+                    except (binascii.Error, ValueError):
+                        raise ProviderError("GEMINI_TTS_INVALID_OUTPUT") from None
+                    return
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value)
+
+        walk(payload)
+        raw = b"".join(chunks)
+        if not raw or len(raw) > _MAX_PCM_BYTES + 44:
+            raise ProviderError("GEMINI_TTS_INVALID_OUTPUT")
+        if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
+            wav = raw
+        else:
+            if len(raw) % 2:
+                raise ProviderError("GEMINI_TTS_INVALID_OUTPUT")
+            buffer = io.BytesIO()
+            with wave.open(buffer, "wb") as out:
+                out.setnchannels(1)
+                out.setsampwidth(2)
+                out.setframerate(_PCM_SAMPLE_RATE)
+                out.writeframes(raw)
+            wav = buffer.getvalue()
+        try:
+            return AudioClip(format="wav", data=wav).copy_validated()
+        except ValidationError:
+            raise ProviderError("GEMINI_TTS_INVALID_OUTPUT") from None
+
     async def synthesize(self, text: str, *, language: str) -> AudioClip:
         if language not in _LANGUAGES:
             raise ProviderError("GEMINI_SPEECH_UNSUPPORTED_LANGUAGE")
         if not isinstance(text, str) or not text.strip() or len(text) > _MAX_TEXT_CHARS:
             raise ProviderError("GEMINI_TTS_TEXT_LIMIT")
+        if self.tts_model.startswith("gemini-3.8-") and self.tts_model.endswith("-tts"):
+            return await self._synthesize_interactions(text, language=language)
         body = {
             "contents": [{"parts": [{"text": _TTS_INSTRUCTIONS[language] + text}]}],
             "generationConfig": {

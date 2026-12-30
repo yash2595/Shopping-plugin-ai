@@ -173,7 +173,7 @@ class Settings(BaseSettings):
     # TTS NOT VERIFIED hai, naam galat ho to imaandaar 503 milega.
     GEMINI_STT_MODEL: str = Field(default="gemini-3.5-flash-lite", min_length=1, max_length=100)
     GEMINI_TTS_MODEL: str = Field(
-        default="gemini-2.5-flash-preview-tts", min_length=1, max_length=100
+        default="gemini-3.8-flash-lite-tts", min_length=1, max_length=100
     )
     GEMINI_TTS_VOICE: str = Field(default="Kore", min_length=1, max_length=100)
     # Free tier seema lagbhag 15 request/minute hai: Gemini speech

@@ -82,7 +82,7 @@ def test_constructor_galat_config_fail_hota_hai(kwargs):
 def test_defaults_interface_ke_hain():
     speech = GeminiSpeechProvider(FAKE_KEY)
     assert speech.stt_model == "gemini-3.5-flash-lite"
-    assert speech.tts_model == "gemini-2.5-flash-preview-tts"
+    assert speech.tts_model == "gemini-3.8-flash-lite-tts"
     assert speech.voice == "Kore"
     assert speech.timeout_seconds == 30.0
     assert FAKE_KEY not in repr(speech)
@@ -209,7 +209,7 @@ def test_tts_wav_header_sahi_aur_request_shape():
         return httpx.Response(200, json=audio_payload())
 
     async def scenario():
-        speech, client = provider(handler)
+        speech, client = provider(handler, tts_model="gemini-2.5-flash-preview-tts")
         async with client:
             clip = await speech.synthesize("Bhai, shoes mil gaye!", language="hi-Latn")
         assert clip.format == "wav"
@@ -430,3 +430,43 @@ def test_apna_client_trust_env_bina_redirect_bina_banta_hai(monkeypatch):
     assert seen["trust_env"] is False
     assert seen["follow_redirects"] is False
     assert seen["timeout"] == 30.0
+
+
+def test_tts_38_interactions_api_tez_raasta():
+    seen = {}
+
+    def handler(request):
+        seen["request"] = request
+        return httpx.Response(
+            200,
+            json={
+                "steps": [
+                    {
+                        "type": "model_output",
+                        "content": [
+                            {
+                                "type": "audio",
+                                "mime_type": "audio/L16;rate=24000",
+                                "data": base64.b64encode(PCM).decode("ascii"),
+                            }
+                        ],
+                    }
+                ]
+            },
+        )
+
+    async def scenario():
+        speech, client = provider(handler)
+        async with client:
+            clip = await speech.synthesize("Namaste, main Vaani hoon.", language="hi-Latn")
+        assert clip.data[:4] == b"RIFF" and len(clip.data) == 44 + len(PCM)
+        request = seen["request"]
+        assert str(request.url) == "https://generativelanguage.googleapis.com/v1beta/interactions"
+        assert FAKE_KEY not in str(request.url)
+        body = json.loads(request.content)
+        assert body["model"] == "gemini-3.8-flash-lite-tts"
+        assert body["response_format"] == {"type": "audio"}
+        assert body["generation_config"]["speech_config"] == [{"voice": "Kore"}]
+        assert body["store"] is False
+
+    asyncio.run(scenario())

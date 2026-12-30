@@ -22,6 +22,7 @@ import math
 import os
 import re
 import subprocess
+import logging
 import threading
 import time
 from functools import lru_cache
@@ -115,6 +116,7 @@ try {
 
 
 _TTS_CACHE: dict[str, bytes] = {}
+logger = logging.getLogger(__name__)
 
 
 class LocalVoice:
@@ -131,7 +133,7 @@ class LocalVoice:
         stt_provider="local",
         gemini_api_key="",
         gemini_stt_model="gemini-3.5-flash-lite",
-        gemini_tts_model="gemini-2.5-flash-preview-tts",
+        gemini_tts_model="gemini-3.8-flash-lite-tts",
         gemini_tts_voice="Kore",
         gemini_timeout_seconds=90.0,
         gemini_min_interval_seconds=0.0,
@@ -377,8 +379,10 @@ class LocalVoice:
         )
         provider = self._build_gemini_provider()
         await self._pace_gemini()
+        started = time.monotonic()
         try:
             result = await provider.transcribe(clip, language=language)
+            logger.info("voice_stt provider=gemini bytes=%s ms=%s", len(raw), round((time.monotonic()-started)*1000))
         except Exception as exc:
             if self._gemini_rate_limited(exc):
                 raise RuntimeError("GEMINI_STT_RATE_LIMITED") from None
@@ -402,7 +406,7 @@ class LocalVoice:
         if not data.text.strip():
             raise ValueError("EMPTY_SPEECH")
         cache_key = ""
-        if len(data.text) <= 120:
+        if len(data.text) <= 300:
             cache_key = hashlib.sha256(
                 f"{self.gemini_tts_model}|{self.gemini_tts_voice}|{language}|{data.text}".encode()
             ).hexdigest()
@@ -414,8 +418,10 @@ class LocalVoice:
                 )
         provider = self._build_gemini_provider()
         await self._pace_gemini()
+        started = time.monotonic()
         try:
             clip = await provider.synthesize(data.text, language=language)
+            logger.info("voice_tts provider=gemini chars=%s ms=%s", len(data.text), round((time.monotonic()-started)*1000))
         except Exception as exc:
             if self._gemini_rate_limited(exc):
                 raise RuntimeError("GEMINI_TTS_RATE_LIMITED") from None
@@ -895,7 +901,7 @@ def local_voice(
     stt_provider="local",
     gemini_api_key="",
     gemini_stt_model="gemini-3.5-flash-lite",
-    gemini_tts_model="gemini-2.5-flash-preview-tts",
+    gemini_tts_model="gemini-3.8-flash-lite-tts",
     gemini_tts_voice="Kore",
     gemini_min_interval_seconds=0.0,
     inworld_stt_model="inworld/inworld-stt-1.5",
@@ -928,11 +934,25 @@ def local_voice(
     )
 
 
+_ENGINE_CACHE: dict[tuple, LocalVoice] = {}
+
+
 def engine_from_settings(config):
     """Router aur /health dono ek hi tareeke se config pass karein,
     taaki status aur health kabhi alag kahani na sunayein. Key sirf
     engine ke andar jati hai, bahar kabhi nahi."""
-    return local_voice(
+    cache_key = (
+        config.AI_LOCAL_VOICE_ENABLED, config.AI_STT_PROVIDER,
+        config.AI_VOICE_OUTPUT_PROVIDER, config.GEMINI_STT_MODEL,
+        config.GEMINI_TTS_MODEL, config.GEMINI_TTS_VOICE,
+        config.GEMINI_SPEECH_MIN_INTERVAL_SECONDS,
+        bool(config.GEMINI_API_KEY), bool(config.INWORLD_API_KEY),
+        bool(config.ELEVENLABS_API_KEY), config.ELEVENLABS_VOICE_ID,
+    )
+    cached = _ENGINE_CACHE.get(cache_key)
+    if cached is not None:
+        return cached
+    engine = local_voice(
         config.AI_LOCAL_VOICE_ENABLED,
         config.AI_LOCAL_STT_MODEL_PATH,
         config.AI_VOICE_OUTPUT_PROVIDER,
@@ -957,3 +977,6 @@ def engine_from_settings(config):
         elevenlabs_stt_model=config.ELEVENLABS_STT_MODEL,
         elevenlabs_tts_model=config.ELEVENLABS_TTS_MODEL,
     )
+    _ENGINE_CACHE.clear()
+    _ENGINE_CACHE[cache_key] = engine
+    return engine

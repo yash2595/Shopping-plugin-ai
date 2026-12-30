@@ -210,6 +210,12 @@ export class VoiceConversation {
     void this.accept(text, this.epoch)
   }
   /** Galat suna — kuch aage nahi bheja, dobara sunta hoon. */
+  /** Sudhaar shuru ho to auto-confirm ruko — user ke haath ki baat kabhi na kate. */
+  holdTranscript() {
+    if (!this.state.enabled || this.state.phase !== 'confirming') return
+    clearTimeout(this.timer); this.timer = undefined
+    this.publish({ message: 'Theek hai, sudhar lo. “Haan, sahi hai — bhejo” dabane par hi aage bhejungi.' })
+  }
   rejectTranscript() {
     if (!this.state.enabled || this.state.phase !== 'confirming') return
     this.epoch++; this.cancel()
@@ -289,7 +295,14 @@ export class VoiceConversation {
     if (this.isEcho(text)) { this.unclear(epoch); return }
     this.unclearTurns = 0
     this.publish({ phase: 'confirming', audible: false, inputLevel: 0, transcript: text, pendingTranscript: text,
-      message: `Maine ye suna: “${text}” — sahi hai to “Haan, sahi hai” dabao. Galat hai to yahi sudhar ke bhejo, ya “Dobara bolo” dabao. Confirm bina aage kuch nahi bhejungi.` })
+      message: `Maine ye suna: “${text}” — 3 second me apne aap aage bhej dungi. Galat hai to yahi sudharo ya “Dobara bolo” dabao; kharid/payment jaisa kaam phir bhi alag se poochh kar hoga.` })
+    // Har turn par click ka tax khatm: transcript dikhta hai, sudhaar ka
+    // mauka milta hai, phir apne aap aage. Khatarnaak kaam ki asal
+    // confirmation brain/action gate par waise hi rehti hai.
+    this.timer = setTimeout(() => {
+      this.timer = undefined
+      if (this.valid(epoch) && this.state.phase === 'confirming') this.confirmTranscript()
+    }, 3000)
   }
   private unclear(epoch: number) {
     if (++this.unclearTurns >= 2) {
@@ -385,12 +398,15 @@ export function speechSegments(text: string): string[] {
   const characters = Array.from(text.trim()).slice(0, 2000)
   const segments: string[] = []
   while (characters.length) {
-    let count = Math.min(300, characters.length)
+    // Pehla tukda chhota: pehli awaaz jaldi baje, baaki bajte-bajte banein.
+    const limit = segments.length === 0 ? 90 : 300
+    let count = Math.min(limit, characters.length)
     if (characters.length > count) {
       let boundary = -1
       for (let i = 0; i < count; i++) if ('.!?।'.includes(characters[i])) boundary = i
-      if (boundary >= 120) count = boundary + 1
-      else { const space = characters.slice(0, count).lastIndexOf(' '); if (space > 120) count = space }
+      const floor = segments.length === 0 ? 25 : 120
+      if (boundary >= floor) count = boundary + 1
+      else { const space = characters.slice(0, count).lastIndexOf(' '); if (space > floor) count = space }
     }
     const segment = characters.splice(0, count).join('').trim()
     if (segment) segments.push(segment)

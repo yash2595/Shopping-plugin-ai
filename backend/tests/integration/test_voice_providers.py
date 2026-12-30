@@ -512,7 +512,7 @@ def test_voice_config_defaults_and_no_key_never_crashes_app():
     assert defaults.INWORLD_STT_MODEL == "inworld/inworld-stt-1.5"
     assert defaults.INWORLD_STT_LANGUAGE == "hi-IN"
     assert defaults.GEMINI_STT_MODEL == "gemini-3.5-flash-lite"
-    assert defaults.GEMINI_TTS_MODEL == "gemini-2.5-flash-preview-tts"
+    assert defaults.GEMINI_TTS_MODEL == "gemini-3.8-flash-lite-tts"
     assert defaults.GEMINI_TTS_VOICE == "Kore"
     assert defaults.GEMINI_MODEL == "gemini-3.5-flash-lite"
     assert defaults.GEMINI_SPEECH_MIN_INTERVAL_SECONDS == 4.0
