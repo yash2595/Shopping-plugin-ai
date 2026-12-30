@@ -3,7 +3,8 @@ from typing import Optional
 
 from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session
+from sqlalchemy.orm.attributes import set_committed_value
 
 from app.models.session import Message
 from app.models.session import Session as ChatSession
@@ -105,16 +106,40 @@ class SessionRepository:
         db: Session,
         session_id: uuid.UUID,
         user_id: uuid.UUID,
+        *,
+        message_limit: int = 0,
     ) -> Optional[ChatSession]:
-        stmt = (
-            select(ChatSession)
-            .options(selectinload(ChatSession.messages))
-            .where(
-                ChatSession.id == session_id,
-                ChatSession.user_id == user_id,
-            )
+        """Default messages load hi nahi hote (chat/context callers ko
+        chahiye hi nahi). Detail view `message_limit` de to sabse naye
+        utne messages, purane-se-naya kram me — poori history kabhi
+        ek jawab me nahi aati."""
+        stmt = select(ChatSession).where(
+            ChatSession.id == session_id,
+            ChatSession.user_id == user_id,
         )
-        return db.scalars(stmt).first()
+        session = db.scalars(stmt).first()
+        if session is None:
+            return None
+        if message_limit > 0:
+            bounded = max(1, min(message_limit, 500))
+            rows = list(
+                db.scalars(
+                    select(Message)
+                    .where(
+                        Message.session_id == session_id,
+                        Message.user_id == user_id,
+                    )
+                    .order_by(Message.created_at.desc(), Message.id.desc())
+                    .limit(bounded)
+                ).all()
+            )
+            rows.reverse()
+            # set_committed_value: delete-orphan cascade ko chhue bina
+            # sirf padhne ke liye bounded collection rakho.
+            set_committed_value(session, "messages", rows)
+        else:
+            set_committed_value(session, "messages", [])
+        return session
 
     def create_message(
         self,
