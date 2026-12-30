@@ -40,7 +40,7 @@ near_limit at 80 percent, then exhausted. These are UTC request ceilings, not bi
 currency/token metering or external alert delivery. Provider failures can still
 consume admissions. User-data erasure preserves quota counters.
 
-Latest deep audit: 738 core, 228 backend and 137 frontend tests passed (1103 total);
+Latest verification (2026-12-27): 1070 AI, 534 backend (embedded PostgreSQL, migrations sahit) and 369 frontend tests passed (1973 total);
 desktop and Chrome extension builds passed. Mobile companion/PWA, live retailer
 layout monitoring, actual provider billing alerts and deployment-specific privacy,
 backup and legal operations remain outstanding. Payments are excluded by the user's
@@ -142,11 +142,15 @@ source .venv/bin/activate
 pip install -e .[dev]
 ```
 
-For core checkpoint integration and its PostgreSQL tests, install both local
-packages from the repository root (the core remains independent of FastAPI):
+The backend declares the sibling `ai/` package as a path dependency, so
+installing the backend alone also installs `shopping_ai`. For core
+checkpoint integration work where the core itself is edited, additionally
+install it editable from the repository root (sequentially -- pip rejects an
+editable `ai/` and the backend's direct reference in a single command):
 
 ```bash
-python -m pip install -e './ai[dev]' -e './backend[dev]'
+python -m pip install -e './backend[dev]'
+python -m pip install -e './ai[dev]'
 ```
 
 ### 3. Configure Environment Variables
@@ -156,7 +160,7 @@ ENV=development
 DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5433/shopping
 DIRECT_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5433/shopping
 TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5433/shopping_test
-JOB_SECRET=dev-job-secret-token
+JOB_SECRET=
 ```
 
 ### 4. Run Migrations
@@ -670,6 +674,43 @@ Notify the user when price drops below a threshold.
 The single canonical OpenAPI 3.1 specification for all endpoints and schemas is maintained at:
 - `backend/contracts/openapi.json`
 
+Regenerate after any route/schema change (drift check exits 1):
+`python scripts/export_openapi.py` / `python scripts/export_openapi.py --check`
+
+## Unique round: review-trust, price-guardian, form saathi, study
+
+Sab authenticated, owner-scoped, bounded, per-user daily rate-limited
+(usage-counter pattern). Core modules `shopping_ai.review_trust`,
+`shopping_ai.price_guardian`, `shopping_ai.form_saathi` patle adapter
+(`app/services/unique_core_adapter.py`) se judte hain; core na ho to
+imaandaar 503, nakli result kabhi nahi. `/health` ke `unique` block me
+core/encryption haalat bina secret ke dikhti hai.
+
+- `POST /v1/unique/review-trust` — captured reviews (max 100) par trust
+  sanket; evidence PII-masked, bina saboot ke bada ilzaam nahi lagta.
+- `GET /v1/listings/{id}/price-guardian` — asal accepted price history
+  se salah + nakli-discount sanket; listing na mile to 404.
+  `POST .../price-guardian/alert` existing alert/notification system se
+  apna alert lagata hai (duplicate 409, cap 429).
+- Form saathi generic hai: `POST /v1/form-saathi/sessions` page se padhe
+  fields (label/type/required/options/help), ya template
+  (college/sarkari/general, sirf shuruaati example), ya study session ke
+  fields leta hai. Ek-ek field: Hinglish sawaal -> jawab pending ->
+  "maine suna ye, sahi hai?" masked confirmation -> haan par final,
+  na par wahi field dobara. Bina field confirmation field final kabhi
+  nahi; bina exact confirmation phrase `ready_to_submit` kabhi nahi
+  (409). Asal bahari submit backend nahi karta. Password/OTP/PIN/CVV
+  field kabhi collect nahi hota. Jawab DB me sirf AES-256-GCM
+  ciphertext + masked roop (`FORM_SAATHI_ENCRYPTION_KEY`, server .env
+  me base64 32 byte; key na ho to feature 503, galat key par app start
+  nahi hogi). Response/privacy export me sirf masked metadata;
+  account erasure aur retention cleanup form/study rows mitate hain.
+- `POST /v1/unique/study-sessions` — nayi cheez/page ka varnan ->
+  masked study record + labelled rules plan (`rules_fallback`,
+  `model_trained=false` hamesha), owner-scoped, consent ho to yaad se
+  juda; `POST .../feedback` existing feedback system me jata hai.
+  Form study ke fields se chal sakta hai.
+
 ## AI continuation: security and durable state
 
 Reviewed base: `23bb0ad` on `main`. The October 19 handoff describes the earlier
@@ -769,7 +810,8 @@ client contract without replacing the browser team's interface or executor.
 Install both packages from the repository root:
 
 ```sh
-python -m pip install -e './ai[dev,chat,speech]' -e './backend[dev]'
+python -m pip install -e './backend[dev]'
+python -m pip install -e './ai[dev,chat,speech]'
 ```
 
 Configure `backend/.env` using the existing example, with a local PostgreSQL database
@@ -777,8 +819,9 @@ in `DATABASE_URL` and a direct migration connection in `DIRECT_DATABASE_URL`.
 Use a distinct disposable `*_test` database for tests. No paid provider is needed:
 `AI_RUNTIME_ENABLED=true`, `AI_RUNTIME_PROVIDER=mock`, and blank speech endpoints
 select offline text decisions with no external model/audio calls. The optional
-feature defaults off when no `.env` is used, preserving standalone backend imports
-without the local core package. The checked-in example enables it explicitly.
+feature defaults off when no `.env` is used. The checked-in example enables
+it explicitly, and installing the backend pulls in the local core package
+through its declared path dependency.
 
 From `backend/`:
 
@@ -1005,9 +1048,14 @@ dropped Linux capabilities and no new privileges. The build context excludes
 environment files, Git data and frontend build/dependency trees.
 
 This Compose file is deliberately a **local mock demo**: development environment,
-anonymous auth, no speech/model network calls, no enabled store mutations. It does
-not load backend `.env` or activate a paid provider. Use the native configuration
-instructions above when preparing a separately reviewed live deployment.
+anonymous auth, no speech/model network calls by default, no enabled store
+mutations. It does not load backend `.env` or activate a paid provider. The
+image does ship faster-whisper (the backend `[voice]` extra); voice stays off
+until `AI_LOCAL_VOICE_ENABLED=true`, `WHISPER_MODEL_DIR` points at a downloaded
+CTranslate2 model folder (mounted read-only at `/models/whisper`) and
+`INWORLD_API_KEY` is set, because Windows speech does not exist in a Linux
+container. Use the native configuration instructions above when preparing a
+separately reviewed live deployment.
 Stop with `docker compose down`; the database volume is retained. Never remove the
 volume to resolve a routine application error. `SHOPPING_DB_PASSWORD` is required
 for configuration and must match the existing volume after its first initialization.
