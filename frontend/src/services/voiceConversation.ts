@@ -478,7 +478,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       cancelActiveSpeak?.(); cancelActiveSpeak = null
       const ctx = getContext()
       let cancelled = false, source: AudioBufferSourceNode | null = null
-      const cancel = () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancel) cancelActiveSpeak = null }
+      const cancel = () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.speechSynthesis?.cancel(); host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancel) cancelActiveSpeak = null }
       cancelActiveSpeak = cancel
       void (async () => {
         const status = await voiceStatus()
@@ -518,7 +518,31 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         }
         if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
         done()
-      })().catch((reason) => { if (cancelActiveSpeak === cancel) cancelActiveSpeak = null; if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error(failure(reason)) } })
+      })().catch((reason) => {
+        if (cancelled) return
+        // Server TTS rate-limit/fail ho jaye (live 429 pakda gaya tha)
+        // to jawab awaaz ke bina na rahe: browser ki local awaaz se
+        // wahi text bolo. Ye fallback hai, server awaaz ka daava nahi.
+        const synth = host.speechSynthesis
+        const Utterance = (host as unknown as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance
+        if (synth && Utterance) {
+          try {
+            const utterance = new Utterance(text)
+            const voices = synth.getVoices()
+            const voice = voices.find((item) => item.lang.startsWith('hi')) || voices.find((item) => item.lang.startsWith('en')) || voices[0]
+            if (voice) { utterance.voice = voice; utterance.lang = voice.lang } else utterance.lang = 'hi-IN'
+            utterance.onstart = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(true); started?.() } }
+            utterance.onend = () => { if (cancelActiveSpeak === cancel) cancelActiveSpeak = null; host.electronAPI?.setOrbSpeaking(false); if (!cancelled) done() }
+            utterance.onerror = () => { if (cancelActiveSpeak === cancel) cancelActiveSpeak = null; host.electronAPI?.setOrbSpeaking(false); if (!cancelled) error(failure(reason)) }
+            const cancelSynth = () => { cancelled = true; synth.cancel(); host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancelSynth) cancelActiveSpeak = null }
+            cancelActiveSpeak = cancelSynth
+            synth.cancel(); synth.speak(utterance)
+            return
+          } catch { /* neeche imaandaar error jayega */ }
+        }
+        if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
+        host.electronAPI?.setOrbSpeaking(false); error(failure(reason))
+      })
       return cancel
     },
     listen(callbacks) {
@@ -527,12 +551,18 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       let timer: ReturnType<typeof setInterval> | undefined
       const chunks: Blob[] = []
       let bytes = 0, speechAt = 0, lastSpeech = 0, totalAt = 0, voicedFrames = 0, peakRms = 0
+      let micContext: AudioContext | null = null
       const cleanup = () => { clearInterval(timer); timer = undefined; input?.disconnect(); input = null; analyser?.disconnect(); analyser = null; stream?.getTracks().forEach((track) => track.stop()); stream = null }
       const stop = () => { if (recorder?.state === 'recording') recorder.stop() }
       // Status saath-saath jaancho, par recording uska intezaar na kare:
       // server jag raha ho to us beech boli baat kho jaati thi. Status
       // taiyaar na nikle to clip bhejne se pehle saaf error milega.
       const statusPromise = voiceStatus()
+      // AudioContext click wale pal me hi banao/resume karo. Pehle ye
+      // getUserMedia ke baad banta tha — permission prompt ke baad
+      // user-gesture khatm, context suspended, analyser hamesha zero,
+      // aur boli hui baat "khamoshi" samajh kar phenk di jaati thi.
+      try { getContext() } catch { /* asal wajah neeche mic flow me milegi */ }
       void (async () => {
         // noiseSuppression band: Chrome ka NS dheere/door ki awaaz ko
         // shor samajh ke dabaa deta tha, phir VAD aur STT dono ko dabii
@@ -545,7 +575,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         stream = micStream
         if (cancelled) { cleanup(); return }
         callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
-        const ctx = getContext(); await ctx.resume().catch(() => {})
+        const ctx = getContext(); micContext = ctx; await ctx.resume().catch(() => {})
         input = ctx.createMediaStreamSource(micStream); analyser = ctx.createAnalyser(); analyser.fftSize = 1024; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
         const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
@@ -560,7 +590,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           // (peak gate) to faisla STT karega — recording phenkna band.
           // Pehle dheere bolne wale ki poori baat yahin discard ho
           // jaati thi aur user ko wajah bhi nahi milti thi.
-          if (!speechAt && !finishRequested && peakRms <= 0.0012) { if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return }
+          // peakRms bilkul 0 = analyser mara hua tha (suspended context),
+          // khamoshi ka saboot nahi — clip STT ko jayega, faisla wahi
+          // karega. Asli khamoshi me mic ka noise floor 0 se upar hota hai.
+          if (!speechAt && !finishRequested && peakRms <= 0.0012 && !(peakRms === 0 && micContext?.state !== 'running')) { if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return }
           callbacks.processing?.()
           const clip = new Blob(chunks, { type: mimeType })
           void (async () => {
@@ -594,7 +627,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           callbacks.listeningProgress?.(Math.floor(((speechAt || totalAt) ? now - (speechAt || totalAt) : 0) / 1000), Boolean(speechAt))
           const silenceDone = speechAt && now - lastSpeech > VOICE_CAPTURE_LIMITS.silenceMs && now - speechAt > 500
           const speechDone = speechAt && now - speechAt > VOICE_CAPTURE_LIMITS.maxSpeechMs
-          const waitDone = !speechAt && now - totalAt > VOICE_CAPTURE_LIMITS.maxWaitMs
+          // Analyser mara ho (peak bilkul 0) to 20s wait par mat kaato —
+          // user bol raha ho sakta hai, VAD use dekh hi nahi pa raha.
+          // "Bol liya" ya kul seema par clip STT ko jayega.
+          const waitDone = !speechAt && !(peakRms === 0 && micContext?.state !== 'running') && now - totalAt > VOICE_CAPTURE_LIMITS.maxWaitMs
           if (silenceDone || speechDone || waitDone || now - totalAt > VOICE_CAPTURE_LIMITS.maxTotalMs) stop()
         }, 30)
       })().catch(async (reason) => {

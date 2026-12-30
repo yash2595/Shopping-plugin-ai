@@ -244,3 +244,67 @@ test('transcript 3 second baad apne aap jata hai, sudhaar par rukta hai', async 
     assert.deepEqual(h.calls.turns, ['do hazaar ke joote'])
   } finally { h.loop.stop(false) }
 })
+
+test('analyser zero (suspended context) par recording phenki nahi jati, STT ko jati hai', async () => {
+  let transcribed = 0
+  class Engine {
+    state = 'suspended'; destination = {}
+    resume() { return Promise.resolve() }
+    close() { this.state = 'closed'; return Promise.resolve() }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} } }
+    createAnalyser() {
+      return { fftSize: 1024, connect() {}, disconnect() {},
+        getFloatTimeDomainData(samples: Float32Array) { samples.fill(0) } }
+    }
+  }
+  class Recorder {
+    static isTypeSupported() { return true }
+    state = 'inactive'; ondataavailable: ((e: { data: Blob }) => void) | null = null
+    onstop: (() => void) | null = null; onerror: (() => void) | null = null
+    start() { this.state = 'recording'; this.ondataavailable?.({ data: new Blob(['awaaz'], { type: 'audio/webm' }) }) }
+    stop() { this.state = 'inactive'; this.onstop?.() }
+  }
+  const track = { label: 'Test Mic', stop() {} }
+  const host = {
+    AudioContext: Engine, MediaRecorder: Recorder,
+    navigator: { mediaDevices: { getUserMedia: async () => ({ getAudioTracks: () => [track], getTracks: () => [track] }) } },
+  } as unknown as Window
+  const io = createLocalVoiceIO({
+    getLocalVoiceStatus: async () => ({ enabled: true, transcription_ready: true, playback_ready: true, stt_provider: 'gemini', output_provider: 'gemini' }),
+    synthesizeLocalSpeech: async () => { throw new Error('nahi bulana tha') },
+    transcribeLocalAudio: async () => { transcribed++; return { text: 'do hazaar ke joote', confidence: 0.9 } },
+  }, host)
+  const result = await new Promise<string>((resolve) => {
+    const handle = io.listen({
+      partial() {}, final: (text) => resolve(`final:${text}`),
+      error: (message) => resolve(`error:${message}`), end: () => resolve('end'),
+      quiet: () => resolve('quiet'),
+    })
+    setTimeout(() => handle.finish?.(), 120)
+  })
+  assert.equal(result, 'final:do hazaar ke joote')
+  assert.equal(transcribed, 1)
+  io.dispose?.()
+})
+
+test('server TTS rate-limit par browser local awaaz fallback bolti hai', async () => {
+  let spoken = ''
+  class Engine { state = 'running'; resume() { return Promise.resolve() } close() { this.state = 'closed'; return Promise.resolve() } }
+  class Utterance { voice: unknown = null; lang = ''; text: string; onstart: (() => void) | null = null; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(text: string) { this.text = text } }
+  const host = {
+    AudioContext: Engine, SpeechSynthesisUtterance: Utterance,
+    speechSynthesis: {
+      getVoices: () => [{ lang: 'hi-IN', localService: true }],
+      cancel() {}, speak(u: Utterance) { spoken = u.text; u.onstart?.(); u.onend?.() },
+    },
+  } as unknown as Window
+  const io = createLocalVoiceIO({
+    getLocalVoiceStatus: async () => ({ enabled: true, transcription_ready: true, playback_ready: true, stt_provider: 'gemini', output_provider: 'gemini' }),
+    synthesizeLocalSpeech: async () => { throw Object.assign(new Error('rate'), { code: 'GEMINI_TTS_RATE_LIMITED' }) },
+    transcribeLocalAudio: async () => ({ text: 'x', confidence: 0.9 }),
+  }, host)
+  const result = await new Promise<string>((resolve) => io.speak('Jawab suno', () => resolve('done'), resolve))
+  assert.equal(result, 'done')
+  assert.equal(spoken, 'Jawab suno')
+  io.dispose?.()
+})
