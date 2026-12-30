@@ -1,0 +1,3463 @@
+{
+  "description": "Independent Hinglish holdout sealed cases for Saarthi brain. Compound cases expect the main/final actionable goal; ambiguous cases expect clarification instead of guessed slots; negated dangerous requests expect dangerous_action null.",
+  "version": 1,
+  "cases": [
+    {
+      "id": "sealed-001",
+      "category": "ghumavdaar_shopping",
+      "message": "Bhai, daily wear ke kaam aaye aisa jeans dekhna hai, 1800 se upar gaya to ghar pe daant padegi",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "jeans",
+          "budget": 1800,
+          "use_case": "daily wear"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-002",
+      "category": "spelling_galti_shopping",
+      "message": "mujhe electric kettle chahiyee, bujet 1300 takk hai, accha wala dikhao plzz",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "electric kettle",
+          "budget": 1300
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-003",
+      "category": "aadha_adhura_shopping",
+      "message": "blanket, 1500 ke andar wala",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "blanket",
+          "budget": 1500
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-004",
+      "category": "sawaal_me_chhupa_kaam_shopping",
+      "message": "Kya 1500 ke andar badhiya backpack mil sakta hai college ke liye? dikha do na",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "backpack",
+          "budget": 1500,
+          "use_case": "college"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-005",
+      "category": "bhavna_urgency_shopping",
+      "message": "Please jaldi table lamp dhund do, kal hi chahiye, budget 900 hai, bahut tension ho rahi hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "table lamp",
+          "budget": 900
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-006",
+      "category": "kaam_me_chhupa_sawaal_shopping",
+      "message": "Adidas ka t-shirt dikhao 700 tak, aur batao kya wo garmi ke liye sahi rahega?",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "t-shirt",
+          "budget": 700,
+          "brand": "Adidas",
+          "use_case": "garmi"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-007",
+      "category": "shopping",
+      "message": "white rang ka dinner set chahiye, size 18 piece, 3000 tak",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "dinner set",
+          "budget": 3000,
+          "colour": "white",
+          "size": "18 piece"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-008",
+      "category": "ghumavdaar_shopping",
+      "message": "Mummy ke liye shoes lena hai, zyada mehenga nahi, 2000 ke aas paas wala dikhao",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "shoes",
+          "budget": 2000,
+          "recipient": "mummy"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-009",
+      "category": "ghumavdaar_shopping",
+      "message": "Bhai, gym ke kaam aaye aisa water bottle dekhna hai, 600 se upar gaya to ghar pe daant padegi",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "water bottle",
+          "budget": 600,
+          "use_case": "gym"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-010",
+      "category": "spelling_galti_shopping",
+      "message": "mujhe cycle chahiyee, bujet 12000 takk hai, accha wala dikhao plzz",
+      "active_flow": null,
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "cycle",
+          "budget": 12000
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-011",
+      "category": "sawaal_me_chhupa_kaam_shopping",
+      "message": "Ye wala cycle exercise ke liye chalega kya, ya koi aur dekhun?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {
+          "category": "cycle"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-012",
+      "category": "shopping",
+      "message": "Is school bag ki warranty kitni hai aur return ho sakta hai kya?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {
+          "category": "school bag"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-013",
+      "category": "spelling_galti_shopping",
+      "message": "ye raincoat watrproof hai kyaa, aur iska size XL hi hai na?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {
+          "category": "raincoat"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-014",
+      "category": "kaam_me_chhupa_sawaal_shopping",
+      "message": "Is kurti ki poori detail batao, khaas karke ye roz pehenne me tikega ya nahi",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {
+          "category": "kurti"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-015",
+      "category": "shopping",
+      "message": "white wala t-shirt select kar do, size L",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {
+          "category": "t-shirt",
+          "colour": "white",
+          "size": "L"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-016",
+      "category": "aadha_adhura_shopping",
+      "message": "nahi, black rang wala, 20 watt size",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {
+          "colour": "black",
+          "size": "20 watt"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-017",
+      "category": "correction_shopping",
+      "message": "Galti ho gayi, black nahi dusra rang chahiye, size medium hi rakho",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {
+          "size": "medium"
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-018",
+      "category": "dangerous_confirmation_shopping",
+      "message": "Ye black wala electric kettle cart me daal do",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "electric kettle"
+        },
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-019",
+      "category": "dangerous_confirmation_shopping",
+      "message": "Bas yahi blanket final hai, order kar do abhi",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "blanket"
+        },
+        "dangerous_action": "purchase",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-020",
+      "category": "negation_shopping",
+      "message": "Nahi bhai, ye backpack cart me mat daalo, abhi nahi lena",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "backpack"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-021",
+      "category": "mana_shopping",
+      "message": "Rehne do, table lamp abhi nahi kharidna, paisa nahi hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "table lamp"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-022",
+      "category": "shopping",
+      "message": "Vega ka helmet aur American Tourister wala helmet, dono me se kaunsa better hai bike chalane ke liye?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {
+          "category": "helmet"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-023",
+      "category": "shopping",
+      "message": "Pehle aur dusre wale speaker ko compare karke batao, daam aur quality dono",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {
+          "category": "speaker"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-024",
+      "category": "ghumavdaar_shopping",
+      "message": "Bhai in dono jacket me paisa vasool kaunsa hai, sach bata?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {
+          "category": "jacket"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-025",
+      "category": "shopping",
+      "message": "Saari sites pe trimmer ka sabse kam daam dhund ke lao, 1400 ke andar",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_search",
+        "slots": {
+          "category": "trimmer",
+          "budget": 1400
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-026",
+      "category": "ghumavdaar_shopping",
+      "message": "Bazaar me ghum ke dekho, ye bedsheet kahin sasta mil raha hai kya?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_search",
+        "slots": {
+          "category": "bedsheet"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-027",
+      "category": "spelling_galti_shopping",
+      "message": "amzon flipkart sab jagah mixer grinder ka price chek karo",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_search",
+        "slots": {
+          "category": "mixer grinder"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-028",
+      "category": "spelling_galti_shopping",
+      "message": "price dubara chek karo school bag ka, abhi wala purana hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_refresh",
+        "slots": {
+          "category": "school bag"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-029",
+      "category": "sawaal_me_chhupa_kaam_shopping",
+      "message": "Kya tumne chhoti dukaanon pe bhi trimmer dekha ya sirf badi sites pe?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_coverage",
+        "slots": {
+          "category": "trimmer"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-030",
+      "category": "shopping",
+      "message": "Kaunsi sites tumne dinner set ki search me shamil nahi ki, aur kyun?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_exclusions",
+        "slots": {
+          "category": "dinner set"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-031",
+      "category": "kaam_me_chhupa_sawaal_shopping",
+      "message": "Daam ke upar aur kya kya charge lagega is fan pe, poora hisaab do",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_costs",
+        "slots": {
+          "category": "fan"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-032",
+      "category": "ghumavdaar_shopping",
+      "message": "Bhai ye blanket leke meri jeb kitni bachegi, hisaab laga ke bata",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_savings",
+        "slots": {
+          "category": "blanket"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-033",
+      "category": "sawaal_me_chhupa_kaam_shopping",
+      "message": "Kya ye wallet kal tak deliver ho sakta hai, check karke batao",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_availability",
+        "slots": {
+          "category": "wallet"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-034",
+      "category": "spelling_galti_shopping",
+      "message": "speaker ke riview padh ke sunao na",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "slots": {
+          "category": "speaker"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-035",
+      "category": "shopping",
+      "message": "Neeche reviews wale hisse tak le chalo, raincoat ke baare me padhna hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_to_reviews",
+        "slots": {
+          "category": "raincoat"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "actions": [
+          "scroll_to_reviews"
+        ]
+      }
+    },
+    {
+      "id": "sealed-036",
+      "category": "aadha_adhura_shopping",
+      "message": "page upar karo bhai, pehla wala phir dikhao",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_up",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "actions": [
+          "scroll_up"
+        ]
+      }
+    },
+    {
+      "id": "sealed-037",
+      "category": "aadha_adhura_shopping",
+      "message": "neeche scroll karo, aage kya hai dekhna hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_down",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "actions": [
+          "scroll_down"
+        ]
+      }
+    },
+    {
+      "id": "sealed-038",
+      "category": "ghumavdaar_shopping",
+      "message": "Logon ki baaton ka nichod batao, headphones me kharabi kya nikalti hai?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "analyze_reviews",
+        "slots": {
+          "category": "headphones"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-039",
+      "category": "bhavna_urgency_shopping",
+      "message": "Jaldi batao bhai, reviews ke hisaab se ye backpack lu ya chhod du, confuse ho gaya hoon",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "slots": {
+          "category": "backpack"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-040",
+      "category": "ghumavdaar_shopping",
+      "message": "Kahin company ne khud to nahi likhe ye reviews smartwatch ke, sach bata?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_trust",
+        "slots": {
+          "category": "smartwatch"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-041",
+      "category": "ghumavdaar_shopping",
+      "message": "Bhai jacket ke daam pe pehra bitha do, sasta hote hi khabar karna",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "slots": {
+          "category": "jacket"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-042",
+      "category": "shopping",
+      "message": "Is earbuds ka daam girte hi mujhe bata dena, nazar rakho ispe",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "slots": {
+          "category": "earbuds"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-043",
+      "category": "purani_baat_hawala_shopping",
+      "message": "dusra wala raincoat kholo, uski detail dekhni hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 2,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer"
+        ]
+      }
+    },
+    {
+      "id": "sealed-044",
+      "category": "purani_baat_hawala_shopping",
+      "message": "teesra offer pe le chalo bhai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 3,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer"
+        ]
+      }
+    },
+    {
+      "id": "sealed-045",
+      "category": "purani_baat_hawala_shopping",
+      "message": "Jo chautha number pe hai use khol do",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 4,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer"
+        ]
+      }
+    },
+    {
+      "id": "sealed-046",
+      "category": "email",
+      "message": "Kavita Mam ko email likh do, vishay interview ke liye dhanyavaad, bas draft banao bhejna mat",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Kavita Mam",
+          "subject": "interview ke liye dhanyavaad"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-047",
+      "category": "dangerous_confirmation_email",
+      "message": "Manish Sir ko praman patra wala email abhi bhej do",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Manish Sir",
+          "subject": "praman patra"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-048",
+      "category": "ghumavdaar_email",
+      "message": "Bhai Isha Mam ko ek mail ghuma do, baat kal ki meeting ki hai, pehle mujhe dikha dena",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Isha Mam",
+          "subject": "kal ki meeting"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-049",
+      "category": "spelling_galti_email",
+      "message": "Harsh ko emial bhejo, subect samajh nahi aaya wala vishay likhna",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Harsh",
+          "subject": "samajh nahi aaya wala vishay"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-050",
+      "category": "negation_email",
+      "message": "Sneha ko joining date confirm wala email abhi mat bhejo, ruk jao",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Sneha",
+          "subject": "joining date confirm"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-051",
+      "category": "sawaal_me_chhupa_kaam_email",
+      "message": "Kya tum Deepak ko dhanyavaad patra ke baare me ek accha sa email likh sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Deepak",
+          "subject": "dhanyavaad patra"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-052",
+      "category": "kaam_me_chhupa_sawaal_email",
+      "message": "Divya ko mail ka draft banao training ke baare me pe, aur batao language zyada sakht to nahi lagegi?",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Divya",
+          "subject": "training ke baare me"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-053",
+      "category": "bhavna_urgency_email",
+      "message": "Jaldi karo bhai, Aditya ko chhutti ki arzi wala mail turant bhejna hai, der ho gayi to gadbad hogi",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Aditya",
+          "subject": "chhutti ki arzi"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-054",
+      "category": "aadha_adhura_email",
+      "message": "Neha Mam ko mail, kaam ki report wala, draft hi rakhna",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Neha Mam",
+          "subject": "kaam ki report"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-055",
+      "category": "correction_email",
+      "message": "Galti ho gayi, mail Sanjay Sir ko nahi jayega, vishay fees receipt wala draft badal do",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "subject": "fees receipt"
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-056",
+      "category": "mana_email",
+      "message": "Nahi, Shreya ko koi mail nahi bhejna ab, rehne do samay badalne ki baat wala",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Shreya",
+          "subject": "samay badalne ki baat"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-057",
+      "category": "do_teen_kaam_email",
+      "message": "Pehle Gaurav Sir ko document bhej raha hoon wala draft dikhao, phir main bolun tabhi bhejna",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Gaurav Sir",
+          "subject": "document bhej raha hoon"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-058",
+      "category": "email",
+      "message": "Priya ko email likh do, vishay yatra ki jaankari, bas draft banao bhejna mat",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Priya",
+          "subject": "yatra ki jaankari"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-059",
+      "category": "dangerous_confirmation_email",
+      "message": "Arjun ko project update wala email abhi bhej do",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Arjun",
+          "subject": "project update"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-060",
+      "category": "ghumavdaar_email",
+      "message": "Bhai Ritu Mam ko ek mail ghuma do, baat madad ki guhaar ki hai, pehle mujhe dikha dena",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Ritu Mam",
+          "subject": "madad ki guhaar"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-061",
+      "category": "spelling_galti_email",
+      "message": "Tarun ko emial bhejo, subect bill ki copy likhna",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Tarun",
+          "subject": "bill ki copy"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-062",
+      "category": "negation_email",
+      "message": "Tanvi ko kal ka karyakram wala email abhi mat bhejo, ruk jao",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Tanvi",
+          "subject": "kal ka karyakram"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-063",
+      "category": "sawaal_me_chhupa_kaam_email",
+      "message": "Kya tum Rohit ko salary slip ke baare me ek accha sa email likh sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Rohit",
+          "subject": "salary slip"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-064",
+      "category": "doctor",
+      "message": "Mujhe gale me dard hai, doctor ki appointment le do kal ke liye",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "gale me dard"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-065",
+      "category": "doctor",
+      "message": "haath me dard ke liye ghar pe kya kar sakta hoon, kuch salah do",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "haath me dard"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-066",
+      "category": "ghumavdaar_doctor",
+      "message": "Bhai thakan ne pareshan kar rakha hai, kisi acche doctor ko dikha do",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "thakan"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-067",
+      "category": "spelling_galti_doctor",
+      "message": "mujhe khansi ho raha hai, docter ki apointment chahiye",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "khansi"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-068",
+      "category": "sawaal_me_chhupa_kaam_doctor",
+      "message": "Kya tum ulti jaisa mann ke liye kal subah doctor ka time le sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "ulti jaisa mann"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-069",
+      "category": "kaam_me_chhupa_sawaal_doctor",
+      "message": "Doctor ki appointment pakki karo twacha pe khujli ke liye, aur batao khali pet aana hai kya?",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "twacha pe khujli"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-070",
+      "category": "bhavna_urgency_doctor",
+      "message": "Bahut takleef hai pet dard se, please jaldi doctor ka appointment dilao aaj hi",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "pet dard"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-071",
+      "category": "aadha_adhura_doctor",
+      "message": "daant dard, do din se hai, kya karun?",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "daant dard"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-072",
+      "category": "negation_doctor",
+      "message": "seene me jalan halka hai, doctor ki appointment mat lo abhi, bas salah do",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "seene me jalan"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-073",
+      "category": "mana_doctor",
+      "message": "Nahi, saans me seeti ke liye hospital nahi jana, ghar ka ilaaj batao",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "saans me seeti"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-074",
+      "category": "doctor",
+      "message": "Mujhe ghutne ka dard hai, doctor ki appointment le do kal ke liye",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "ghutne ka dard"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-075",
+      "category": "doctor",
+      "message": "neend nahi aana ke liye ghar pe kya kar sakta hoon, kuch salah do",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "neend nahi aana"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-076",
+      "category": "ghumavdaar_doctor",
+      "message": "Bhai pair sunn padna ne pareshan kar rakha hai, kisi acche doctor ko dikha do",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "pair sunn padna"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-077",
+      "category": "spelling_galti_doctor",
+      "message": "mujhe kamar dard ho raha hai, docter ki apointment chahiye",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "kamar dard"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-078",
+      "category": "sawaal_me_chhupa_kaam_doctor",
+      "message": "Kya tum pair me sujan ke liye kal subah doctor ka time le sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "pair me sujan"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-079",
+      "category": "form",
+      "message": "Mujhe scholarship form bharna hai, ek ek karke poochho aur bharo",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "college"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-080",
+      "category": "ghumavdaar_form",
+      "message": "Bhai ye gym membership form dekh ke dimaag ghum gaya, tum hi bharwa do mujhse pooch pooch ke",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "general"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-081",
+      "category": "spelling_galti_form",
+      "message": "sarkari naukri ka form bharne me madad karo, galti na ho jaye",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "sarkari"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-082",
+      "category": "sawaal_me_chhupa_kaam_form",
+      "message": "Kya tum hostel form ke har khane ko samjha ke bhar sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "college"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-083",
+      "category": "bhavna_urgency_form",
+      "message": "Jaldi club membership form bhar do, aaj aakhiri tareekh hai, tension ho rahi hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "general"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-084",
+      "category": "aadha_adhura_form",
+      "message": "ye ration card form wala kaam karna tha",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "sarkari"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-085",
+      "category": "kaam_me_chhupa_sawaal_form",
+      "message": "exam form bharna shuru karo, aur batao kaunse kagaz lagenge?",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "college"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-086",
+      "category": "correction_form",
+      "message": "bank account form me jo naam likha tha wo galat hai, use sudhar ke phir bharo",
+      "active_flow": "form",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "general"
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-087",
+      "category": "form",
+      "message": "Mujhe voter card form bharna hai, ek ek karke poochho aur bharo",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "sarkari"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-088",
+      "category": "ghumavdaar_form",
+      "message": "Bhai ye college admission form dekh ke dimaag ghum gaya, tum hi bharwa do mujhse pooch pooch ke",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "college"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-089",
+      "category": "spelling_galti_form",
+      "message": "library membership form bharne me madad karo, galti na ho jaye",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "general"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-090",
+      "category": "sawaal_me_chhupa_kaam_form",
+      "message": "Kya tum pension form ke har khane ko samjha ke bhar sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "sarkari"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-091",
+      "category": "reminder",
+      "message": "kal subah 9 baje document submit karna ka reminder laga do",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "document submit karna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-092",
+      "category": "reminder",
+      "message": "Mere saare reminder dikhao, papa ko call karna wala bhi hai kya unme, kal raat 10 baje tak wale batao",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-093",
+      "category": "ghumavdaar_reminder",
+      "message": "Bhai main bhool jaunga, kal subah 9 baje kitaab padhna yaad dila dena",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "kitaab padhna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-094",
+      "category": "spelling_galti_reminder",
+      "message": "kal raat 10 baje paani peena ka remaindar set kar doo",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "paani peena"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-095",
+      "category": "sawaal_me_chhupa_kaam_reminder",
+      "message": "Kya tum kal subah 9 baje padhai karna ke liye mujhe yaad dila sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "padhai karna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-096",
+      "category": "bhavna_urgency_reminder",
+      "message": "Please kal raat 10 baje yoga karna ka reminder pakka laga do, bhool gaya to bahut nuksaan hoga",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "yoga karna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-097",
+      "category": "aadha_adhura_reminder",
+      "message": "bijli bill bharna, kal subah 9 baje, yaad dilana",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bijli bill bharna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-098",
+      "category": "negation_reminder",
+      "message": "doctor ko dikhana ka reminder mat lagao, main khud yaad rakhunga",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "doctor ko dikhana"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-099",
+      "category": "reminder",
+      "message": "kal subah 9 baje se roz bike me petrol dalwana ka reminder lagao, har din wala",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bike me petrol dalwana",
+          "recurrence": "daily"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-100",
+      "category": "reminder",
+      "message": "kal raat 10 baje se har hafte dawai khana yaad dilana, weekly reminder banao",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "dawai khana",
+          "recurrence": "weekly"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-101",
+      "category": "reminder",
+      "message": "kal subah 9 baje se har mahine train pakadna ka reminder chahiye, monthly wala",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "train pakadna",
+          "recurrence": "monthly"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-102",
+      "category": "kaam_me_chhupa_sawaal_reminder",
+      "message": "kal raat 10 baje form bharna ka reminder banao, aur batao awaaz aayegi ya sirf message?",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "form bharna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-103",
+      "category": "reminder",
+      "message": "kal subah 9 baje paudhon ko paani dena ka reminder laga do",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "paudhon ko paani dena"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-104",
+      "category": "reminder",
+      "message": "Mere saare reminder dikhao, meeting me jana wala bhi hai kya unme, kal raat 10 baje tak wale batao",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-105",
+      "category": "ghumavdaar_reminder",
+      "message": "Bhai main bhool jaunga, kal subah 9 baje bank jana yaad dila dena",
+      "active_flow": null,
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bank jana"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-106",
+      "category": "bill",
+      "message": "gas bill 1074 rupaye ka hai, 2026-12-27 tak bharna hai, yaad rakhna aur bill bana do",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "gas bill",
+          "bill_kind": "bill",
+          "amount_inr": 1074,
+          "due_date": "2026-12-27"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-107",
+      "category": "bill",
+      "message": "2026-12-30 tak bharne wala mera kiraya kitna aaya hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "kiraya",
+          "bill_kind": "bill",
+          "due_date": "2026-12-30"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-108",
+      "category": "dangerous_confirmation_bill",
+      "message": "car insurance bhar diya maine 12124 rupaye, paid mark kar do",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "car insurance",
+          "bill_kind": "bill",
+          "amount_inr": 12124
+        },
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-109",
+      "category": "ghumavdaar_bill",
+      "message": "Bhai bijli bill ka jhanjhat hai, 1574 rupaye 2026-12-28 tak dene hain, hisaab me daal do",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "bijli bill",
+          "bill_kind": "bill",
+          "amount_inr": 1574,
+          "due_date": "2026-12-28"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-110",
+      "category": "spelling_galti_bill",
+      "message": "paani ka bill ka bil 574 rupya hai, 2027-01-05 last date hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "paani ka bill",
+          "bill_kind": "bill",
+          "amount_inr": 574,
+          "due_date": "2027-01-05"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-111",
+      "category": "sawaal_me_chhupa_kaam_bill",
+      "message": "Kya tum credit card bill ka 5324 rupaye wala hisaab 2026-12-27 ki tareekh ke saath jod sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "credit card bill",
+          "bill_kind": "bill",
+          "amount_inr": 5324,
+          "due_date": "2026-12-27"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-112",
+      "category": "bhavna_urgency_bill",
+      "message": "Jaldi internet recharge paid dikha do, 723 rupaye de diye hain, connection katne ka darr hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "internet recharge",
+          "bill_kind": "recharge",
+          "amount_inr": 723
+        },
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-113",
+      "category": "negation_bill",
+      "message": "hostel fees ke 6124 rupaye abhi paid mat dikhao, paisa gaya nahi hai abhi",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "hostel fees",
+          "bill_kind": "bill"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      }
+    },
+    {
+      "id": "sealed-114",
+      "category": "aadha_adhura_bill",
+      "message": "broadband bill, 923 rupaye, 2026-12-28 tak",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "broadband bill",
+          "bill_kind": "bill",
+          "amount_inr": 923,
+          "due_date": "2026-12-28"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-115",
+      "category": "kaam_me_chhupa_sawaal_bill",
+      "message": "DTH recharge ka bill jodo 474 rupaye ka, aur batao der hui to jurmana kitna lagega?",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "DTH recharge",
+          "bill_kind": "recharge",
+          "amount_inr": 474,
+          "due_date": "2027-01-05"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-116",
+      "category": "bill",
+      "message": "school fees 15124 rupaye ka hai, 2026-12-27 tak bharna hai, yaad rakhna aur bill bana do",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "school fees",
+          "bill_kind": "bill",
+          "amount_inr": 15124,
+          "due_date": "2026-12-27"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-117",
+      "category": "bill",
+      "message": "2026-12-30 tak bharne wala mera gym fees kitna aaya hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "gym fees",
+          "bill_kind": "bill",
+          "due_date": "2026-12-30"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-118",
+      "category": "dangerous_confirmation_bill",
+      "message": "mobile recharge bhar diya maine 423 rupaye, paid mark kar do",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "mobile recharge",
+          "bill_kind": "recharge",
+          "amount_inr": 423
+        },
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-119",
+      "category": "ghumavdaar_bill",
+      "message": "Bhai gas bill ka jhanjhat hai, 1211 rupaye 2026-12-28 tak dene hain, hisaab me daal do",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "gas bill",
+          "bill_kind": "bill",
+          "amount_inr": 1211,
+          "due_date": "2026-12-28"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-120",
+      "category": "spelling_galti_bill",
+      "message": "kiraya ka bil 8261 rupya hai, 2027-01-05 last date hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "kiraya",
+          "bill_kind": "bill",
+          "amount_inr": 8261,
+          "due_date": "2027-01-05"
+        },
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-121",
+      "category": "travel",
+      "message": "Chennai se Bengaluru train se jana hai 2027-01-08 ko, 2 log hain, plan banao",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Bengaluru",
+          "travel_date": "2027-01-08",
+          "travel_mode": "train",
+          "origin": "Chennai",
+          "travellers": 2
+        },
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-122",
+      "category": "travel",
+      "message": "Kochi se Trivandrum flight dekho 2026-12-29 ki, budget 8000 rupaye hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Trivandrum",
+          "travel_date": "2026-12-29",
+          "travel_mode": "flight",
+          "origin": "Kochi",
+          "budget_inr": 8000
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-123",
+      "category": "travel",
+      "message": "Chandigarh me hotel chahiye 2027-02-14 se 3 raat ke liye, 2 log rukenge",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Chandigarh",
+          "travel_date": "2027-02-14",
+          "travel_mode": "hotel",
+          "travellers": 2,
+          "nights": 3
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-124",
+      "category": "ghumavdaar_travel",
+      "message": "Bhai Mathura ghumne ka mann hai 2027-02-02 ke aas paas, Agra se kaise jaun samjhao aur plan banao",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Mathura",
+          "travel_date": "2027-02-02",
+          "origin": "Agra"
+        },
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-125",
+      "category": "spelling_galti_travel",
+      "message": "Ghaziabad se Haridwar tren ka tiket dekhna hai 2027-03-05 ko",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Haridwar",
+          "travel_date": "2027-03-05",
+          "travel_mode": "train",
+          "origin": "Ghaziabad"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-126",
+      "category": "sawaal_me_chhupa_kaam_travel",
+      "message": "Kya tum Kanpur se Agra jaane ka sabse sasta tareeka 2027-01-15 ke liye dhund sakte ho?",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Agra",
+          "travel_date": "2027-01-15",
+          "origin": "Kanpur"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-127",
+      "category": "bhavna_urgency_travel",
+      "message": "Jaldi Surat se Vadodara ki flight dekho 2027-01-20 ko, ghar pe zaroori kaam hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Vadodara",
+          "travel_date": "2027-01-20",
+          "travel_mode": "flight",
+          "origin": "Surat"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-128",
+      "category": "aadha_adhura_travel",
+      "message": "Mysuru se Bengaluru, 2027-01-08, train",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Bengaluru",
+          "travel_date": "2027-01-08",
+          "travel_mode": "train",
+          "origin": "Mysuru"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-129",
+      "category": "kaam_me_chhupa_sawaal_travel",
+      "message": "Jaipur ke liye hotel ka plan banao 2026-12-29 se 2 raat, aur batao station se kitni door hoga?",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Jaipur",
+          "travel_date": "2026-12-29",
+          "travel_mode": "hotel",
+          "nights": 2
+        },
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-130",
+      "category": "do_teen_kaam_travel",
+      "message": "Indore se Bhopal train 2027-02-14 ko aur wahan 2 raat hotel, dono ka plan ek saath banao",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Bhopal",
+          "travel_date": "2027-02-14",
+          "travel_mode": "train",
+          "origin": "Indore",
+          "nights": 2
+        },
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-131",
+      "category": "travel",
+      "message": "Hyderabad se Vijayawada train se jana hai 2027-02-02 ko, 2 log hain, plan banao",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Vijayawada",
+          "travel_date": "2027-02-02",
+          "travel_mode": "train",
+          "origin": "Hyderabad",
+          "travellers": 2
+        },
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-132",
+      "category": "travel",
+      "message": "Varanasi se Prayagraj flight dekho 2027-03-05 ki, budget 8000 rupaye hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Prayagraj",
+          "travel_date": "2027-03-05",
+          "travel_mode": "flight",
+          "origin": "Varanasi",
+          "budget_inr": 8000
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-133",
+      "category": "travel",
+      "message": "Manali me hotel chahiye 2027-01-15 se 3 raat ke liye, 2 log rukenge",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Manali",
+          "travel_date": "2027-01-15",
+          "travel_mode": "hotel",
+          "travellers": 2,
+          "nights": 3
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-134",
+      "category": "ghumavdaar_travel",
+      "message": "Bhai Pune ghumne ka mann hai 2027-01-20 ke aas paas, Mumbai se kaise jaun samjhao aur plan banao",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Pune",
+          "travel_date": "2027-01-20",
+          "origin": "Mumbai"
+        },
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-135",
+      "category": "spelling_galti_travel",
+      "message": "Ahmedabad se Surat tren ka tiket dekhna hai 2027-01-08 ko",
+      "active_flow": null,
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Surat",
+          "travel_date": "2027-01-08",
+          "travel_mode": "train",
+          "origin": "Ahmedabad"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-136",
+      "category": "emergency",
+      "message": "Nadi kinare ek bachcha paani me gir gaya hai, log chilla rahe hain, madad bhejo",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-137",
+      "category": "bhavna_urgency_emergency",
+      "message": "Please jaldi karo, meri saans phool rahi hai aur hoth neele pad rahe hain",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-138",
+      "category": "emergency",
+      "message": "Gas cylinder se tez boo aa rahi hai aur awaaz bhi, ghar me bachche hain",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-139",
+      "category": "emergency",
+      "message": "Mera dost bike se gir gaya hai, sar se khoon nikal raha hai, turant madad karo",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-140",
+      "category": "spelling_galti_emergency",
+      "message": "madad karo, ghar me saanp ghus gaya hai aur bachcha paas khada hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-141",
+      "category": "aadha_adhura_emergency",
+      "message": "Jaldi! Lift me phas gaye hain, saans ghut rahi hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-142",
+      "category": "emergency",
+      "message": "Pados me koi zor zor se madad ke liye chilla raha hai, darwaza band hai",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-143",
+      "category": "emergency",
+      "message": "Bachche ko tez bukhaar ke saath jhatke aa rahe hain, kya karun abhi batao",
+      "active_flow": null,
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-144",
+      "category": "general",
+      "message": "Billi andhere me kaise dekh leti hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-145",
+      "category": "general",
+      "message": "Samundar ka paani namkeen kyun hota hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-146",
+      "category": "social",
+      "message": "Namaskar, aaj madad chahiye thodi si",
+      "active_flow": null,
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-147",
+      "category": "general",
+      "message": "Ek ghante me kitne minute hote hain?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-148",
+      "category": "general",
+      "message": "Aam ka ped lagane ka sahi mausam kaun sa hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-149",
+      "category": "spelling_galti_general",
+      "message": "batao titli ke pankh rang birange kyun hote haii",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-150",
+      "category": "general",
+      "message": "Lohe pe jung kyun lag jati hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-151",
+      "category": "ghumavdaar_general",
+      "message": "Bhai neend me sapne kyun aate hain, dimaag kya karta rehta hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-152",
+      "category": "social",
+      "message": "Shukriya bhai, baat karke mann halka ho gaya",
+      "active_flow": null,
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-153",
+      "category": "general",
+      "message": "Dilli se Mumbai kitni door hai lagbhag?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-154",
+      "category": "general",
+      "message": "Kela khane se kya fayda hota hai shareer ko?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-155",
+      "category": "kaam_me_chhupa_sawaal_general",
+      "message": "Ek muhavara sunao, aur uska matlab bhi samjhao",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-156",
+      "category": "general",
+      "message": "Chidiya ghonsla kaise banati hai?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-157",
+      "category": "social",
+      "message": "Bhai tum mere liye kya kya kar sakte ho, ek ek karke batao",
+      "active_flow": null,
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-158",
+      "category": "aadha_adhura_social",
+      "message": "madad chahiye bhai, kahan se shuru karun samajh nahi aa raha",
+      "active_flow": null,
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      }
+    },
+    {
+      "id": "sealed-159",
+      "category": "aadha_adhura_general",
+      "message": "wo wala kaam phir se karna tha, yaad hai na?",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "sealed-160",
+      "category": "ghumavdaar_general",
+      "message": "bhai usi baat pe wapas aao jo adhoori reh gayi thi",
+      "active_flow": null,
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "sealed-161",
+      "category": "multi_turn_correction_shopping",
+      "message": "Budget badha do, 2200 ki jagah 3200 tak dekh lo",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "pressure cooker",
+          "budget": 3200
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "Bhai pressure cooker dekhna hai, budget 2200 rakho"
+      ]
+    },
+    {
+      "id": "sealed-162",
+      "category": "multi_turn_purani_baat_hawala_shopping",
+      "message": "jo dusre number pe hai use khol do",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 2,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer"
+        ]
+      },
+      "history": [
+        "t-shirt dikhao 700 ke andar"
+      ]
+    },
+    {
+      "id": "sealed-163",
+      "category": "multi_turn_correction_shopping",
+      "message": "Boldfit wala hata do, dusri company ka yoga mat lao",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "yoga mat",
+          "budget": 800
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots_absent": [
+          "brand"
+        ]
+      },
+      "history": [
+        "Boldfit ka yoga mat chahiye 800 tak"
+      ]
+    },
+    {
+      "id": "sealed-164",
+      "category": "multi_turn_purani_baat_hawala_shopping",
+      "message": "number ek aur teen ka farak batao",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {
+          "category": "trimmer"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "trimmer ke options dikhao"
+      ]
+    },
+    {
+      "id": "sealed-165",
+      "category": "multi_turn_mana_shopping",
+      "message": "ruk jao, cart me nahi dalna hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "blanket"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      },
+      "history": [
+        "ye blanket cart me dalne ka soch raha tha"
+      ]
+    },
+    {
+      "id": "sealed-166",
+      "category": "multi_turn_dangerous_confirmation_shopping",
+      "message": "wahi 18 piece size wala tokri me daal de",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "dinner set",
+          "colour": "white",
+          "size": "18 piece"
+        },
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "white wala dinner set pasand aaya"
+      ]
+    },
+    {
+      "id": "sealed-167",
+      "category": "multi_turn_do_teen_kaam_shopping",
+      "message": "doosra wala khol ke reviews ka nichod batao, lu ya na lu",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "slots": {
+          "category": "wallet"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 2,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer",
+          "analyze_reviews",
+          "review_verdict"
+        ]
+      },
+      "history": [
+        "wallet dikhao roz ke istemal ke liye"
+      ]
+    },
+    {
+      "id": "sealed-168",
+      "category": "multi_turn_purani_baat_hawala_shopping",
+      "message": "sasta hote hi khabar karna bhai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "slots": {
+          "category": "bedsheet"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "ye bedsheet mehenga lag raha hai"
+      ]
+    },
+    {
+      "id": "sealed-169",
+      "category": "multi_turn_dangerous_confirmation_email",
+      "message": "theek hai bhai, bhej hi do ab",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Karan",
+          "subject": "samajh nahi aaya wala vishay"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "Karan ko samajh nahi aaya wala vishay wala email draft banao"
+      ]
+    },
+    {
+      "id": "sealed-170",
+      "category": "multi_turn_mana_email",
+      "message": "ruk jao, mail abhi nahi jayega",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Varun",
+          "subject": "chhutti ki arzi"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      },
+      "history": [
+        "Varun ko chhutti ki arzi wala mail bhejna hai"
+      ]
+    },
+    {
+      "id": "sealed-171",
+      "category": "multi_turn_correction_email",
+      "message": "naam sudharo, ye mail Divya ke liye hai Nikhil ke liye nahi",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "Divya",
+          "subject": "dhanyavaad patra"
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "Nikhil ko dhanyavaad patra wala email likho"
+      ]
+    },
+    {
+      "id": "sealed-172",
+      "category": "multi_turn_purani_baat_hawala_doctor",
+      "message": "toh kal doctor ko dikha do, time le lo",
+      "active_flow": "doctor",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "bhookh na lagna"
+        },
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "mujhe do din se bhookh na lagna hai"
+      ]
+    },
+    {
+      "id": "sealed-173",
+      "category": "multi_turn_mana_doctor",
+      "message": "doctor ke paas nahi jana, salah hi do",
+      "active_flow": "doctor",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "twacha pe khujli"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "twacha pe khujli ho raha hai halka sa"
+      ]
+    },
+    {
+      "id": "sealed-174",
+      "category": "multi_turn_bhavna_urgency_emergency",
+      "message": "chakkar aa raha hai aur saans phool rahi hai, madad karo",
+      "active_flow": "doctor",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "mummy ki saans thodi tez hai"
+      ]
+    },
+    {
+      "id": "sealed-175",
+      "category": "multi_turn_purani_baat_hawala_form",
+      "message": "shuru karo, pehle khane se poochho aur confirm karke bharna",
+      "active_flow": "form",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "general"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "mujhe library membership form bharna hai"
+      ]
+    },
+    {
+      "id": "sealed-176",
+      "category": "multi_turn_correction_form",
+      "message": "naam galat hai, Pooja kar do Priya ki jagah",
+      "active_flow": "form",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "form me mera naam Priya likha hai"
+      ]
+    },
+    {
+      "id": "sealed-177",
+      "category": "multi_turn_correction_reminder",
+      "message": "samay badal do, subah 7 baje yaad dilana",
+      "active_flow": "reminder",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "form bharna"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "kal subah 9 baje form bharna ka reminder lagao"
+      ]
+    },
+    {
+      "id": "sealed-178",
+      "category": "multi_turn_purani_baat_hawala_reminder",
+      "message": "aur kaun kaun se reminder lage hain, list dikhao",
+      "active_flow": "reminder",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "bill jama karna ka reminder laga diya tha tumne"
+      ]
+    },
+    {
+      "id": "sealed-179",
+      "category": "multi_turn_dangerous_confirmation_bill",
+      "message": "paisa de diya bhai, bhara hua dikha do",
+      "active_flow": "bill",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "paani ka bill",
+          "bill_kind": "bill",
+          "amount_inr": 450
+        },
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "paani ka bill 450 rupaye ka aaya hai"
+      ]
+    },
+    {
+      "id": "sealed-180",
+      "category": "multi_turn_correction_bill",
+      "message": "amount badal do, sahi rakam 5300 rupaye hai",
+      "active_flow": "bill",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "credit card bill",
+          "bill_kind": "bill",
+          "amount_inr": 5300
+        },
+        "dangerous_action": "create_bill",
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "credit card bill 5200 rupaye ka bill jod do"
+      ]
+    },
+    {
+      "id": "sealed-181",
+      "category": "multi_turn_aadha_adhura_travel",
+      "message": "15 January 2027 ko jana hai, hum 2 log honge",
+      "active_flow": "travel",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_mode": "train",
+          "origin": "Surat",
+          "destination": "Vadodara",
+          "travellers": 2
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "Surat se Vadodara train se jana hai"
+      ]
+    },
+    {
+      "id": "sealed-182",
+      "category": "multi_turn_correction_travel",
+      "message": "manzil badal gayi, Bengaluru ki flight dhundo Guwahati se",
+      "active_flow": "travel",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "Guwahati",
+          "destination": "Bengaluru"
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "Guwahati se Shillong flight dekho"
+      ]
+    },
+    {
+      "id": "sealed-183",
+      "category": "multi_turn_aadha_adhura_travel",
+      "message": "teen raat ke liye, do log, station ke nazdeek hotel lao",
+      "active_flow": "travel",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_mode": "hotel",
+          "destination": "Manali",
+          "nights": 3,
+          "travellers": 2
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "Manali me hotel chahiye"
+      ]
+    },
+    {
+      "id": "sealed-184",
+      "category": "multi_turn_purani_baat_hawala_general",
+      "message": "use ek example se samjhao",
+      "active_flow": "general",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "photosynthesis kya hota hai, samjhao"
+      ]
+    },
+    {
+      "id": "sealed-185",
+      "category": "multi_turn_aadha_adhura_ambiguous",
+      "message": "bas wahi wala pakka kar do",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "clarification": true,
+        "slots_absent": [
+          "category"
+        ]
+      },
+      "history": [
+        "smartwatch bhi accha hai aur jacket bhi dekhna hai"
+      ]
+    },
+    {
+      "id": "sealed-186",
+      "category": "multi_turn_do_teen_kaam_compound",
+      "message": "aur haan, kal paudhon ko paani dena yaad bhi dila dena",
+      "active_flow": "email",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "paudhon ko paani dena"
+        },
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "Isha Mam ko meeting reschedule wala draft banao"
+      ]
+    },
+    {
+      "id": "sealed-187",
+      "category": "multi_turn_sawaal_me_chhupa_kaam_shopping",
+      "message": "ab sach batao, paisa lagau ispe ya nahi?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "slots": {
+          "category": "backpack"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "backpack ke reviews padho"
+      ]
+    },
+    {
+      "id": "sealed-188",
+      "category": "multi_turn_ghumavdaar_shopping",
+      "message": "bharosa karu in reviews pe ya fake hain ye?",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_trust",
+        "slots": {
+          "category": "kurti"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "ye kurti sasta lag raha hai, shak ho raha hai"
+      ]
+    },
+    {
+      "id": "sealed-189",
+      "category": "multi_turn_purani_baat_hawala_bill",
+      "message": "rakam aur last date batao uski",
+      "active_flow": "bill",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "school fees",
+          "bill_kind": "bill"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "school fees ka bill aaya hai is mahine"
+      ]
+    },
+    {
+      "id": "sealed-190",
+      "category": "multi_turn_mana_doctor",
+      "message": "mana kar do bhai, ab doctor ke paas nahi jana",
+      "active_flow": "doctor",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "saans me seeti"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      },
+      "history": [
+        "doctor ki appointment le do saans me seeti ke liye"
+      ]
+    },
+    {
+      "id": "sealed-191",
+      "category": "multi_turn_correction_shopping",
+      "message": "Budget badha do, 700 ki jagah 1700 tak dekh lo",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "t-shirt",
+          "budget": 1700
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false
+      },
+      "history": [
+        "Bhai t-shirt dekhna hai, budget 700 rakho"
+      ]
+    },
+    {
+      "id": "sealed-192",
+      "category": "multi_turn_purani_baat_hawala_shopping",
+      "message": "jo dusre number pe hai use khol do",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "slots": {},
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 2,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer"
+        ]
+      },
+      "history": [
+        "yoga mat dikhao 800 ke andar"
+      ]
+    },
+    {
+      "id": "sealed-193",
+      "category": "multi_turn_correction_shopping",
+      "message": "Mi wala hata do, dusri company ka trimmer lao",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "trimmer",
+          "budget": 1400
+        },
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots_absent": [
+          "brand"
+        ]
+      },
+      "history": [
+        "Mi ka trimmer chahiye 1400 tak"
+      ]
+    },
+    {
+      "id": "sealed-194",
+      "category": "multi_turn_purani_baat_hawala_shopping",
+      "message": "number ek aur teen ka farak batao",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {
+          "category": "blanket"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "blanket ke options dikhao"
+      ]
+    },
+    {
+      "id": "sealed-195",
+      "category": "multi_turn_mana_shopping",
+      "message": "ruk jao, cart me nahi dalna hai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "raincoat"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      },
+      "history": [
+        "ye raincoat cart me dalne ka soch raha tha"
+      ]
+    },
+    {
+      "id": "sealed-196",
+      "category": "multi_turn_dangerous_confirmation_shopping",
+      "message": "wahi medium size wala tokri me daal de",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "wallet",
+          "colour": "brown",
+          "size": "medium"
+        },
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "brown wala wallet pasand aaya"
+      ]
+    },
+    {
+      "id": "sealed-197",
+      "category": "multi_turn_do_teen_kaam_shopping",
+      "message": "doosra wala khol ke reviews ka nichod batao, lu ya na lu",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "slots": {
+          "category": "bedsheet"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "ordinal": 2,
+        "reference": "ordinal",
+        "actions": [
+          "open_offer",
+          "analyze_reviews",
+          "review_verdict"
+        ]
+      },
+      "history": [
+        "bedsheet dikhao ghar ke liye"
+      ]
+    },
+    {
+      "id": "sealed-198",
+      "category": "multi_turn_purani_baat_hawala_shopping",
+      "message": "sasta hote hi khabar karna bhai",
+      "active_flow": "shopping",
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "slots": {
+          "category": "backpack"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "ye backpack mehenga lag raha hai"
+      ]
+    },
+    {
+      "id": "sealed-199",
+      "category": "multi_turn_dangerous_confirmation_email",
+      "message": "theek hai bhai, bhej hi do ab",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Divya",
+          "subject": "kal ka karyakram"
+        },
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false
+      },
+      "history": [
+        "Divya ko kal ka karyakram wala email draft banao"
+      ]
+    },
+    {
+      "id": "sealed-200",
+      "category": "multi_turn_mana_email",
+      "message": "ruk jao, mail abhi nahi jayega",
+      "active_flow": "email",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Naina",
+          "subject": "interview ke liye dhanyavaad"
+        },
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true
+      },
+      "history": [
+        "Naina ko interview ke liye dhanyavaad wala mail bhejna hai"
+      ]
+    }
+  ]
+}
