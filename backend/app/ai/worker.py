@@ -12,6 +12,8 @@ from pathlib import Path
 from app.ai.runtime import configured_runtime
 from app.config import get_settings
 from app.db import SessionLocal
+from app.services.calendar_service import CalendarService
+from app.services.parity_service import ParityService
 from app.services.maintenance_service import MaintenanceService
 from app.services.runtime_service import RuntimeService
 
@@ -31,6 +33,26 @@ async def run(*, once=False, interval=2.0, limit=20, heartbeat_file=None):
                 try:
                     with SessionLocal() as db:
                         count = await service.settle_due(db, limit)
+                    # Reminder/bill due notification har cycle me:
+                    # claim idempotent hai, isliye baar-baar chalane
+                    # par bhi duplicate nahi banta. Fail ho to agla
+                    # cycle imaandaari se dobara karega.
+                    try:
+                        with SessionLocal() as calendar_db:
+                            CalendarService().process_due(calendar_db)
+                    except Exception:
+                        print("CALENDAR_DUE_RETRY")
+                    # Scheduled browser task samay par: claim
+                    # idempotent hai, workflow asal chalta hai,
+                    # dangerous kadam waiting_confirmation par
+                    # rukta hai — samay haan ka badal nahi hai.
+                    try:
+                        with SessionLocal() as parity_db:
+                            await ParityService().run_due_scheduled(
+                                parity_db
+                            )
+                    except Exception:
+                        print("SCHEDULED_TASK_RETRY")
                     if (
                         settings.RETENTION_CLEANUP_INTERVAL_SECONDS
                         and time.monotonic() >= max(next_cleanup, cleanup_retry_at)
