@@ -15,7 +15,7 @@ test('continuing saved work never reclaims or replays an unconfirmed browser att
     alive: () => true, observe: async () => { throw new Error('No browser effect or observation required') },
     capture: async () => { throw new Error('No capture') }, navigate: async () => { throw new Error('No replay') },
   })
-  assert.match(result.note!, /unconfirmed and will not be repeated/)
+  assert.match(result.note!, /pakka nahi hua tha, use dobara nahi karungi/)
   assert.equal(result.reply, initial)
 })
 
@@ -102,7 +102,7 @@ test('invalid or unsafe tail means no partial browser plan is executed', async (
   assert.equal(localNavigationPlan('open amazon then checkout', tabs, 'a'), null)
   assert.equal(localNavigationPlan('open amazon then run arbitrary javascript', tabs, 'a'), null)
   const f = fixture()
-  await assert.rejects(new NavigationOrchestrator().start([{ kind: 'navigate', url: 'https://www.amazon.in/' }, { kind: 'navigate', url: 'javascript:alert(1)' }], f.executor), /Unsafe/)
+  await assert.rejects(new NavigationOrchestrator().start([{ kind: 'navigate', url: 'https://www.amazon.in/' }, { kind: 'navigate', url: 'javascript:alert(1)' }], f.executor), /surakshit nahi laga/)
   assert.equal(f.calls.length, 0)
 })
 test('native failure stops the chain and is never retried', async () => {
@@ -318,7 +318,7 @@ test('search work opens its page but does not invent verified offers or a delive
   assert.equal(f.calls.length, 1)
   assert.equal(receipts[0].search?.status, 'blocked')
   assert.deepEqual(receipts[0].search?.offers, [])
-  assert.ok(result.note?.includes('no cheapest-price claim'))
+  assert.ok(result.note?.includes('sabse saste ka daava nahi'))
 })
 
 test('market receipts accept only capture bound to the verified search document', async () => {
