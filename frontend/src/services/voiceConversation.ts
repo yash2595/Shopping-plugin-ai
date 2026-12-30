@@ -359,7 +359,7 @@ export function speechSegments(text: string): string[] {
   const characters = Array.from(text.trim()).slice(0, 2000)
   const segments: string[] = []
   while (characters.length) {
-    let count = Math.min(450, characters.length)
+    let count = Math.min(300, characters.length)
     if (characters.length > count) {
       let boundary = -1
       for (let i = 0; i < count; i++) if ('.!?।'.includes(characters[i])) boundary = i
@@ -420,7 +420,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         const prepare = async (part: string) => {
           const clip = await api.synthesizeLocalSpeech(part)
           if (cancelled) return null
-          if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 1400000) throw new Error('Awaaz wali seva se sahi awaaz nahi aayi.')
+          if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 2200000) throw new Error('Awaaz wali seva se sahi awaaz nahi aayi.')
           const raw = atob(clip.audio_base64)
           const bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0))
           if (raw.slice(0, 4) !== 'RIFF' || raw.slice(8, 12) !== 'WAVE') throw new Error('Jawab ki awaaz sahi recording nahi hai.')

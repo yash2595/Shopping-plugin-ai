@@ -218,7 +218,7 @@ test('local reply reaches decoded audio playback; cancellation fences late speec
 test('speech segments preserve Unicode and words within the authenticated audio response bounds', () => {
   const original = 'नमस्ते '.repeat(80) + '😀'.repeat(45) + ' This is the next sentence. ' + 'x'.repeat(240)
   const parts = speechSegments(original)
-  assert.ok(parts.length > 1); assert.ok(parts.every((part) => Array.from(part).length <= 450))
+  assert.ok(parts.length > 1); assert.ok(parts.every((part) => Array.from(part).length <= 300))
   assert.equal(parts.join(' ').replace(/\s+/g, ''), original.trim().replace(/\s+/g, ''))
 })
 

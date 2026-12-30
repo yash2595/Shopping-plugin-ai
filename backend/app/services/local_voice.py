@@ -16,6 +16,7 @@ aur .env.example ka primary setup Inworld hai.
 import asyncio
 import base64
 import io
+import hashlib
 import json
 import math
 import os
@@ -111,6 +112,9 @@ try {
   $writer.Dispose(); $wav.Dispose()
 } finally { $synth.Dispose(); $stream.Dispose() }
 """
+
+
+_TTS_CACHE: dict[str, bytes] = {}
 
 
 class LocalVoice:
@@ -331,7 +335,7 @@ class LocalVoice:
         jaanch: galat base64, seema se bahar size, ya content_type se
         na milta container provider tak jata hi nahi."""
         raw = base64.b64decode(data.audio_base64, validate=True)
-        if not 44 <= len(raw) <= 180000:
+        if not 44 <= len(raw) <= 240000:
             raise ValueError("INVALID_AUDIO_SIZE")
         signatures = {
             "audio/webm": b"\x1aE\xdf\xa3",
@@ -397,6 +401,17 @@ class LocalVoice:
             raise RuntimeError("GEMINI_TTS_NOT_CONFIGURED")
         if not data.text.strip():
             raise ValueError("EMPTY_SPEECH")
+        cache_key = ""
+        if len(data.text) <= 120:
+            cache_key = hashlib.sha256(
+                f"{self.gemini_tts_model}|{self.gemini_tts_voice}|{language}|{data.text}".encode()
+            ).hexdigest()
+            cached = _TTS_CACHE.get(cache_key)
+            if cached:
+                return SpeechRead(
+                    audio_base64=base64.b64encode(cached).decode("ascii"),
+                    processing="gemini",
+                )
         provider = self._build_gemini_provider()
         await self._pace_gemini()
         try:
@@ -409,11 +424,15 @@ class LocalVoice:
         if (
             getattr(clip, "format", None) != "wav"
             or not isinstance(raw, (bytes, bytearray))
-            or not 44 < len(raw) <= 1000000
+            or not 44 < len(raw) <= 1600000
             or raw[:4] != b"RIFF"
             or raw[8:12] != b"WAVE"
         ):
             raise RuntimeError("INVALID_GEMINI_SPEECH")
+        if cache_key:
+            if len(_TTS_CACHE) >= 20:
+                _TTS_CACHE.pop(next(iter(_TTS_CACHE)))
+            _TTS_CACHE[cache_key] = bytes(raw)
         return SpeechRead(
             audio_base64=base64.b64encode(bytes(raw)).decode("ascii"),
             processing="gemini",
