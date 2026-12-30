@@ -34,6 +34,14 @@ def create_alert(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Listing not found",
         )
+    if err == "ALERT_LIMIT_REACHED":
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "ALERT_LIMIT_REACHED",
+                "message": "Active price alert limit reached. Cancel an alert first.",
+            },
+        )
     if err == "ALERT_ALREADY_EXISTS":
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
