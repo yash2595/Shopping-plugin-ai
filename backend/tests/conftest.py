@@ -1,5 +1,30 @@
 import os
 import sys
+
+# Proxy env tests me kabhi nahi chahiye (sab provider mocked/fake hain)
+# aur sandbox ka no_proxy bare IPv6 (::1) rakhta hai, jise httpx URL
+# parser "Invalid port: ':1]'" bolkar tod deta hai — genai/httpx client
+# bante hi test fail ho jata tha. Runner ke env par nirbhar mat raho.
+for _var in list(os.environ):
+    if "proxy" in _var.lower():
+        del os.environ[_var]
+
+# Tests run in the test environment with a test-only job secret; real
+# environments fail closed without a strong JOB_SECRET (config validator).
+os.environ.setdefault("ENV", "test")
+os.environ.setdefault("JOB_SECRET", "test-only-job-secret-at-least-32-chars")
+# Form-saathi PII encryption ki test-only key (32 byte, base64url).
+# Asal key sirf server .env se; key na ho to feature 503 deta hai,
+# isliye suite ko deterministic test key chahiye.
+os.environ.setdefault(
+    "FORM_SAATHI_ENCRYPTION_KEY",
+    "dGVzdC1vbmx5LWZvcm0tc2FhdGhpLWtleS0zMmJ5dGU",
+)
+# Runtime router sirf AI_RUNTIME_ENABLED=true par register hota hai
+# (app/main.py). Erasure/capabilities jaise tests use istemal karte hain,
+# isliye suite ka env deterministic rakho — runner ke env par nirbhar
+# rehne se wahi test kabhi 404 deta tha, kabhi pass hota tha.
+os.environ.setdefault("AI_RUNTIME_ENABLED", "true")
 from typing import Generator
 import pytest
 from fastapi.testclient import TestClient
