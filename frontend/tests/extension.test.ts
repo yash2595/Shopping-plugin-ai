@@ -67,12 +67,12 @@ test('loaded review filtering is reversible, bounded and never clicks or invents
 test('worker filters require consent, a supported product, a fresh document and a bounded rating', async () => {
   const f = fixture()
   const input = { skill: 'filter_reviews', document_id: 'document-d0', source_url: 'https://www.amazon.in/dp/B09V3KXJPB', expected_text: '', rating: 1 }
-  await assert.rejects(f.worker.handle('highlight', input), /Allow shopping analysis/)
+  await assert.rejects(f.worker.handle('highlight', input), /Shopping analysis ki izaazat/)
   await f.worker.handle('consent', true)
-  await assert.rejects(f.worker.handle('highlight', input), /source changed/)
+  await assert.rejects(f.worker.handle('highlight', input), /Saboot wala page badal gaya/)
   f.state.url = input.source_url
-  await assert.rejects(f.worker.handle('highlight', { ...input, rating: 8 }), /source changed/)
-  await assert.rejects(f.worker.handle('highlight', { ...input, document_id: 'document-old' }), /source changed/)
+  await assert.rejects(f.worker.handle('highlight', { ...input, rating: 8 }), /Saboot wala page badal gaya/)
+  await assert.rejects(f.worker.handle('highlight', { ...input, document_id: 'document-old' }), /Saboot wala page badal gaya/)
   assert.equal(f.state.scripts, 0)
   await f.worker.handle('highlight', input)
   assert.equal(f.state.scripts, 1)
@@ -84,7 +84,7 @@ test('scrolling at the page edge is not reported as a successful movement', asyn
   f.api.scripting.executeScript = async () => [{ documentId: 'd0', frameId: 0, result: false }]
   const result = await f.worker.handle('navigation', { ...command, kind: 'scroll_down', executionId: 'edge' }) as { success: boolean; message: string }
   assert.equal(result.success, false)
-  assert.match(result.message, /did not scroll/)
+  assert.match(result.message, /Page nahi ghuma/)
   assert.equal(f.state.updates, 0)
 })
 
@@ -126,9 +126,9 @@ test('extension RPC only trusts the packaged panel, not retailer tabs or other e
 })
 test('worker consent and tab guards prevent page capture before consent or on another tab', async () => {
   const f = fixture()
-  await assert.rejects(f.worker.handle('capture', '7'), /Allow shopping analysis/)
+  await assert.rejects(f.worker.handle('capture', '7'), /Shopping analysis ki izaazat/)
   await f.worker.handle('consent', true)
-  await assert.rejects(f.worker.handle('capture', '8'), /active tab changed/)
+  await assert.rejects(f.worker.handle('capture', '8'), /Saamne wala tab badal gaya/)
   assert.equal(f.state.scripts, 0)
 })
 test('Stop during the visible product highlight prevents the pending navigation', async () => {
@@ -137,7 +137,7 @@ test('Stop during the visible product highlight prevents the pending navigation'
   await new Promise((resolve) => setTimeout(resolve, 30))
   await f.worker.handle('navigation', { ...command, kind: 'stop' })
   const result = await pending as { success: boolean; message: string }
-  assert.equal(result.success, false); assert.match(result.message, /stopped/)
+  assert.equal(result.success, false); assert.match(result.message, /ruk gaya/)
   assert.equal(f.state.updates, 0)
 })
 test('worker never reads offer evidence from account or cart pages', async () => {
@@ -145,7 +145,7 @@ test('worker never reads offer evidence from account or cart pages', async () =>
   await f.worker.handle('consent', true)
   for (const path of ['/ap/signin', '/cart', '/checkout']) {
     f.state.url = 'https://www.amazon.in' + path
-    await assert.rejects(f.worker.handle('offers', '7'), /search or identified product/)
+    await assert.rejects(f.worker.handle('offers', '7'), /Khoj wala ya pakka product page kholo/)
   }
   assert.equal(f.state.scripts, 0)
 })
@@ -176,7 +176,7 @@ test('uncertain persisted work after worker restart is refused, not replayed', a
   f.values.navigationJournal = { [command.executionId]: { fingerprint: JSON.stringify(command) } }
   const outcome = await f.worker.handle('navigation', command) as { success: boolean; message: string }
   assert.equal(outcome.success, false)
-  assert.match(outcome.message, /unconfirmed/)
+  assert.match(outcome.message, /pakka nahi raha/)
   assert.equal(f.state.updates, 0)
 })
 test('backend bridge rejects foreign origins and never forwards caller cookies or caller bearer tokens', async () => {
@@ -185,7 +185,7 @@ test('backend bridge rejects foreign origins and never forwards caller cookies o
   try {
     await f.worker.handle('setToken', 'a'.repeat(43))
     const payload = { url: 'https://evil.test/v1/auth/usage', method: 'GET', headers: { Cookie: 'private', Authorization: 'Bearer attacker' } }
-    await assert.rejects(f.worker.handle('backend', payload), /Invalid backend request/)
+    await assert.rejects(f.worker.handle('backend', payload), /Backend wali baat sahi nahi lagi/)
     await f.worker.handle('backend', { ...payload, headers: { ...payload.headers, 'X-Shopping-Cloud-Opt-In': 'true', 'X-Other-Secret': 'ignored' }, url: 'http://localhost:8000/v1/auth/usage' })
     assert.deepEqual(calls[0].headers, { Accept: 'application/json', Authorization: 'Bearer ' + 'a'.repeat(43), 'x-shopping-cloud-opt-in': 'true' })
     assert.equal(calls[0].credentials, 'omit')
@@ -201,9 +201,9 @@ test('only bounded speech POST responses receive the larger audio envelope', asy
   try {
     const result = await f.worker.handle('backend', input) as { status: number; body: string }
     assert.equal(result.status, 200); assert.equal(result.body.length, size)
-    await assert.rejects(f.worker.handle('backend', { ...input, method: 'GET' }), /too large/)
-    await assert.rejects(f.worker.handle('backend', { ...input, url: 'http://localhost:8000/v1/ai/analysis' }), /too large/)
+    await assert.rejects(f.worker.handle('backend', { ...input, method: 'GET' }), /bahut bada hai/)
+    await assert.rejects(f.worker.handle('backend', { ...input, url: 'http://localhost:8000/v1/ai/analysis' }), /bahut bada hai/)
     size = 1400001
-    await assert.rejects(f.worker.handle('backend', input), /too large/)
+    await assert.rejects(f.worker.handle('backend', input), /bahut bada hai/)
   } finally { globalThis.fetch = original }
 })
