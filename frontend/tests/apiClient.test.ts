@@ -39,7 +39,7 @@ describe('ShoppingApiClient Integration Unit Tests', () => {
     assert.equal(await existing.restoreAiConversation(), null)
     assert.equal(calls, 1)
     const invalid = new ShoppingApiClient({ tokenProvider: createMockTokenProvider('existing'), customFetch: async () => Response.json({ version: -1, work_ids: ['malformed'] }) })
-    await assert.rejects(invalid.restoreAiConversation(), /could not be validated/)
+    await assert.rejects(invalid.restoreAiConversation(), /pakki nahi hui/)
   })
 
   test('optional cloud AI fallback is off by default and withdrawal applies to the next request', async () => {
