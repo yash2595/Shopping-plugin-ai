@@ -72,7 +72,7 @@ def test_local_voice_requires_authentication_and_never_silently_falls_back(api):
     assert api.client.get("/v1/ai/voice/status").status_code == 401
     assert api.client.post("/v1/ai/voice/synthesize", json={"text": "Namaste"}).status_code == 401
     status = api.client.get("/v1/ai/voice/status", headers=api.headers)
-    assert status.json() == {"enabled": False, "transcription_ready": False, "playback_ready": False, "processing": "local", "output_provider": "windows", "voice_name": "Windows installed voice"}
+    assert status.json() == {"enabled": False, "transcription_ready": False, "playback_ready": False, "processing": "local", "stt_provider": "local", "output_provider": "windows", "voice_name": "Windows installed voice"}
     blocked = api.client.post("/v1/ai/voice/synthesize", headers=api.headers, json={"text": "Namaste"})
     assert blocked.status_code == 503
     assert blocked.json()["error"]["code"] == "LOCAL_PLAYBACK_UNAVAILABLE"
