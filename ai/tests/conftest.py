@@ -1,8 +1,16 @@
+import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
 
 from shopping_ai.models import AIRequest, MutationAuthorization, ProductSnapshot, Variant
+
+# Proxy env tests me kabhi nahi chahiye (sab provider mocked/fake hain)
+# aur sandbox ka no_proxy bare IPv6 (::1) rakhta hai, jise httpx URL
+# parser "Invalid port: ':1]'" bolkar tod deta hai.
+for _var in list(os.environ):
+    if "proxy" in _var.lower():
+        del os.environ[_var]
 
 NOW = datetime(2026, 10, 18, 16, 30, tzinfo=UTC)
 
