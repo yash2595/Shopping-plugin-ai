@@ -64,3 +64,12 @@ def test_environment_still_enforces_bounds(monkeypatch):
     monkeypatch.setenv("AI_MAX_STEPS", "999")
     with pytest.raises(ValidationError):
         AIConfig.from_env()
+
+
+def test_default_mock_provider_is_announced_not_silent(monkeypatch):
+    from shopping_ai import create_ai
+
+    monkeypatch.delenv("AI_PROVIDER", raising=False)
+    with pytest.warns(UserWarning, match="MOCK"):
+        ai = create_ai()
+    assert ai.provider.name == "mock"
