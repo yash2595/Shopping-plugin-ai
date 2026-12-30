@@ -152,10 +152,48 @@ class ContextRepository:
         self,
         db: Session,
         context_id: uuid.UUID,
+        *,
+        limit: int = 200,
     ) -> List[str]:
+        """Sabse naye rejected titles, bounded — ye model context me
+        jate hain, unbounded list prompt aur memory dono phulayegi."""
         stmt = (
             select(Listing.title)
             .join(RejectedProduct, RejectedProduct.listing_id == Listing.id)
             .where(RejectedProduct.context_id == context_id)
+            .order_by(RejectedProduct.created_at.desc(), RejectedProduct.id.desc())
+            .limit(max(1, min(limit, 1000)))
         )
         return list(db.scalars(stmt).all())
+
+    def add_rejections_bulk(
+        self,
+        db: Session,
+        context_id: uuid.UUID,
+        rejections: List[Tuple[uuid.UUID, Optional[str]]],
+    ) -> int:
+        """Carry-context ke liye ek hi INSERT (ON CONFLICT DO NOTHING):
+        pehle har rejection par select+insert (N+1) chalta tha."""
+        if not rejections:
+            return 0
+        from sqlalchemy.dialects.postgresql import insert as pg_insert
+
+        rows = [
+            {
+                "id": uuid.uuid4(),
+                "context_id": context_id,
+                "listing_id": listing_id,
+                "reason": reason,
+            }
+            for listing_id, reason in rejections
+        ]
+        stmt = (
+            pg_insert(RejectedProduct)
+            .values(rows)
+            .on_conflict_do_nothing(
+                constraint="uq_rejected_products_context_listing"
+            )
+        )
+        result = db.execute(stmt)
+        db.flush()
+        return result.rowcount or 0
