@@ -321,8 +321,9 @@ def test_stranger_single_drop_does_not_trigger_alert_and_confirming_drop_does(
         headers=h3,
     )
     assert obs2.status_code == 200
-    assert len(obs2.json()["triggered_alerts"]) == 1  # DOES trigger now!
-    assert obs2.json()["triggered_alerts"][0]["alert_id"] == alert_id
+    # Alert DOES trigger for its owner (asserted below), but the stranger
+    # who confirmed it must not learn the victim's alert id/target price.
+    assert len(obs2.json()["triggered_alerts"]) == 0
 
     # Verify alert is now triggered
     db_session.expire_all()
