@@ -146,7 +146,7 @@ test('native review filter rejects injection, stale/private targets and unconfir
   url = data.source_url
   assert.equal((await handler('trusted', data)).success, true)
   changed = true
-  assert.match((await handler('trusted', data)).error!, /unconfirmed/)
+  assert.match((await handler('trusted', data)).error!, /pakka nahi hai/)
   assert.equal(calls, 2)
 })
 
@@ -384,7 +384,7 @@ describe('Browser Product Snapshot Extraction Unit Tests', () => {
     const result = rawCaptureFallback(capture, Date.parse(time))
     assert.strictEqual(result.processing, 'local_capture_fallback')
     assert.strictEqual(result.shortlist.length, 0)
-    assert.ok(result.answer.includes('has not been analyzed'))
+    assert.ok(result.answer.includes('jaanch abhi nahi hui hai'))
     assert.ok(result.evidence.some((e) => e.value === '5000 mAh'))
     assert.ok(!result.evidence.some((e) => e.kind === 'stock' || e.kind === 'price'))
     assert.strictEqual(rawCaptureFallback(capture, Date.parse(time) + 121000).evidence.length, 0)
