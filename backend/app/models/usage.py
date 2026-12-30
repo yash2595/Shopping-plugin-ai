@@ -1,7 +1,7 @@
 import datetime
 import uuid
 from typing import TYPE_CHECKING
-from sqlalchemy import Date, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Date, ForeignKey, Index, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -41,6 +41,8 @@ class UsageCounter(Base):
 
     __table_args__ = (
         UniqueConstraint("user_id", "day", "key", name="uq_usage_counters_user_day_key"),
+        # Global daily-cap admission sums by (day, key) on every AI call.
+        Index("ix_usage_counters_day_key", "day", "key"),
     )
 
     # Relationship
