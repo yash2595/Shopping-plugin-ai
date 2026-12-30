@@ -34,6 +34,13 @@ class AlertService:
             return None, "listing_not_found"
 
         # 2. Check if active alert already exists for this listing
+        # Enforce the active-alert cap here too, not only in the AI
+        # proposal path, so direct API creation cannot grow unbounded.
+        from app.config import get_settings
+
+        active = self.alert_repo.list_alerts(db, user_id=user.id, status="active")
+        if len(active) >= get_settings().MAX_ACTIVE_ALERTS_PER_USER:
+            return None, "ALERT_LIMIT_REACHED"
         existing_active = self.alert_repo.get_active_alert_by_user_listing(
             db,
             user_id=user.id,
