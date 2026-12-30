@@ -6,7 +6,7 @@ export function captureProduct(pricing: ProductPricing = { price: null, currency
   const amazon = ['amazon.in', 'www.amazon.in'].includes(url.hostname)
   const flipkart = ['flipkart.com', 'www.flipkart.com'].includes(url.hostname)
   const id = amazon ? url.pathname.match(/\/(?:dp|gp\/product)\/([a-z0-9]{10})(?:\/|$)/i)?.[1] : url.pathname.match(/\/p\/(itm[a-z0-9]+)(?:\/|$)/i)?.[1]
-  if (url.protocol !== 'https:' || url.username || url.password || !(amazon || flipkart) || !id) return { success: false, error: 'Open a supported product page.' }
+  if (url.protocol !== 'https:' || url.username || url.password || !(amazon || flipkart) || !id) return { success: false, error: 'Amazon ya Flipkart ka product page kholo, phir try karo.' }
   const clip = (value: string, limit: number) => Array.from(value.trim()).slice(0, limit).join('')
   const { price, currency, in_stock: stock } = pricing
   const availability = stock === true ? 'in_stock' : stock === false ? 'out_of_stock' : 'unknown'
