@@ -471,11 +471,11 @@ def test_social_model_is_bounded_validated_and_never_receives_product_page(
         async def converse(self, message, language, history):
             assert message == "main theek hoon" and language == "hi-Latn"
             assert history == ("main theek hoon",)
-            return SocialReply(text="सुनकर अच्छा लगा! आज क्या ढूँढ रहे हैं?")
+            return SocialReply(text="Sunkar accha laga! Aaj kya dhoondhna hai?")
 
     conversation.interpreter = Social()
     reply = respond(conversation, principal, state, "main theek hoon")
-    assert reply.speech_text == "सुनकर अच्छा लगा! आज क्या ढूँढ रहे हैं?"
+    assert reply.speech_text == "Sunkar accha laga! Aaj kya dhoondhna hai?"
     assert reply.action is None and not reply.search_tasks
 
 
@@ -495,13 +495,31 @@ def test_social_prefix_never_hides_an_action_or_product_request(text):
 
 
 @pytest.mark.parametrize(
-    "text", [" ", "I found shoes for 999", "[shouting] hello", "I am human", "Flipkart खोल दिया"]
+    "text",
+    [
+        " ",
+        "I found shoes for 999",
+        "[shouting] hello",
+        "I am human",
+        "Flipkart खोल दिया",
+        "अच्छा लगा सुनकर!",
+    ],
 )
 def test_social_output_cannot_invent_actions_prices_identity_or_delivery_tags(text):
     from shopping_ai.intents import SocialReply
 
     with pytest.raises(ValueError):
         SocialReply(text=text)
+
+
+@pytest.mark.parametrize(
+    "text", ["hello", "aap kaise ho", "main theek hoon", "who are you", "help", "thanks"]
+)
+def test_social_fallback_hinglish_is_roman_never_devanagari(text):
+    from shopping_ai.intents import social_fallback
+
+    reply = social_fallback(text, "hi-Latn")
+    assert not any("\u0900" <= char <= "\u097f" for char in reply.text)
 
 
 def test_ordinal_reference_answers_from_correct_evidence(conversation, principal, state, product):
