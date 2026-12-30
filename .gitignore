@@ -1,6 +1,7 @@
 .env
 .env.*
 !.env.example
+!.env.production.example
 .venv/
 __pycache__/
 *.py[cod]
@@ -9,5 +10,16 @@ __pycache__/
 *.egg-info/
 build/
 dist/
+whisper-model/
 .coverage
 htmlcov/
+node_modules/
+frontend/release/
+frontend/coverage/
+*.pem
+*.key
+backups/
+*.dump
+.DS_Store
+outputs/
+work/
