@@ -33,6 +33,14 @@ def test_security_headers_on_success_and_error(client: TestClient):
         assert response.headers["x-frame-options"] == "DENY"
         assert response.headers["referrer-policy"] == "no-referrer"
         assert response.headers["cache-control"] == "no-store"
+    # API CSP sakht rehti hai, lekin page CSP apni script/style rokegi
+    # nahi — wahi galti live page ko blank kar rahi thi.
+    assert "default-src 'none'" in client.get("/health").headers[
+        "content-security-policy"
+    ]
+    page_csp = client.get("/").headers["content-security-policy"]
+    assert "script-src 'self'" in page_csp
+    assert "default-src 'none'" not in page_csp
 
 
 def test_register_rate_limit_per_ip(client: TestClient, monkeypatch):

@@ -169,7 +169,23 @@ class BoundedJSONRequests:
 
 
 class SecurityHeaders:
-    """API security headers on every response, including errors."""
+    """Security headers on every response, including errors.
+
+    API jawabon par sakht CSP (default-src 'none') hai, lekin wahi CSP
+    frontend HTML par lagne se browser script/style rok deta tha aur live
+    page blank dikhta tha (title aata tha, body nahi). Isliye page/asset
+    jawabon par sirf apni hi origin se script/style/media ki izaazat hai;
+    bahar ki koi origin ab bhi band hai.
+    """
+
+    _API_CSP = b"default-src 'none'; frame-ancestors 'none'"
+    _PAGE_CSP = (
+        b"default-src 'self'; script-src 'self'; "
+        b"style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+        b"media-src 'self' blob:; font-src 'self' data:; "
+        b"connect-src 'self'; worker-src 'self' blob:; "
+        b"object-src 'none'; base-uri 'self'; frame-ancestors 'none'"
+    )
 
     def __init__(self, app):
         self.app = app
@@ -177,6 +193,12 @@ class SecurityHeaders:
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             return await self.app(scope, receive, send)
+        path = scope.get("path", "")
+        csp = (
+            self._API_CSP
+            if path.startswith(("/v1/", "/health"))
+            else self._PAGE_CSP
+        )
 
         async def send_with_headers(message):
             if message["type"] == "http.response.start":
@@ -196,7 +218,7 @@ class SecurityHeaders:
                     (b"x-content-type-options", b"nosniff"),
                     (b"x-frame-options", b"DENY"),
                     (b"referrer-policy", b"no-referrer"),
-                    (b"content-security-policy", b"default-src 'none'; frame-ancestors 'none'"),
+                    (b"content-security-policy", csp),
                     (b"cache-control", b"no-store"),
                 ]
                 message = {**message, "headers": headers}
