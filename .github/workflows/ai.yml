@@ -5,9 +5,9 @@ on:
     # Offline fixtures only; this never polls retailer websites.
     - cron: '17 3 * * *'
   push:
-    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", ".dockerignore", ".github/workflows/ai.yml"]
+    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", "compose.prod.yaml", ".dockerignore", ".github/workflows/ai.yml"]
   pull_request:
-    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", ".dockerignore", ".github/workflows/ai.yml"]
+    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", "compose.prod.yaml", ".dockerignore", ".github/workflows/ai.yml"]
 permissions:
   contents: read
 jobs:
@@ -67,21 +67,35 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install -e './ai[dev]' -e './backend[dev]'
+      # Sequential installs: backend declares ai/ as a path dependency, and
+      # pip rejects an editable ai/ and that direct reference in one command.
+      - run: python -m pip install -e './backend[dev]'
+      - run: python -m pip install -e './ai[dev]'
       - run: python -m pytest -q
         working-directory: backend
+      - run: python -m pip install pip-audit && python -m pip_audit
       - run: python -m alembic downgrade 234eb99aacb2
         working-directory: backend
       - run: python -m alembic upgrade head
+        working-directory: backend
+      # Migration aur models me drift ho to CI yahin ruk jayegi.
+      - run: python -m alembic check
         working-directory: backend
   containers:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     env:
       SHOPPING_DB_PASSWORD: ci-local-container-test-password
+      JOB_SECRET: ci-only-job-secret-at-least-32-chars
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
+      # Production compose bhi parse hona chahiye (dummy values sirf CI ke,
+      # asal secret kabhi repo me nahi). env_file lazmi hai isliye banaya.
+      - run: |
+          printf 'ENV=production\nJOB_SECRET=ci-only-secret-at-least-32-characters\n' > .env.production
+          POSTGRES_PASSWORD=ci-only docker compose -f compose.prod.yaml config --quiet
+          rm .env.production
       - run: docker compose build
       - run: docker compose up -d --wait --wait-timeout 120 api worker
       - run: curl --fail --silent http://127.0.0.1:8000/health/ready
@@ -100,6 +114,8 @@ jobs:
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: frontend
+      - run: npm run lint
         working-directory: frontend
       - run: npm test
         working-directory: frontend
