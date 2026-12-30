@@ -27,9 +27,11 @@ class ShoppingContextRead(BaseSchema):
 
 
 class ShoppingContextUpdate(BaseSchema):
-    budget_max: Optional[decimal.Decimal] = None
-    preferences: Optional[Dict[str, Optional[Any]]] = None
-    version: int
+    budget_max: Optional[decimal.Decimal] = Field(
+        None, max_digits=12, decimal_places=2, gt=0, allow_inf_nan=False
+    )
+    preferences: Optional[Dict[str, Optional[Any]]] = Field(None, max_length=20)
+    version: int = Field(..., ge=0, le=9223372036854775807)
 
 
 class RejectionCreate(BaseSchema):
