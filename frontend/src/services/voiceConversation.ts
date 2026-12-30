@@ -1,5 +1,109 @@
-export type VoicePhase = 'idle' | 'listening' | 'thinking' | 'speaking' | 'error'
-export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number }
+import { SAARTHI_GREETING } from '../skills/saarthiSkills.ts'
+
+export type VoicePhase = 'idle' | 'listening' | 'confirming' | 'thinking' | 'speaking' | 'error'
+export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number; pendingTranscript?: string }
+
+/** Backend /v1/ai/voice/status ka jawab. Key kabhi frontend me nahi aati —
+ * sirf provider ka naam aur taiyaar hai ya nahi, yahi dikhta hai. */
+export interface VoiceStatusInfo {
+  enabled: boolean; transcription_ready: boolean; playback_ready: boolean
+  processing?: string; output_provider?: string; voice_name?: string
+  stt_provider?: string
+  gemini?: boolean | string | { configured?: boolean; ready?: boolean; enabled?: boolean }
+}
+
+function providerLabel(raw?: string): string {
+  const key = (raw || '').trim().toLowerCase()
+  if (!key || ['none', 'off', 'disabled', 'not_configured'].includes(key)) return 'koi provider set nahi hai'
+  const known: Record<string, string> = {
+    gemini: 'Gemini', inworld: 'Inworld', windows: 'Windows ki local awaaz',
+    local: 'local model (isi computer par)', whisper: 'local Whisper model',
+    'faster-whisper': 'local Whisper model', faster_whisper: 'local Whisper model',
+    browser: 'browser ki awaaz seva',
+  }
+  if (known[key]) return known[key]
+  const clean = key.replace(/[^a-z0-9 _-]/g, '').replace(/[_-]+/g, ' ').trim().slice(0, 30)
+  return clean ? `server par set provider (${clean})` : 'koi provider set nahi hai'
+}
+function geminiSet(status: VoiceStatusInfo): boolean | null {
+  if (status.gemini === undefined) return null
+  if (typeof status.gemini === 'boolean') return status.gemini
+  if (typeof status.gemini === 'string') return !['', 'false', 'off', 'none', 'not_configured', 'missing'].includes(status.gemini.trim().toLowerCase())
+  return Boolean(status.gemini.configured ?? status.gemini.ready ?? status.gemini.enabled)
+}
+const keyWaliWajah = (naam: string) =>
+  `Ho sakta hai ${naam} ki key server par set na ho; key yahan frontend me kabhi nahi dalti, server ki setting me dalni hogi.`
+
+export function transcriptionNotReadyMessage(status: VoiceStatusInfo): string {
+  if (!status.enabled) return 'Bolke baat server par band hai, isliye mic se sunna abhi nahi hoga. Type karke baat ho sakti hai.'
+  const provider = (status.stt_provider || '').trim().toLowerCase()
+  if (provider === 'inworld') {
+    return `Sunne wala (STT) Inworld taiyaar nahi hai — awaaz Inworld se samjhi jani thi. ${keyWaliWajah('Inworld')} Tab tak type karke baat karo.`
+  }
+  if (provider === 'gemini' || (!provider && geminiSet(status) === false)) {
+    return `Sunne wala (STT) Gemini taiyaar nahi hai. ${keyWaliWajah('Gemini')} Tab tak type karke baat karo.`
+  }
+  if (['local', 'whisper', 'faster-whisper', 'faster_whisper'].includes(provider)) {
+    return 'Sunne wala local model taiyaar nahi hai. Server par sunne wala model chalu karke dobara check karo. Tab tak type karke baat karo.'
+  }
+  return `Sunne wala (STT) taiyaar nahi hai — ${providerLabel(status.stt_provider)}. Server par sunne ki setting poori karke dobara check karo. Tab tak type karke baat karo.`
+}
+
+export function playbackNotReadyMessage(status: VoiceStatusInfo): string {
+  const screenPar = 'Jawab screen par likha hai, awaaz me nahi bola gaya.'
+  if (!status.enabled) return `Bolke baat server par band hai, isliye jawab awaaz me nahi bola gaya. ${screenPar}`
+  const provider = (status.output_provider || '').trim().toLowerCase()
+  if (provider === 'inworld') return `Bolne wali Inworld awaaz taiyaar nahi hai. ${keyWaliWajah('Inworld')} ${screenPar}`
+  if (provider === 'gemini') return `Bolne wali Gemini awaaz taiyaar nahi hai. ${keyWaliWajah('Gemini')} ${screenPar}`
+  if (provider === 'windows' || provider === 'local') {
+    return `Bolne wali local awaaz taiyaar nahi hai. Server par local awaaz chalu karke dobara check karo. ${screenPar}`
+  }
+  return `Bolne wali awaaz (TTS) taiyaar nahi hai — ${providerLabel(status.output_provider)}. Server par bolne ki setting poori karke dobara check karo. ${screenPar}`
+}
+
+/** Screen par dikhne wali imaandaar haalat: kaun sa provider, taiyaar hai ya
+ * nahi, aur nahi hai to plain Hinglish me wajah. Raw/English status kabhi nahi. */
+export function describeVoiceStatus(status: VoiceStatusInfo | null): string[] {
+  if (!status) {
+    return ['Awaaz ki haalat abhi pata nahi chali — backend chalu hai ya nahi check karke “Awaaz ki haalat phir check karo” dabao. Bina jaanche ready nahi bolungi.']
+  }
+  if (!status.enabled) {
+    return ['Bolke baat server par band hai — sunna aur bolna dono abhi nahi honge. Type karke baat ho sakti hai.']
+  }
+  const stt = (status.stt_provider || '').trim().toLowerCase()
+  const tts = (status.output_provider || '').trim().toLowerCase()
+  const samjhega: Record<string, string> = {
+    inworld: 'Awaaz Inworld se samjhi jayegi.', gemini: 'Awaaz Gemini se samjhi jayegi.',
+    local: 'Awaaz isi computer ke local model se samjhi jayegi.',
+    whisper: 'Awaaz isi computer ke local model se samjhi jayegi.',
+    'faster-whisper': 'Awaaz isi computer ke local model se samjhi jayegi.',
+    faster_whisper: 'Awaaz isi computer ke local model se samjhi jayegi.',
+    browser: 'Awaaz browser ki seva se samjhi jayegi.',
+  }
+  const bolega: Record<string, string> = {
+    inworld: 'Jawab Inworld ki awaaz me bola jayega.', gemini: 'Jawab Gemini ki awaaz me bola jayega.',
+    windows: 'Jawab Windows ki local awaaz me bola jayega.',
+    local: 'Jawab isi computer ki local awaaz me bola jayega.',
+    browser: 'Jawab browser ki local awaaz me bola jayega.',
+  }
+  const lines: string[] = []
+  lines.push(status.transcription_ready
+    ? `Sunne wala (STT): ${providerLabel(status.stt_provider)} — taiyaar hai.${samjhega[stt] ? ` ${samjhega[stt]}` : ''}`
+    : transcriptionNotReadyMessage(status))
+  const voiceName = (status.voice_name || '').trim().slice(0, 40)
+  lines.push(status.playback_ready
+    ? `Bolne wali awaaz (TTS): ${providerLabel(status.output_provider)}${voiceName ? `, awaaz ka naam ${voiceName}` : ''} — taiyaar hai.${bolega[tts] ? ` ${bolega[tts]}` : ''}`
+    : playbackNotReadyMessage(status))
+  const gemini = geminiSet(status)
+  const providerGemini = (status.stt_provider || '').trim().toLowerCase() === 'gemini'
+    || (status.output_provider || '').trim().toLowerCase() === 'gemini'
+  if (gemini !== null && !providerGemini) {
+    lines.push(gemini
+      ? 'Gemini server par set hai.'
+      : `Gemini server par set nahi hai. ${keyWaliWajah('Gemini')}`)
+  }
+  return lines
+}
 export interface VoiceIO {
   listen(callbacks: { partial: (text: string) => void; final: (text: string, confidence?: number) => void;
     error: (message: string) => void; end: () => void; processing?: () => void;
@@ -25,7 +129,7 @@ export class VoiceConversation {
   private failedTurns = 0
   private lastReply = ''
   private spokenHistory: string[] = []
-  private state: VoiceState = { enabled: false, phase: 'idle', transcript: '', message: 'Voice conversation is off.' }
+  private state: VoiceState = { enabled: false, phase: 'idle', transcript: '', pendingTranscript: '', message: 'Bolke baat abhi band hai.' }
   private io: VoiceIO
   private handlers: VoiceHandlers
   constructor(io: VoiceIO, handlers: VoiceHandlers) { this.io = io; this.handlers = handlers }
@@ -37,15 +141,18 @@ export class VoiceConversation {
     if (!this.handlers.allowed()) { this.stop(); return false }
     return true
   }
-  start() {
+  start(greeting?: string) {
     this.stop(false)
-    if (!this.handlers.allowed()) { this.publish({ phase: 'error', message: 'Allow browser speech before starting a voice conversation.' }); return }
+    if (!this.handlers.allowed()) { this.publish({ phase: 'error', message: 'Bolke baat shuru karne se pehle bolne ki izaazat do.' }); return }
     this.emptyTurns = 0
     this.unclearTurns = 0; this.clarificationKey = ''; this.clarificationTurns = 0; this.failedTurns = 0
     this.lastReply = ''
     this.spokenHistory = []
-    this.publish({ enabled: true, transcript: '', reply: '', microphone: '', inputLevel: 0 })
-    this.say('नमस्ते! मैं सार्थी हूँ, आपका AI shopping साथी। आप कैसे हैं?', this.epoch)
+    this.publish({ enabled: true, transcript: '', pendingTranscript: '', reply: '', microphone: '', inputLevel: 0 })
+    // Screen par jo greeting dikhi, awaaz me wahi line — pehchan wali
+    // greeting backend yaad se aayi ho to wahi, warna aam greeting.
+    const line = (greeting || '').trim()
+    this.say(line && line.length <= 600 ? line : SAARTHI_GREETING, this.epoch)
   }
   stop(interrupt = true) {
     const alreadyIdle = !this.state.enabled && this.state.phase === 'idle'
@@ -54,7 +161,7 @@ export class VoiceConversation {
     this.lastReply = ''
     if (alreadyIdle) return
     if (interrupt && this.state.enabled) this.handlers.interrupt()
-    this.publish({ enabled: false, phase: 'idle', transcript: '', audible: false, message: 'Voice conversation ended. Microphone is off.' })
+    this.publish({ enabled: false, phase: 'idle', transcript: '', pendingTranscript: '', audible: false, message: 'Bolke baat band ho gayi. Mic band hai.' })
   }
   interrupt() {
     if (!this.state.enabled) return
@@ -63,22 +170,50 @@ export class VoiceConversation {
   }
   submit(text: string) {
     if (!this.state.enabled) return
+    // Type ki hui baat user khud likh ke bhej raha hai — wahi uska confirm hai.
     this.epoch++; this.cancel(); this.handlers.interrupt()
+    this.publish({ pendingTranscript: '' })
     void this.accept(text, this.epoch)
+  }
+  /** Suni hui baat tabhi brain ko jati hai jab user yahan confirm kare.
+   * Galat suna ho to corrected text bhej sakta hai. */
+  confirmTranscript(corrected?: string) {
+    if (!this.state.enabled || this.state.phase !== 'confirming') return
+    const text = (corrected ?? this.state.pendingTranscript ?? '').trim()
+    if (!text || Array.from(text).length > 2000) {
+      this.publish({ message: 'Sahi baat likho, phir “Haan, sahi hai” dabao. Khali ya bahut lambi baat aage nahi bhejungi.' })
+      return
+    }
+    this.publish({ pendingTranscript: '' })
+    void this.accept(text, this.epoch)
+  }
+  /** Galat suna — kuch aage nahi bheja, dobara sunta hoon. */
+  rejectTranscript() {
+    if (!this.state.enabled || this.state.phase !== 'confirming') return
+    this.epoch++; this.cancel()
+    this.publish({ pendingTranscript: '', transcript: '' })
+    this.listen(this.epoch, 'Theek hai, wo baat aage nahi bheji. Dobara bolo, sun rahi hoon.')
+  }
+  /** Sirf bolna roko — session aur chal raha kaam band nahi hota, phir sunta hoon. */
+  stopSpeaking() {
+    if (!this.state.enabled || this.state.phase !== 'speaking') return
+    this.epoch++; this.cancel()
+    this.publish({ audible: false })
+    this.listen(this.epoch, 'Bolna rok diya. Ab aap bolo, sun rahi hoon.')
   }
   private fail(message: string) {
     this.epoch++; this.cancel(); this.io.dispose?.(); this.handlers.interrupt()
-    this.publish({ enabled: false, phase: 'error', audible: false, message })
+    this.publish({ enabled: false, phase: 'error', audible: false, pendingTranscript: '', message })
   }
-  private listen(epoch: number) {
+  private listen(epoch: number, message = 'Sun rahi hoon… bolo. Jawab ke waqt mic band rahega.') {
     if (!this.valid(epoch)) { this.stop(); return }
     this.cancel()
-    this.publish({ phase: 'listening', audible: false, transcript: '', message: 'Sun raha hoon… boliye. Reply ke waqt mic band rahega.' })
+    this.publish({ phase: 'listening', audible: false, transcript: '', pendingTranscript: '', message })
     let settled = false
     const ended = () => {
       if (settled || !this.valid(epoch)) return
       settled = true; this.cancel()
-      if (++this.emptyTurns >= 3) { this.fail('Kuch sunai nahi diya. Voice conversation dobara start kar sakte hain.'); return }
+      if (++this.emptyTurns >= 3) { this.fail('Kuch sunai nahi diya. Dobara “Baat shuru karo” dabake bolo.'); return }
       this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, 400)
     }
     try {
@@ -88,8 +223,8 @@ export class VoiceConversation {
         processing: () => {
           if (settled || !this.valid(epoch)) return
           clearTimeout(this.timer)
-          this.publish({ phase: 'thinking', message: 'Aapki awaaz local model par samajh raha hoon…' })
-          this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Speech recognition timed out. Please try a shorter request.') }, 65000)
+          this.publish({ phase: 'thinking', message: 'Aapki awaaz samajh rahi hoon…' })
+          this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Bolte-bolte samay khatm ho gaya. Chhoti si baat bolkar try karo.') }, 65000)
         },
         partial: (text) => { if (!settled && this.valid(epoch)) this.publish({ transcript: Array.from(text).slice(0, 2000).join('') }) },
         final: (text, confidence) => {
@@ -105,18 +240,35 @@ export class VoiceConversation {
             this.unclear(epoch); return
           }
           this.emptyTurns = 0
-          void this.accept(text, epoch)
+          this.awaitConfirm(text, epoch)
         },
         error: (message) => { if (!settled && this.valid(epoch)) { settled = true; this.fail(message) } }, end: ended,
       })
       if (settled || !this.valid(epoch)) { const stop = this.cancelIO; this.cancelIO = null; stop?.() }
       else this.timer = setTimeout(ended, 25000)
-    } catch (error) { this.fail(error instanceof Error ? error.message : 'Speech recognition could not start.') }
+    } catch (error) { this.fail(error instanceof Error ? error.message : 'Sunna shuru nahi ho paya.') }
+  }
+  private isEcho(text: string) {
+    const fingerprint = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+    return text.length >= 20 && this.spokenHistory.some((spoken) => fingerprint(text) === fingerprint(spoken))
+  }
+  /** Transcript pehle screen par: “Maine ye suna: …” — confirm bina brain ko kuch nahi.
+   * Ruko/dobara-bolo/echo brain tak jate hi nahi, isliye unpar confirm nahi mangta. */
+  private awaitConfirm(raw: string, epoch: number) {
+    if (!this.valid(epoch)) return
+    const text = raw.trim()
+    if (!text || Array.from(text).length > 2000) { this.unclear(epoch); return }
+    if (stopRequest.test(text)) { this.stop(); return }
+    if (/^(?:repeat(?: that| please)?|say that again|phir se bolo|dobara bolo|kya kaha|फिर से बोलो|दोबारा बोलो|क्या कहा)[.!?।]*$/i.test(text) && this.lastReply) { this.say(this.lastReply, epoch); return }
+    if (this.isEcho(text)) { this.unclear(epoch); return }
+    this.unclearTurns = 0
+    this.publish({ phase: 'confirming', audible: false, inputLevel: 0, transcript: text, pendingTranscript: text,
+      message: `Maine ye suna: “${text}” — sahi hai to “Haan, sahi hai” dabao. Galat hai to yahi sudhar ke bhejo, ya “Dobara bolo” dabao. Confirm bina aage kuch nahi bhejungi.` })
   }
   private unclear(epoch: number) {
     if (++this.unclearTurns >= 2) {
-      this.say('आवाज़ साफ़ नहीं समझ आ रही, इसलिए अभी रुक रहा हूँ। Microphone पास करके Start talking दबाइए।', epoch, false)
-    } else this.say('माफ़ कीजिए, आपकी बात साफ़ नहीं सुनाई दी। एक बार फिर बोलेंगे?', epoch)
+      this.say('Awaaz saaf samajh nahi aa rahi, isliye abhi ruk rahi hoon. Mic paas karke “Baat shuru karo” dabao.', epoch, false)
+    } else this.say('Sorry, baat saaf sunai nahi di. Ek baar phir bolenge?', epoch)
   }
   private async accept(raw: string, epoch: number) {
     if (!this.valid(epoch)) return
@@ -124,18 +276,17 @@ export class VoiceConversation {
     if (!text || Array.from(text).length > 2000) { this.unclear(epoch); return }
     if (stopRequest.test(text)) { this.stop(); return }
     if (/^(?:repeat(?: that| please)?|say that again|phir se bolo|dobara bolo|kya kaha|फिर से बोलो|दोबारा बोलो|क्या कहा)[.!?।]*$/i.test(text) && this.lastReply) { this.say(this.lastReply, epoch); return }
-    const fingerprint = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
-    if (text.length >= 20 && this.spokenHistory.some((spoken) => fingerprint(text) === fingerprint(spoken))) { this.unclear(epoch); return }
+    if (this.isEcho(text)) { this.unclear(epoch); return }
     this.unclearTurns = 0
-    this.publish({ phase: 'thinking', transcript: text, message: 'Samajh raha hoon aur browser ka result check kar raha hoon…' })
-    this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Request timed out. Voice stopped; check the browser before trying again.') }, 650000)
+    this.publish({ phase: 'thinking', transcript: text, pendingTranscript: '', message: 'Samajh rahi hoon aur browser ka result check kar rahi hoon…' })
+    this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Bahut der ho gayi, isliye bolke baat rok di. Browser par haalat dekh ke “Baat shuru karo” se phir try karo.') }, 650000)
     try {
       const reply = await this.handlers.turn(text)
       if (!this.valid(epoch)) return
       const result = typeof reply === 'string' ? { text: reply } : reply
       this.failedTurns = result.failed ? this.failedTurns + 1 : 0
       if (this.failedTurns >= 2) {
-        this.say('काम दो बार पूरा नहीं हो पाया, इसलिए अभी रुक रहा हूँ। Screen पर error देखिए; ठीक होने पर Start talking से शुरू करें।', epoch, false)
+        this.say('Kaam do baar pura nahi ho paya, isliye abhi ruk rahi hoon. Screen par dikkat dekh lo, theek ho to “Baat shuru karo” se phir shuru karo.', epoch, false)
         return
       }
       if (result.needsInput) {
@@ -143,24 +294,25 @@ export class VoiceConversation {
         this.clarificationTurns = key === this.clarificationKey ? this.clarificationTurns + 1 : 1
         this.clarificationKey = key
         if (this.clarificationTurns >= 3) {
-          this.say('आपकी बात अभी साफ़ नहीं समझ पा रहा, इसलिए बार-बार वही सवाल नहीं दोहराऊँगा। Voice रोक रहा हूँ। Start talking से फिर शुरू कर सकते हैं।', epoch, false)
+          this.say('Baat abhi saaf samajh nahi pa rahi, isliye baar-baar wahi sawaal nahi poochhungi. Awaaz rok rahi hoon, “Baat shuru karo” se phir shuru kar sakte hain.', epoch, false)
           return
         }
       } else { this.clarificationKey = ''; this.clarificationTurns = 0 }
-      this.say(result.text || 'आगे क्या देखना चाहेंगे?', epoch)
+      this.say(result.text || 'Batao, aage kya karna hai?', epoch)
     } catch {
       if (this.valid(epoch)) {
-        if (++this.failedTurns >= 2) this.say('काम पूरा नहीं हो पा रहा, इसलिए Voice रोक रहा हूँ। Screen पर error देखकर फिर शुरू करें।', epoch, false)
-        else this.say('इस बार बात पूरी नहीं हो पाई। एक बार फिर बताइए, मैं कोशिश करता हूँ।', epoch)
+        if (++this.failedTurns >= 2) this.say('Kaam pura nahi ho pa raha, isliye awaaz rok rahi hoon. Screen par dikkat dekh ke phir shuru karo.', epoch, false)
+        else this.say('Is baar baat puri nahi ho payi. Ek baar phir batao, main koshish karti hoon.', epoch)
       }
     }
   }
   private say(text: string, epoch: number, listenAfter = true) {
     if (!this.valid(epoch)) { this.stop(); return }
+    // Naya jawab aate hi purani awaaz band — do awaazein kabhi saath nahi bajti.
     this.cancel()
     this.lastReply = text
     this.spokenHistory = [...this.spokenHistory, text].slice(-4)
-    this.publish({ phase: 'speaking', audible: false, inputLevel: 0, reply: text, message: 'Reply ki awaaz taiyaar ho rahi hai…' })
+    this.publish({ phase: 'speaking', audible: false, inputLevel: 0, reply: text, message: 'Jawab taiyaar hai, awaaz me bolne ki koshish kar rahi hoon…' })
     let settled = false
     const done = () => {
       if (settled || !this.valid(epoch)) return
@@ -169,13 +321,23 @@ export class VoiceConversation {
       // Let speaker playback drain before opening the microphone (no self-commands).
       this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, 350)
     }
+    // Playback taiyaar na ho ya beech me ruk jaye to nakli “bol diya” kabhi nahi:
+    // jawab screen par rehta hai, wajah saaf dikhti hai, aur sunna jaari rehta hai.
+    const playbackFailed = (message: string) => {
+      if (settled || !this.valid(epoch)) return
+      settled = true; this.cancel()
+      const honest = message.includes('screen par likha') ? message : `${message} Jawab screen par likha hai, awaaz me nahi bola gaya.`
+      if (!listenAfter) { this.stop(false); this.publish({ audible: false, reply: text, message: honest }); return }
+      this.publish({ audible: false, reply: text, message: honest })
+      this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch, `${honest} Ab aap bolo, sun rahi hoon.`) }, 350)
+    }
     try {
       this.cancelIO = this.io.speak(Array.from(text).slice(0, 2000).join(''), done,
-        (message) => { if (!settled && this.valid(epoch)) { settled = true; this.fail(message) } },
-        () => { if (!settled && this.valid(epoch)) this.publish({ audible: true, message: 'Saarthi bol raha hai. “Interrupt and speak” se beech mein bol sakte hain.' }) })
+        (message) => playbackFailed(message),
+        () => { if (!settled && this.valid(epoch)) this.publish({ audible: true, message: 'Vaani bol rahi hai. “Bolna roko” se awaaz band hogi, “Rok ke bolo” se beech me bol sakte hain.' }) })
       if (settled || !this.valid(epoch)) { const stop = this.cancelIO; this.cancelIO = null; stop?.() }
-      else this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Voice playback timed out. Please test the speaker and retry.') }, 90000)
-    } catch (error) { this.fail(error instanceof Error ? error.message : 'Voice playback is unavailable.') }
+      else this.timer = setTimeout(() => playbackFailed('Awaaz chalate-chalate samay khatm ho gaya, isliye bolna rok diya.'), 90000)
+    } catch (error) { playbackFailed(error instanceof Error ? error.message : 'Awaaz chalana abhi uplabdh nahi hai.') }
   }
 }
 
@@ -188,13 +350,13 @@ interface Recognition {
 }
 
 export interface LocalVoiceApi {
-  getLocalVoiceStatus: () => Promise<{ enabled: boolean; transcription_ready: boolean; playback_ready: boolean; output_provider?: 'windows' | 'inworld'; voice_name?: string }>
-  transcribeLocalAudio: (audio: Blob) => Promise<{ text: string; confidence: number }>
+  getLocalVoiceStatus: () => Promise<VoiceStatusInfo>
+  transcribeLocalAudio: (audio: Blob) => Promise<{ text: string; confidence: number | null }>
   synthesizeLocalSpeech: (text: string) => Promise<{ audio_base64: string; content_type: 'audio/wav' }>
 }
 
 export function speechSegments(text: string): string[] {
-  const characters = Array.from(text.trim()).slice(0, 1200)
+  const characters = Array.from(text.trim()).slice(0, 2000)
   const segments: string[] = []
   while (characters.length) {
     let count = Math.min(200, characters.length)
@@ -211,36 +373,41 @@ export function speechSegments(text: string): string[] {
 }
 
 /** Shared desktop/MV3 speech: audio-only capture, local ASR and actual WAV playback.
- * Local input; output uses the explicitly configured Windows/Inworld provider.
+ * Input/output use the explicitly configured server provider (Inworld primary).
  * No hidden recorder, implicit cloud fallback, persistent audio or camera.
  */
 export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): VoiceIO {
   let context: AudioContext | null = null
+  let cancelActiveSpeak: (() => void) | null = null
   const getContext = () => {
     const AudioEngine = (host as unknown as { AudioContext: typeof AudioContext }).AudioContext
-    if (!AudioEngine) throw new Error('This browser cannot play audio. Restart Saarthi and test the speaker.')
+    if (!AudioEngine) throw new Error('Is browser me awaaz nahi chal sakti. Vaani dobara kholo aur “Awaaz check karo” dabao.')
     if (!context || context.state === 'closed') context = new AudioEngine()
-    // Called synchronously from Start/Test speaker to unlock playback under the user gesture.
+    // “Baat shuru karo” / “Awaaz check karo” se seedha bulaya jata hai to unlock playback under the user gesture.
     void context.resume().catch(() => {})
     return context
   }
-  const failure = (error: unknown) => error instanceof Error ? error.message : 'Local voice service is unavailable. Please restart the local backend.'
+  const failure = (error: unknown) => error instanceof Error ? error.message : 'Awaaz wali seva abhi nahi mil rahi. Backend dobara chalu karke try karo.'
   return {
-    dispose: () => { const current = context; context = null; if (current && current.state !== 'closed') void current.close().catch(() => {}) },
+    dispose: () => { cancelActiveSpeak?.(); cancelActiveSpeak = null; const current = context; context = null; if (current && current.state !== 'closed') void current.close().catch(() => {}) },
     speak(text, done, error, started) {
+      // Naya jawab = purani awaaz pehle band, chahe purana cancel bulaya gaya ho ya nahi.
+      cancelActiveSpeak?.(); cancelActiveSpeak = null
       const ctx = getContext()
       let cancelled = false, source: AudioBufferSourceNode | null = null
+      const cancel = () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancel) cancelActiveSpeak = null }
+      cancelActiveSpeak = cancel
       void (async () => {
         const status = await api.getLocalVoiceStatus()
         if (cancelled) return
-        if (!status.enabled || !status.playback_ready) throw new Error(status.output_provider === 'inworld' ? 'Inworld Aarav is not configured. Set the backend Inworld key and voice configuration, then restart it.' : 'Local reply voice is not ready. Start the backend with local voice enabled.')
+        if (!status.enabled || !status.playback_ready) throw new Error(playbackNotReadyMessage(status))
         const prepare = async (part: string) => {
           const clip = await api.synthesizeLocalSpeech(part)
           if (cancelled) return null
-          if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 1400000) throw new Error('The voice service returned invalid audio.')
+          if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 1400000) throw new Error('Awaaz wali seva se sahi awaaz nahi aayi.')
           const raw = atob(clip.audio_base64)
           const bytes = Uint8Array.from(raw, (character) => character.charCodeAt(0))
-          if (raw.slice(0, 4) !== 'RIFF' || raw.slice(8, 12) !== 'WAVE') throw new Error('The reply is not a valid WAV recording.')
+          if (raw.slice(0, 4) !== 'RIFF' || raw.slice(8, 12) !== 'WAVE') throw new Error('Jawab ki awaaz sahi recording nahi hai.')
           return ctx.decodeAudioData(bytes.buffer)
         }
         const parts = speechSegments(text)
@@ -255,7 +422,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (prepared.error) throw prepared.error
           const buffer = prepared.buffer
           if (!buffer) return
-          if (ctx.state !== 'running') throw new Error('Speaker playback is blocked. Press Test speaker once to enable audio.')
+          if (ctx.state !== 'running') throw new Error('Speaker par awaaz ruki hui hai. Ek baar “Awaaz check karo” dabao.')
           pending = index + 1 < parts.length ? next(parts[index + 1]) : null
           await new Promise<void>((resolve) => {
             const clipSource = ctx.createBufferSource(); source = clipSource
@@ -265,9 +432,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           })
           if (cancelled) return
         }
+        if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
         done()
-      })().catch((reason) => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error(failure(reason)) } })
-      return () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.electronAPI?.setOrbSpeaking(false) }
+      })().catch((reason) => { if (cancelActiveSpeak === cancel) cancelActiveSpeak = null; if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error(failure(reason)) } })
+      return cancel
     },
     listen(callbacks) {
       let cancelled = false, stream: MediaStream | null = null, recorder: MediaRecorder | null = null
@@ -280,19 +448,19 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       void (async () => {
         const status = await api.getLocalVoiceStatus()
         if (cancelled) return
-        if (!status.enabled || !status.transcription_ready) throw new Error('The local speech model is not ready. Complete local voice setup before starting.')
-        if (!host.navigator.mediaDevices?.getUserMedia) throw new Error('Microphone capture is unavailable in this browser.')
+        if (!status.enabled || !status.transcription_ready) throw new Error(transcriptionNotReadyMessage(status))
+        if (!host.navigator.mediaDevices?.getUserMedia) throw new Error('Is browser me mic se sunna uplabdh nahi hai.')
         stream = await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false })
         if (cancelled) { cleanup(); return }
-        callbacks.microphone?.((stream.getAudioTracks?.()[0]?.label || 'Default microphone').slice(0, 120))
+        callbacks.microphone?.((stream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
         const ctx = getContext()
         input = ctx.createMediaStreamSource(stream); analyser = ctx.createAnalyser(); analyser.fftSize = 2048; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
         const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
-        if (!mimeType) throw new Error('This browser has no supported microphone encoder.')
+        if (!mimeType) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
         recorder = new Recorder(stream, { mimeType, audioBitsPerSecond: 24000 })
-        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > 180000) { cancelled = true; stop(); cleanup(); callbacks.error('Spoken request is too long. Please keep it under 15 seconds.'); return }; chunks.push(data) } }
-        recorder.onerror = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Microphone recording failed. Please restart the voice session.') } }
+        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > 180000) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat bahut lambi ho gayi. 15 second ke andar chhoti si baat bolo.'); return }; chunks.push(data) } }
+        recorder.onerror = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic ki recording nahi ho payi. Bolke baat dobara shuru karo.') } }
         recorder.onstop = () => {
           cleanup()
           if (cancelled) return
@@ -301,7 +469,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           const clip = new Blob(chunks, { type: mimeType })
           void api.transcribeLocalAudio(clip).then((result) => {
             if (cancelled) return
-            if (result.text.trim()) callbacks.final(result.text, result.confidence)
+            if (result.text.trim()) callbacks.final(result.text, result.confidence ?? undefined)
             else callbacks.end()
           }).catch((reason) => { if (!cancelled) callbacks.error(failure(reason)) })
         }
@@ -331,11 +499,12 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
 
 /** Browser STT is explicitly disclosed as potentially online; TTS uses local voices only. */
 export function createBrowserVoiceIO(host: Window = window): VoiceIO {
+  let cancelActiveSpeak: (() => void) | null = null
   return {
     listen(callbacks) {
       const speech = host as unknown as { SpeechRecognition?: new () => Recognition; webkitSpeechRecognition?: new () => Recognition }
       const Engine = speech.SpeechRecognition || speech.webkitSpeechRecognition
-      if (!Engine) throw new Error('This browser has no speech recognizer. Open the Chrome extension in a speech-capable browser; typed conversation still works.')
+      if (!Engine) throw new Error('Is browser me bolkar baat karne ki suvidha nahi hai. Type karke baat ho sakti hai, ya Chrome extension kholo.')
       const recorder = new Engine()
       recorder.lang = 'hi-IN'; recorder.continuous = false; recorder.interimResults = true
       recorder.onresult = ({ results }) => {
@@ -346,16 +515,17 @@ export function createBrowserVoiceIO(host: Window = window): VoiceIO {
       recorder.onerror = (event) => {
         if (event.error === 'no-speech') callbacks.end()
         else callbacks.error(event.error === 'not-allowed' || event.error === 'service-not-allowed'
-          ? 'Microphone/speech permission is unavailable. Voice stopped; typed conversation still works.'
-          : 'The browser speech service is unavailable. Voice stopped; no transcript was submitted.')
+          ? 'Mic ki izaazat nahi mili, isliye awaaz ruk gayi. Type karke baat ho sakti hai.'
+          : 'Browser ki awaaz wali seva abhi nahi mili, isliye awaaz ruk gayi. Kuch bheja nahi gaya hai.')
       }
       recorder.onend = callbacks.end
       try { recorder.start() } catch (error) { recorder.onresult = null; recorder.onerror = null; recorder.onend = null; recorder.abort(); throw error }
       return () => { recorder.onresult = null; recorder.onerror = null; recorder.onend = null; recorder.abort() }
     },
-    speak(text, done, error) {
+    speak(text, done, error, started) {
       const synth = host.speechSynthesis
-      if (!synth) throw new Error('Local speech playback is unavailable. The text reply remains here.')
+      if (!synth) throw new Error('Local awaaz uplabdh nahi hai. Jawab screen par likha hai, awaaz me nahi bola gaya.')
+      cancelActiveSpeak?.(); cancelActiveSpeak = null
       let cancelled = false, utterance: SpeechSynthesisUtterance | undefined, timer: ReturnType<typeof setTimeout> | undefined
       const play = () => {
         if (cancelled || utterance) return
@@ -364,19 +534,22 @@ export function createBrowserVoiceIO(host: Window = window): VoiceIO {
         if (!voice) return
         clearTimeout(timer); synth.removeEventListener('voiceschanged', play)
         utterance = new SpeechSynthesisUtterance(text); utterance.voice = voice; utterance.lang = voice.lang
-        utterance.onstart = () => { if (!cancelled) host.electronAPI?.setOrbSpeaking(true) }
+        utterance.onstart = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(true); started?.() } }
         utterance.onend = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); done() } }
-        utterance.onerror = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error('Local voice playback failed. The text reply remains here.') } }
+        utterance.onerror = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error('Local awaaz nahi chali. Jawab screen par likha hai, awaaz me nahi bola gaya.') } }
         synth.speak(utterance)
       }
       synth.cancel(); synth.addEventListener('voiceschanged', play)
-      timer = setTimeout(() => { if (!cancelled && !utterance) error('A local voice is unavailable. The text reply remains here.') }, 1800)
+      timer = setTimeout(() => { if (!cancelled && !utterance) error('Local awaaz uplabdh nahi hai. Jawab screen par likha hai, awaaz me nahi bola gaya.') }, 1800)
       play()
-      return () => {
+      const cancel = () => {
         cancelled = true; clearTimeout(timer); synth.removeEventListener('voiceschanged', play)
         if (utterance) { utterance.onstart = null; utterance.onend = null; utterance.onerror = null }
         synth.cancel(); host.electronAPI?.setOrbSpeaking(false)
+        if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
       }
+      cancelActiveSpeak = cancel
+      return cancel
     },
   }
 }
