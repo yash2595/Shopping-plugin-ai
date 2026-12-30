@@ -8,12 +8,12 @@ from app.schemas.common import BaseSchema
 
 class AlertCreate(BaseSchema):
     listing_id: uuid.UUID
-    target_price: decimal.Decimal = Field(..., decimal_places=2, gt=0)
+    target_price: decimal.Decimal = Field(..., max_digits=12, decimal_places=2, gt=0, allow_inf_nan=False)
 
 
 class AlertUpdate(BaseSchema):
-    version: int = Field(..., ge=1)
-    target_price: Optional[decimal.Decimal] = Field(None, decimal_places=2, gt=0)
+    version: int = Field(..., ge=1, le=9223372036854775807)
+    target_price: Optional[decimal.Decimal] = Field(None, max_digits=12, decimal_places=2, gt=0, allow_inf_nan=False)
     status: Optional[str] = Field(None, pattern="^(cancelled)$")
 
 
