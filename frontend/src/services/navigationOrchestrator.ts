@@ -18,13 +18,13 @@ export interface NavigationExecutor {
 const visible = (context: NavigationContext) => context.target.active && context.target.window_focused
 const sameDocument = (a: NavigationContext, b: NavigationContext) => a.tabId === b.tabId && a.url === b.url && a.target.document_id === b.target.document_id && a.target.tab_id === b.target.tab_id
 export function validateNavigationCommands(commands: readonly BrowserCommand[]): BrowserCommand[] {
-  if (!commands.length || commands.length > 8) throw new Error('A browser plan needs one to eight steps.')
+  if (!commands.length || commands.length > 8) throw new Error('Browser plan me ek se aath step hone chahiye. Kuch chalaya nahi gaya.')
   return commands.map((step) => {
     const required: Record<string, string[]> = { navigate: ['kind', 'url'], open_result: ['kind', 'index'], switch: ['kind', 'tabId'], back: ['kind'], forward: ['kind'], reload: ['kind'], scroll_down: ['kind'], scroll_up: ['kind'] }
-    if (!required[step.kind] || Object.keys(step).sort().join() !== required[step.kind].sort().join()) throw new Error('Unsupported browser plan arguments.')
-    if (step.kind === 'navigate' && safeConversationUrl(step.url) !== step.url) throw new Error('Unsafe navigation destination.')
-    if (step.kind === 'open_result' && (!Number.isInteger(step.index) || step.index < 1 || step.index > 5)) throw new Error('Invalid result number.')
-    if (step.kind === 'switch' && !/^[a-zA-Z0-9_.:-]{1,100}$/.test(step.tabId)) throw new Error('Invalid tab identity.')
+    if (!required[step.kind] || Object.keys(step).sort().join() !== required[step.kind].sort().join()) throw new Error('Browser plan ka ek step samajh nahi aaya. Kuch chalaya nahi gaya.')
+    if (step.kind === 'navigate' && safeConversationUrl(step.url) !== step.url) throw new Error('Ye jagah kholna surakshit nahi laga. Kuch khola nahi gaya.')
+    if (step.kind === 'open_result' && (!Number.isInteger(step.index) || step.index < 1 || step.index > 5)) throw new Error('Result ka number sahi nahi hai.')
+    if (step.kind === 'switch' && !/^[a-zA-Z0-9_.:-]{1,100}$/.test(step.tabId)) throw new Error('Tab ki pehchan sahi nahi hai.')
     return Object.freeze({ ...step })
   })
 }
@@ -34,7 +34,16 @@ function verified(command: BrowserCommand, before: NavigationContext, after: Nav
   if (after.tabId !== before.tabId || after.target.tab_id !== before.target.tab_id) return false
   if (command.kind === 'navigate') {
     const expected = new URL(command.url), actual = new URL(after.url)
-    return after.target.document_id !== before.target.document_id && expected.origin === actual.origin && expected.pathname === actual.pathname &&
+    if (after.target.document_id === before.target.document_id) return false
+    // Google Maps search URL hamesha redirect hota hai (/maps/search/?api=1&query=…
+    // -> /maps/search/<query>/@lat,lng ya /maps/place/…), exact-match wahan
+    // hamesha fail hoga. Sirf Maps ke liye redirect-tolerant; baaki exact.
+    const mapsRedirect = /(^|\.)google\.[a-z.]+$/.test(expected.hostname)
+      && expected.pathname.startsWith('/maps/search')
+      && /(^|\.)google\.[a-z.]+$/.test(actual.hostname)
+      && /^\/maps\/(search|place|dir)\b/.test(actual.pathname)
+    if (mapsRedirect) return true
+    return expected.origin === actual.origin && expected.pathname === actual.pathname &&
       [...expected.searchParams].every(([key, value]) => actual.searchParams.get(key) === value)
   }
   if (command.kind === 'open_result') {
@@ -68,7 +77,7 @@ export class NavigationOrchestrator {
     this.cancel()
     this.executor = executor; this.expected = null; this.paused = false
     const id = crypto.randomUUID()
-    this.run = { run_id: id, status: 'planned', can_resume: false, message: 'Navigation plan ready.',
+    this.run = { run_id: id, status: 'planned', can_resume: false, message: 'Browser ka plan taiyaar hai.',
       steps: safe.map((command, index) => ({ step_id: `${id}:${index}`, command, status: 'pending' })) }
     this.deadline = this.clock() + this.maxDurationMs
     this.publish()
@@ -80,7 +89,7 @@ export class NavigationOrchestrator {
     if (this.run && ['planned', 'executing', 'paused'].includes(this.run.status)) this.executor?.stop()
     if (this.run && ['planned', 'executing', 'paused'].includes(this.run.status)) {
       for (const step of this.run.steps) if (step.status === 'executing') step.status = 'unknown'
-      this.run.status = 'cancelled'; this.run.can_resume = false; this.run.message = 'Browser plan cancelled; remaining steps will not run.'; this.publish()
+      this.run.status = 'cancelled'; this.run.can_resume = false; this.run.message = 'Browser ka plan band kar diya; baaki step nahi chalenge.'; this.publish()
     }
   }
   async resume(): Promise<NavigationRunSnapshot | null> {
@@ -95,42 +104,42 @@ export class NavigationOrchestrator {
       for (const step of run.steps) {
         if (step.status === 'completed') continue
         if (epoch !== this.epoch) return structuredClone(run)
-        if (this.clock() >= this.deadline) throw new Error('Navigation plan expired. Start a fresh request.')
+        if (this.clock() >= this.deadline) throw new Error('Browser plan purana ho gaya. Nayi baat bolkar phir shuru karo.')
         const before = await executor.observe()
         if (epoch !== this.epoch) return structuredClone(run)
         if (this.paused || !visible(before) || this.expected && !sameDocument(this.expected, before)) {
           this.expected ??= before
           run.status = 'paused'; run.can_resume = sameDocument(this.expected, before)
-          run.message = this.expected && !sameDocument(this.expected, before) ? 'The browser target changed. Check the page and start a fresh request.' : 'Browser plan paused. Bring the same tab to the foreground, then Resume.'
+          run.message = this.expected && !sameDocument(this.expected, before) ? 'Browser ka page badal gaya hai. Screen dekh kar nayi baat bolkar phir shuru karo.' : 'Browser ka plan ruka hai. Wahi tab saamne lao, phir “Browser plan aage badhao” dabao.'
           this.publish(); return structuredClone(run)
         }
         this.expected = before
         step.status = 'executing'; run.status = 'executing'; run.can_resume = false
-        run.message = 'Executing one browser step and waiting for evidence.'; this.publish()
+        run.message = 'Browser ka ek step kar rahi hoon, ho jaye to check karungi.'; this.publish()
         let timer: ReturnType<typeof setTimeout> | undefined
         try {
           const outcome = await Promise.race([executor.execute(step.command, before, step.step_id),
-            new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Navigation timed out; its result is unconfirmed.')), Math.min(31000, this.deadline - this.clock())) })])
+            new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('Browser step me samay khatm ho gaya; hua ya nahi, pakka nahi hai.')), Math.min(31000, this.deadline - this.clock())) })])
           if (epoch !== this.epoch) return structuredClone(run)
-          if (this.clock() >= this.deadline) throw new Error('Navigation plan expired; its last result is unconfirmed.')
+          if (this.clock() >= this.deadline) throw new Error('Browser plan purana ho gaya; aakhri step hua ya nahi, pakka nahi hai.')
           if (!outcome.success) { step.status = 'failed'; throw new Error(outcome.message) }
           const after = await executor.observe()
           if (epoch !== this.epoch) return structuredClone(run)
           if (!verified(step.command, before, after)) {
             step.status = 'unknown'; run.status = 'paused'; run.can_resume = false
-            run.message = 'Navigation outcome could not be verified. Check the page and start a fresh request.'
+            run.message = 'Browser step hua ya nahi, check nahi ho paya. Screen dekh kar nayi baat bolkar phir shuru karo.'
             this.publish(); return structuredClone(run)
           }
           step.status = 'completed'; this.expected = after
           executor.observed?.(after); this.publish()
         } finally { if (timer) clearTimeout(timer) }
       }
-      run.status = 'completed'; run.can_resume = false; run.message = 'Browser plan completed and each step was verified.'; this.publish()
+      run.status = 'completed'; run.can_resume = false; run.message = 'Browser ka plan ho gaya, har step check kar liya.'; this.publish()
     } catch (error) {
       if (epoch === this.epoch) {
         const pending = run.steps.find((step) => step.status === 'executing')
         if (pending) pending.status = 'unknown'
-        run.status = 'failed'; run.can_resume = false; run.message = error instanceof Error ? error.message : 'Browser plan failed.'
+        run.status = 'failed'; run.can_resume = false; run.message = error instanceof Error ? error.message : 'Browser ka plan poora nahi ho paya.'
         executor.stop(); this.publish()
       }
     } finally { if (this.activeEpoch === epoch) this.active = false }
@@ -202,27 +211,27 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
   }
   try {
     for (let step = 0; step < 32 && reply.work_ids.length; step++) {
-      if (!executor.alive()) return { reply, note: 'Browser work stopped before dispatch.' }
+      if (!executor.alive()) return { reply, note: 'Browser ka kaam bhejne se pehle hi ruk gaya.' }
       const available = await api.getAiWork(reply.conversation_id)
       const work = available.find((item) => reply.work_ids.includes(item.dispatch_id))
-      if (!work) return { reply, note: 'No dispatch is available. Check the conversation before continuing.' }
-      if (Date.now() >= Math.min(deadline, Date.parse(work.deadline_at))) return { reply, note: 'Search time limit reached. Remaining stores are unconfirmed; request fresh prices to continue.' }
-      if (work.status === 'claimed') return { reply, note: 'An earlier browser attempt is unconfirmed and will not be repeated. Wait for its deadline, then request fresh prices, or Stop the task.' }
+      if (!work) return { reply, note: 'Bhejne ke liye koi kaam taiyaar nahi hai. Baat-cheet dekh kar aage badho.' }
+      if (Date.now() >= Math.min(deadline, Date.parse(work.deadline_at))) return { reply, note: 'Khojne ka samay khatm ho gaya. Baaki dukaanon ka pakka nahi hai; taaza daam mangkar aage badho.' }
+      if (work.status === 'claimed') return { reply, note: 'Pehle wala browser kaam pakka nahi hua tha, use dobara nahi karungi. Thoda ruko, phir taaza daam mango, ya kaam rok do.' }
       const before = await executor.observe()
-      if (!executor.alive() || !visible(before)) return { reply, note: 'Pending work needs the same foreground browser tab. Nothing was executed.' }
+      if (!executor.alive() || !visible(before)) return { reply, note: 'Baaki kaam ke liye wahi tab saamne chahiye. Abhi kuch kiya nahi gaya hai.' }
       const key = reply.conversation_id + ':' + work.dispatch_id
-      if (runtimeClaims.has(key)) return { reply, note: 'This work was already attempted. Check or cancel the pending conversation; it will not be replayed.' }
-      if (runtimeClaims.size >= 500) return { reply, note: 'Browser work journal is full. Stop pending work and restart before a new request.' }
+      if (runtimeClaims.has(key)) return { reply, note: 'Ye kaam pehle try ho chuka hai, dobara nahi chalega. Baat-cheet dekh lo ya kaam rok do.' }
+      if (runtimeClaims.size >= 500) return { reply, note: 'Browser kaam ka record bhar gaya hai. Baaki kaam rok kar app dobara kholo, phir nayi baat bolo.' }
       const claimId = crypto.randomUUID()
       runtimeClaims.set(key, claimId)
       const claimed = await api.claimAiWork(reply.conversation_id, work.dispatch_id, { claim_id: claimId, expected_version: reply.version, target: before.target, origin: new URL(before.url).origin })
-      if (!executor.alive()) return { reply, note: 'Claimed work stopped before browser execution.' }
-      progress('Checking claimed read-only browser work.', work.dispatch_id, 'executing')
+      if (!executor.alive()) return { reply, note: 'Liya hua kaam browser me karne se pehle ruk gaya.' }
+      progress('Liye hue browser kaam ki jaanch kar rahi hoon.', work.dispatch_id, 'executing')
       const receipt: RuntimeReceipt = { event_id: crypto.randomUUID(), expected_version: reply.version, claim_token: claimed.claim_token, origin: new URL(before.url).origin }
       if (claimed.kind === 'browser') {
         const tool = (claimed.work.tool as { name?: string } | undefined)?.name
         if (tool === 'read_product' || tool === 'read_specs') {
-          progress('Reading product facts on the current visible page.', work.dispatch_id, 'executing')
+          progress('Saamne wale page se product ki detail padh rahi hoon.', work.dispatch_id, 'executing')
           const capture = await executor.capture(before.tabId)
           const after = await executor.observe()
           if (!executor.alive()) return { reply, note: 'Capture stopped; no result was submitted.' }
@@ -231,7 +240,7 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
           } else receipt.browser = { outcome: 'failed', target: before.target, observed_at: new Date().toISOString(), error_code: 'PRODUCT_READ_UNAVAILABLE' }
         } else {
           receipt.browser = { outcome: 'failed', target: before.target, observed_at: new Date().toISOString(), error_code: 'READ_ONLY_EXECUTOR' }
-          note = 'This browser executor does not click cart, variant or purchase controls.'
+          note = 'Vaani cart, variant ya kharid wala button nahi dabati.'
         }
       } else if (claimed.kind === 'navigation') {
         const offer = claimed.work.offer as { url?: string; identity?: { brand: string; model: string; condition: string; attributes: Record<string, string> } } | undefined
@@ -257,7 +266,7 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
         if (!matches && url && offer?.identity && executor.searchOffers && retailerProfile(after.url)?.search === false) {
           const structured = await executor.searchOffers(after.tabId)
           const checked = await executor.observe()
-          if (!executor.alive()) return { reply, note: 'Offer verification stopped.' }
+          if (!executor.alive()) return { reply, note: 'Offer ki jaanch ruk gayi.' }
           if (structured.success && structured.document_id === after.target.document_id && sameDocument(after, checked) && visible(checked)) {
             const actual = structured.offers?.find((item) => item.url === url)
             const details = actual?.identity as typeof offer.identity | undefined
@@ -272,14 +281,14 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
           }
         }
         const final = await executor.observe()
-        if (!executor.alive()) return { reply, note: 'Offer verification stopped before receipt.' }
+        if (!executor.alive()) return { reply, note: 'Offer ki jaanch pakki hone se pehle ruk gayi.' }
         receipt.origin = new URL(after.url).origin
         if (product && matches && observedAt && sameDocument(after, final) && visible(final)) {
           receipt.navigation = { status: 'opened', observed_at: observedAt, url,
             target: final.target, identity: { ...identity, condition: normalize(identity.condition) }, product }
         } else {
           receipt.navigation = { status: 'failed', observed_at: new Date().toISOString() }
-          note = 'The destination could not be verified against the selected offer identity. No product-match claim was made.'
+          note = 'Khula page chune hue offer se mel khata hai ya nahi, pakka nahi hua. Product wahi hai, ye daava nahi kiya gaya.'
         }
       } else {
         const url = claimed.work.url
@@ -290,18 +299,18 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
         let verifiedLoad = false
         if (typeof url === 'string' && safeConversationUrl(url) === url) {
           const result = await executor.navigate(url, before, work.dispatch_id)
-          if (!executor.alive()) return { reply, note: 'Search navigation stopped.' }
+          if (!executor.alive()) return { reply, note: 'Khoj wala page kholna ruk gaya.' }
           after = await executor.observe()
           verifiedLoad = result.success && verified({ kind: 'navigate', url }, before, after)
         }
         progress(searchDescription + (verifiedLoad ? ' · page load verified.' : ' · page load unconfirmed.'), searchActivity, verifiedLoad ? 'completed' : 'failed')
         const captureActivity = work.dispatch_id + ':capture'
-        if (verifiedLoad) progress('Reading the visible store page for prices, variants and offer terms.', captureActivity, 'executing')
+        if (verifiedLoad) progress('Saamne wali dukaan ke page se daam, variant aur offer ki shartein padh rahi hoon.', captureActivity, 'executing')
         const captured = verifiedLoad && executor.searchOffers ? await executor.searchOffers(after.tabId) : null
         let final = await executor.observe()
-        if (!executor.alive()) return { reply, note: 'Search capture stopped before receipt submission.' }
+        if (!executor.alive()) return { reply, note: 'Khoj ki detail pakki hone se pehle ruk gayi.' }
         let stable = !!(captured?.success && captured.document_id === after.target.document_id && sameDocument(after, final) && visible(final))
-        if (verifiedLoad) progress(stable ? 'Store-page capture verified against the open document.' : 'Store-page capture could not be verified.', captureActivity, stable ? 'completed' : 'failed')
+        if (verifiedLoad) progress(stable ? 'Dukaan ke page se padhi detail khule page se mel kha gayi.' : 'Dukaan ke page se padhi detail pakki nahi ho payi.', captureActivity, stable ? 'completed' : 'failed')
         const offers = stable && Array.isArray(captured?.offers) && captured.offers.length <= 20 ? [...captured.offers] : []
         const listings = stable && Array.isArray(captured?.listings) ? [...captured.listings].slice(0, 3) : []
         const searchOrigin = new URL(after.url).origin
@@ -309,37 +318,37 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
         const discovery = !!reply.market_result?.discovery
         let storeDetailReads = 0
         for (const candidate of candidates) {
-          if (!executor.alive()) return { reply, note: 'Product detail verification stopped.' }
+          if (!executor.alive()) return { reply, note: 'Product detail ki jaanch ruk gayi.' }
           if (storeDetailReads >= 3 || Date.now() >= Math.min(deadline, Date.parse(work.deadline_at))) break
           if (typeof candidate !== 'string' || safeConversationUrl(candidate) !== candidate || new URL(candidate).origin !== searchOrigin ||
               !retailerProfile(candidate) || retailerProfile(candidate)!.search) continue
           // Recheck the preceding observed document before every additional effect.
           const source = await executor.observe()
-          if (!executor.alive()) return { reply, note: 'Product detail verification stopped.' }
+          if (!executor.alive()) return { reply, note: 'Product detail ki jaanch ruk gayi.' }
           if (!sameDocument(final, source) || !visible(source)) { stable = false; break }
           detailReads++; storeDetailReads++
           const detailActivity = `${work.dispatch_id}:detail:${detailReads}`
           progress(describeBrowserCommand({ kind: 'navigate', url: candidate }) + ' — observed result; checking exact product details.', detailActivity, 'executing')
           const loaded = await executor.navigate(candidate, source, `${work.dispatch_id}:detail:${detailReads}`)
-          if (!executor.alive()) return { reply, note: 'Product detail navigation stopped.' }
+          if (!executor.alive()) return { reply, note: 'Product page kholna ruk gaya.' }
           after = await executor.observe()
           if (!loaded.success || !verified({ kind: 'navigate', url: candidate }, source, after)) {
-            progress('Observed product page load could not be verified.', detailActivity, 'failed')
+            progress('Product page khulna pakka nahi ho paya.', detailActivity, 'failed')
             stable = false; break
           }
           const detail = await executor.searchOffers!(after.tabId)
           final = await executor.observe()
-          if (!executor.alive()) return { reply, note: 'Product detail capture stopped.' }
+          if (!executor.alive()) return { reply, note: 'Product detail padhna ruk gaya.' }
           if (!sameDocument(after, final) || !visible(final)) {
             progress('Product page changed; its details are unconfirmed.', detailActivity, 'failed')
             stable = false; break
           }
           let personalFacts = false
           if (discovery) {
-            progress('Reading this product’s specifications, review samples and public offer conditions for your preferences.', detailActivity, 'executing')
+            progress('Is product ki detail, kuch reviews aur offer ki shartein aapki pasand ke hisaab se padh rahi hoon.', detailActivity, 'executing')
             const read = await executor.capture(after.tabId)
             final = await executor.observe()
-            if (!executor.alive()) return { reply, note: 'Personal product capture stopped.' }
+            if (!executor.alive()) return { reply, note: 'Product detail padhna ruk gaya.' }
             if (!sameDocument(after, final) || !visible(final)) { stable = false; break }
             const snapshot = read.success ? read.snapshot : undefined
             const snapshotUrl = snapshot && safeConversationUrl(snapshot.url)
@@ -374,29 +383,29 @@ export async function drainRuntimeNavigation(api: RuntimeWorkApi, initial: Runti
               if (listing.url === candidate && listings.length < 3 && !listings.some((item) => item.url === listing.url)) listings.push(listing)
             }
           }
-          progress(personalFacts ? 'Captured product facts and available public offer terms; eligibility and final delivery total remain unverified.' : exactCount ? `Verified ${exactCount} observation(s) for ${new URL(candidate).hostname}${new URL(candidate).pathname}.` : 'No exact product evidence was captured from this result.', detailActivity, exactCount || personalFacts ? 'completed' : 'failed')
+          progress(personalFacts ? 'Product ki detail aur offer ki shartein padh li; offer milega ya nahi aur delivery ka antim kharch pakka nahi hai.' : exactCount ? `${new URL(candidate).hostname} par ${exactCount} detail check kar li.` : 'Is result se product ka pakka saboot nahi mila.', detailActivity, exactCount || personalFacts ? 'completed' : 'failed')
         }
         const accepted = stable && (offers.length > 0 || discovery && listings.some((item) => item.details)) && offers.length <= 20
         receipt.origin = new URL(after.url).origin
         receipt.search = { status: accepted ? 'complete' : 'blocked', target: final.target, observed_at: new Date().toISOString(), offers: accepted ? offers : [], listings: stable ? listings.filter((item) => item.details || !offers.some((offer) => offer.url === item.url)) : [] }
-        note = accepted ? 'Observed structured offers with bounded product-detail verification; shipping and extra fees remain unknown. This is not an exhaustive store search or a verified cheapest delivered price.' :
-          'Verified cross-store offer extraction is unavailable for this page. Search pages may be opened, but no cheapest-price claim was made.'
+        note = accepted ? 'Dukaanon ke daam product detail se jaanch kar liye; delivery aur upar ka kharch abhi pata nahi hai. Ye har dukaan ki khoj nahi hai, aur sabse sasta pakka nahi hai.' :
+          'Is page se pakke daam nahi padhe ja sakte. Khoj wala page khul sakta hai, par sabse saste ka daava nahi kiya gaya hai.'
       }
-      if (!executor.alive()) return { reply, note: 'Browser work stopped before receipt submission.' }
+      if (!executor.alive()) return { reply, note: 'Browser ka kaam pakka hone se pehle ruk gaya.' }
       try {
         reply = await api.submitAiReceipt(reply.conversation_id, work.dispatch_id, receipt)
         executor.replied?.(reply)
         const observed = receipt.browser?.outcome === 'observed' || receipt.navigation?.status === 'opened' || receipt.search?.status === 'complete'
-        progress(observed ? 'Browser evidence accepted.' : 'Browser work acknowledged without verified result.', work.dispatch_id, observed ? 'completed' : 'failed')
+        progress(observed ? 'Browser ka saboot mil gaya.' : 'Browser ka kaam mila, par result pakka nahi hua.', work.dispatch_id, observed ? 'completed' : 'failed')
       } catch (error) {
-        progress('Browser receipt could not be confirmed.', work.dispatch_id, 'failed')
+        progress('Browser ka kaam pakka nahi ho paya.', work.dispatch_id, 'failed')
         throw error
       }
     }
-    if (reply.work_ids.length) note = 'The 32-store browser limit was reached. Check the conversation before continuing.'
+    if (reply.work_ids.length) note = 'Browser me dukaan dekhne ki seema poori ho gayi. Aage badhne se pehle baat-cheet dekh lo.'
     return { reply, note }
   } finally {
     // Stop, extraction errors and late callbacks cannot leave a visible row spinning.
-    for (const id of pendingActivity) progress('Work stopped before its outcome was confirmed.', id, 'failed')
+    for (const id of pendingActivity) progress('Kaam pakka hone se pehle ruk gaya.', id, 'failed')
   }
 }
