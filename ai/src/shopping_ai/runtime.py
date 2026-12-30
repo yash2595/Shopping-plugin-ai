@@ -11,6 +11,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter, model_validator
 
+from shopping_ai.brain import BrainInterpreter
 from shopping_ai.browser import BrowserResult, BrowserTarget
 from shopping_ai.checkpoint import dump_checkpoint, load_checkpoint
 from shopping_ai.config import AIConfig
@@ -352,9 +353,16 @@ async def live_runtime(
         audio = None
         if speech is not None:
             audio = await stack.enter_async_context(SpeechProvider(speech, config))
+        # Model hi asal dimaag hai; brain use primary rakhta hai aur fail
+        # hone par flagged rules fallback deta hai.
+        brain = BrainInterpreter(
+            model,
+            max_attempts=config.brain_max_attempts,
+            timeout_seconds=config.timeout_seconds,
+        )
         yield create_runtime(
             model,
-            interpreter=model,
+            interpreter=brain,
             detail_interpreter=model,
             transcriber=audio,
             synthesizer=audio,
