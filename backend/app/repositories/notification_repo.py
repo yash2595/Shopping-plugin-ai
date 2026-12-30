@@ -21,7 +21,7 @@ class NotificationRepository:
         stmt = select(AlertNotification).where(AlertNotification.user_id == user_id)
         if status:
             stmt = stmt.where(AlertNotification.status == status)
-        stmt = stmt.order_by(AlertNotification.created_at.desc())
+        stmt = stmt.order_by(AlertNotification.created_at.desc()).limit(100)
         return list(db.scalars(stmt).all())
 
     def get_notification_by_id(
