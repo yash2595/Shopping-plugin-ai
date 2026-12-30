@@ -22,6 +22,10 @@ class AuthService:
 
         This is data erasure, not identity-provider account closure or backup removal.
         Session deletion cascades to checkpoints, events and pending browser work.
+        Workflow steps/records live inside WorkflowRun.state_json, so deleting
+        the run erases them; pending actions and tool context are deleted
+        explicitly first (FK children before the run), each scoped to this
+        user only — another user's workflow rows are never touched.
         """
         from sqlalchemy import delete
         from app.models.alert import AlertNotification, PriceAlert
@@ -29,10 +33,65 @@ class AuthService:
         from app.models.product import PriceObservation, ProductSnapshot
         from app.models.review import ReviewSummary
         from app.models.session import Session as ChatSession
+        from app.models.brain import Feedback, MemoryConsent, UserMemory
+        from app.models.privacy import ConsentEvent
+        from app.models.unique import FormSaathiSession, StudySession
+        from app.models.calendar import Bill, Reminder
+        from app.models.integration import (
+            AppointmentRequest,
+            BookingAttempt,
+            EmailDraft,
+            EmailSendAttempt,
+            IntegrationAuditEvent,
+        )
+        from app.models.knowledge import KnowledgeEmbedding
+        from app.models.parity import (
+            SavedShortcut,
+            ScheduledBrowserTask,
+            SitePermissionRule,
+        )
+        from app.models.travel import TravelPlan
+        from app.models.workflow import (
+            WorkflowPendingAction,
+            WorkflowRun,
+            WorkflowToolContext,
+        )
 
         db.execute(select(User.id).where(User.id == user_id).with_for_update())
         db.execute(delete(ReviewSummary).where(ReviewSummary.summary["owner_id"].astext == str(user_id)))
-        for model in (AlertNotification, PriceAlert, PriceObservation, ProductSnapshot, ShoppingContext, ChatSession):
+        # Parity bhi personal data hai: scheduled task pehle (shortcut
+        # FK), phir shortcut aur site rule — erasure par teeno mitein,
+        # warna band site/shortcut erasure ke baad bhi bacha rehta tha.
+        for model in (ScheduledBrowserTask, SavedShortcut, SitePermissionRule):
+            db.execute(delete(model).where(model.user_id == user_id))
+        for model in (WorkflowPendingAction, WorkflowToolContext, WorkflowRun):
+            db.execute(delete(model).where(model.user_id == user_id))
+        # Consent history bhi user ka personal data hai: data-erasure
+        # par wo bhi mit ti hai (append-only ka matlab hai koi edit/
+        # chhupa delete nahi; user ki khud ki erasure isse alag hai).
+        # Form/study bhi personal data hai (encrypted PII samet):
+        # erasure par dono mitein, form pehle (study FK SET NULL hai
+        # par kram saaf rakho), study feedback se pehle.
+        for model in (FormSaathiSession, StudySession, AlertNotification, PriceAlert, PriceObservation, ProductSnapshot, ShoppingContext, ChatSession, UserMemory, Feedback, MemoryConsent, ConsentEvent):
+            db.execute(delete(model).where(model.user_id == user_id))
+        # Calendar/travel/integrations/knowledge bhi personal data hai:
+        # pehle ye erasure se bach jate the (reminder/bill/yatra/email
+        # draft/doctor request/embedding row padi rehti thi). Kram FK
+        # ke hisaab se: travel pehle (reminder/bill FK SET NULL hai),
+        # phir reminder/bill; integration audit/attempts pehle, draft/
+        # request baad me. Identity + usage counters bache rehte hain
+        # (abuse limit), account delete alag raasta hai.
+        for model in (
+            TravelPlan,
+            Reminder,
+            Bill,
+            IntegrationAuditEvent,
+            EmailSendAttempt,
+            EmailDraft,
+            BookingAttempt,
+            AppointmentRequest,
+            KnowledgeEmbedding,
+        ):
             db.execute(delete(model).where(model.user_id == user_id))
         db.commit()
 
