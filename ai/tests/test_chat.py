@@ -91,27 +91,49 @@ def completion(value, **updates):
     }
 
 
-def test_social_generation_filters_history_and_requires_hindi_script():
+def test_social_generation_filters_history_and_requires_hinglish_roman():
     calls = []
+    prompts = []
+    replies = iter(
+        [
+            {"text": "अच्छा लगा सुनकर! आज क्या देखना चाहेंगे?"},
+            {"text": "I am fine, thank you!"},
+            {"text": "Sunkar accha laga! Aaj kya dekhna hai?"},
+        ]
+    )
 
     def handler(request):
         body = json.loads(request.content)
         data = json.loads(body["messages"][1]["content"])
         calls.append(data)
+        prompts.append(body["messages"][0]["content"])
         assert data["kind"] == "wellbeing_answer"
         assert data["previous_social_remarks"] == ["hello"]
-        return httpx.Response(200, json=completion({"text": "I am fine, thank you!"}))
+        return httpx.Response(200, json=completion(next(replies)))
 
     async def check():
         async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
             model = ChatProvider(settings(), client=client)
-            with pytest.raises(ProviderError, match="SOCIAL_LANGUAGE_MISMATCH"):
+            # Devanagari model output is rejected, never shown to the user.
+            with pytest.raises(ProviderError, match="MODEL_INVALID_OUTPUT"):
                 await model.converse(
                     "main theek hoon", "hi-Latn", ("hello", "Puma private shopping details")
                 )
+            # The assistant must not claim it is fine when the user said they are.
+            with pytest.raises(ProviderError, match="SOCIAL_SPEAKER_MISMATCH"):
+                await model.converse(
+                    "main theek hoon", "hi-Latn", ("hello", "Puma private shopping details")
+                )
+            reply = await model.converse(
+                "main theek hoon", "hi-Latn", ("hello", "Puma private shopping details")
+            )
+            assert reply.text == "Sunkar accha laga! Aaj kya dekhna hai?"
 
     asyncio.run(check())
-    assert len(calls) == 1
+    assert len(calls) == 3
+    assert "everyday Hinglish written in Roman" in prompts[0]
+    assert "NEVER use" in prompts[0] and "Devanagari script" in prompts[0]
+    assert "Hindi in Devanagari script, NOT Roman" not in prompts[0]
 
 
 def test_real_transport_contract_wires_natural_dialogue_to_confirmed_search(now):
@@ -350,3 +372,151 @@ def test_navigation_role_uses_its_own_structured_prompt_and_no_dom_context():
 
     asyncio.run(scenario())
     assert len(calls) == 1
+
+
+# -- brain understand: Gemini chat + Ollama local, fake transport only --
+
+
+def _ollama_settings():
+    return ChatSettings(
+        local_only=True,
+        endpoint="http://127.0.0.1:11434/v1/chat/completions",
+        model="llama3.2",
+        token_parameter="max_tokens",
+    )
+
+
+def _brain_intent_json():
+    return {
+        "skill": "shopping",
+        "intent": "requirements",
+        "confidence": 0.9,
+        "understood": "Shoes chahiye.",
+    }
+
+
+def test_ollama_understand_success_no_cloud_key():
+    calls = []
+
+    def handler(request):
+        calls.append(request)
+        assert "authorization" not in request.headers
+        body = json.loads(request.content)
+        assert body["response_format"]["json_schema"]["name"] == "BrainIntent"
+        return httpx.Response(200, json=completion(_brain_intent_json()))
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            model = ChatProvider(_ollama_settings(), client=client)
+            intent = await model.understand("mujhe shoes chahiye")
+            assert intent.skill == "shopping" and intent.intent == "requirements"
+
+    asyncio.run(scenario())
+    assert len(calls) == 1
+
+
+def test_gemini_chat_understand_success():
+    def handler(request):
+        assert request.headers["authorization"].startswith("Bearer ")
+        return httpx.Response(200, json=completion(_brain_intent_json()))
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            intent = await ChatProvider(settings(), client=client).understand("mujhe shoes chahiye")
+            assert intent.skill == "shopping"
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "status,code,retryable",
+    [
+        (429, "MODEL_RATE_LIMIT", True),
+        (401, "MODEL_AUTH_ERROR", False),
+        (500, "MODEL_API_ERROR", True),
+    ],
+)
+def test_ollama_understand_http_errors(status, code, retryable):
+    def handler(request):
+        return httpx.Response(status, text="SECRET failure detail")
+
+    async def scenario():
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+            model = ChatProvider(_ollama_settings(), client=client)
+            with pytest.raises(ProviderError) as caught:
+                await model.understand("shoes chahiye")
+            assert caught.value.code == code
+            assert caught.value.retryable is retryable
+            assert "SECRET" not in str(caught.value)
+
+    asyncio.run(scenario())
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {},
+        {"choices": []},
+        completion({"skill": "made_up", "intent": "requirements"}),
+        completion({"skill": "shopping", "intent": "email_draft"}),
+        completion({}, message={"content": "not JSON"}),
+        completion(_brain_intent_json(), finish_reason="length"),
+    ],
+)
+def test_ollama_understand_invalid_output_fails_closed(payload):
+    async def scenario():
+        transport = httpx.MockTransport(lambda _: httpx.Response(200, json=payload))
+        async with httpx.AsyncClient(transport=transport) as client:
+            model = ChatProvider(_ollama_settings(), client=client)
+            with pytest.raises(ProviderError):
+                await model.understand("shoes chahiye")
+
+    asyncio.run(scenario())
+
+
+def test_ollama_understand_timeout_and_connection_error_retryable():
+    async def slow(request):
+        await asyncio.sleep(5)
+        return httpx.Response(200, json=completion(_brain_intent_json()))
+
+    async def scenario():
+        config = AIConfig(provider="gemini", model="llama3.2", timeout_seconds=0.05)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(slow)) as client:
+            model = ChatProvider(_ollama_settings(), config, client=client)
+            with pytest.raises(ProviderError) as caught:
+                await model.understand("shoes chahiye")
+            assert caught.value.code == "MODEL_CONNECTION_ERROR"
+            assert caught.value.retryable is True
+
+        def refuse(request):
+            raise httpx.ConnectError("private connection detail")
+
+        async with httpx.AsyncClient(transport=httpx.MockTransport(refuse)) as client:
+            model = ChatProvider(_ollama_settings(), client=client)
+            with pytest.raises(ProviderError) as caught:
+                await model.understand("shoes chahiye")
+            assert caught.value.code == "MODEL_CONNECTION_ERROR"
+            assert caught.value.retryable is True
+            assert "private" not in str(caught.value)
+
+    asyncio.run(scenario())
+
+
+def test_provider_failure_falls_back_labelled_through_brain():
+    """Ollama fail -> BrainInterpreter imaandaar rules fallback, model
+    hone ka jhooth nahi."""
+    from shopping_ai.brain import BrainInterpreter
+
+    async def scenario():
+        transport = httpx.MockTransport(lambda _: httpx.Response(500, text="boom"))
+        async with httpx.AsyncClient(transport=transport) as client:
+            model = ChatProvider(_ollama_settings(), client=client)
+            brain = BrainInterpreter(model, max_attempts=2, timeout_seconds=5)
+            result = await brain.understand("mujhe shoes kharidne hain")
+            assert result.source == "rules_fallback"
+            assert result.fallback_used is True
+            assert result.fallback_reason == "MODEL_API_ERROR"
+            assert result.attempts == 2
+            assert result.intent.skill == "shopping"
+
+    asyncio.run(scenario())
