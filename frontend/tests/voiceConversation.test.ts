@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import {
+  VoiceConversation, createLocalVoiceIO, describeVoiceStatus,
+  playbackNotReadyMessage, transcriptionNotReadyMessage,
+  type LocalVoiceApi, type VoiceIO, type VoiceState,
+} from '../src/services/voiceConversation.ts'
+
+const src = (rel: string) => readFileSync(new URL(`../${rel}`, import.meta.url), 'utf8')
+const settle = () => new Promise((resolve) => setTimeout(resolve, 390))
+const tick = () => new Promise((resolve) => setImmediate(resolve))
+
+function harness(speakImpl?: VoiceIO['speak']) {
+  const calls = { listened: 0, speakCancelled: 0, interrupted: 0, turns: [] as string[], spoken: [] as string[] }
+  let input!: Parameters<VoiceIO['listen']>[0]
+  let finishSpeak!: () => void
+  const io: VoiceIO = {
+    listen: (callbacks) => { input = callbacks; calls.listened++; return () => {} },
+    speak: speakImpl ?? ((text, done) => { calls.spoken.push(text); finishSpeak = done; return () => { calls.speakCancelled++ } }),
+  }
+  const states: VoiceState[] = []
+  const loop = new VoiceConversation(io, {
+    allowed: () => true,
+    changed: (state) => states.push(state),
+    interrupt: () => { calls.interrupted++ },
+    turn: async (text) => { calls.turns.push(text); return `Jawab: ${text}` },
+  })
+  return { calls, loop, states, input: () => input, finish: () => finishSpeak() }
+}
+
+test('transcript confirm bina brain ko nahi jata; sudhara hua text hi jata hai', async () => {
+  const h = harness()
+  try {
+    h.loop.start(); h.finish(); await settle()
+    h.input().final('Flipkart par hedphone dikhao', 0.95)
+    assert.deepEqual(h.calls.turns, [])
+    assert.equal(h.loop.snapshot().phase, 'confirming')
+    assert.equal(h.loop.snapshot().pendingTranscript, 'Flipkart par hedphone dikhao')
+    assert.match(h.loop.snapshot().message, /Maine ye suna: “Flipkart par hedphone dikhao”/)
+    assert.match(h.loop.snapshot().message, /Confirm bina aage kuch nahi bhejungi/)
+    // Khali sudhaar aage nahi jata, confirm card wahi rehta hai.
+    h.loop.confirmTranscript('   ')
+    assert.deepEqual(h.calls.turns, []); assert.equal(h.loop.snapshot().phase, 'confirming')
+    h.loop.confirmTranscript('Flipkart par headphone dikhao')
+    await tick()
+    assert.deepEqual(h.calls.turns, ['Flipkart par headphone dikhao'])
+    assert.equal(h.loop.snapshot().pendingTranscript, '')
+  } finally { h.loop.stop(false) }
+})
+
+test('galat suna to Dobara bolo: kuch aage nahi gaya, phir sunta hai', async () => {
+  const h = harness()
+  try {
+    h.loop.start(); h.finish(); await settle()
+    const listenedBefore = h.calls.listened
+    h.input().final('galat suna hua', 0.95)
+    h.loop.rejectTranscript()
+    assert.deepEqual(h.calls.turns, [])
+    assert.equal(h.loop.snapshot().phase, 'listening')
+    assert.equal(h.calls.listened, listenedBefore + 1)
+    assert.match(h.loop.snapshot().message, /wo baat aage nahi bheji/)
+    h.input().final('sahi baat', 0.95); h.loop.confirmTranscript(); await tick()
+    assert.deepEqual(h.calls.turns, ['sahi baat'])
+  } finally { h.loop.stop(false) }
+})
+
+test('Bolna roko: awaaz band, session chalu, phir sunta hai; late done kuch nahi karta', async () => {
+  const h = harness()
+  try {
+    h.loop.start()
+    assert.equal(h.loop.snapshot().phase, 'speaking')
+    h.loop.stopSpeaking()
+    assert.equal(h.calls.speakCancelled, 1)
+    assert.equal(h.loop.snapshot().enabled, true)
+    assert.equal(h.loop.snapshot().phase, 'listening')
+    assert.equal(h.loop.snapshot().audible, false)
+    assert.match(h.loop.snapshot().message, /Bolna rok diya/)
+    assert.equal(h.calls.interrupted, 0)
+    const listened = h.calls.listened
+    h.finish(); await settle()
+    assert.equal(h.calls.listened, listened)
+    assert.equal(h.loop.snapshot().phase, 'listening')
+  } finally { h.loop.stop(false) }
+})
+
+test('naya jawab aaye to purani awaaz band ho jati hai', async () => {
+  const h = harness()
+  try {
+    h.loop.start()
+    assert.equal(h.loop.snapshot().phase, 'speaking')
+    h.loop.submit('naya sawaal')
+    assert.equal(h.calls.speakCancelled, 1)
+    await tick()
+    assert.deepEqual(h.calls.turns, ['naya sawaal'])
+    assert.equal(h.calls.spoken.at(-1), 'Jawab: naya sawaal')
+  } finally { h.loop.stop(false) }
+})
+
+test('local IO me dusra speak pehle wale ko khud band karta hai', async () => {
+  const wav = btoa('RIFF' + String.fromCharCode(40, 0, 0, 0) + 'WAVE' + 'audio')
+  let stopped = 0, played = 0
+  class Engine {
+    state = 'running'; destination = {}
+    resume() { return Promise.resolve() }
+    close() { this.state = 'closed'; return Promise.resolve() }
+    decodeAudioData() { return Promise.resolve({}) }
+    createBufferSource() {
+      const source = { buffer: null, onended: null as (() => void) | null, connect() {}, disconnect() {},
+        start() { played++ }, stop() { stopped++; source.onended?.() } }
+      return source
+    }
+  }
+  const api: LocalVoiceApi = {
+    getLocalVoiceStatus: async () => ({ enabled: true, transcription_ready: true, playback_ready: true, stt_provider: 'gemini', output_provider: 'gemini' }),
+    synthesizeLocalSpeech: async () => ({ audio_base64: wav, content_type: 'audio/wav' }),
+    transcribeLocalAudio: async () => ({ text: 'x', confidence: 0.9 }),
+  }
+  const io = createLocalVoiceIO(api, { AudioContext: Engine } as unknown as Window)
+  io.speak('pehla jawab', () => assert.fail('purana jawab pura nahi hona chahiye'), () => assert.fail('purana jawab error nahi dena chahiye'))
+  await tick(); await tick()
+  assert.equal(played, 1)
+  const cancelSecond = io.speak('dusra jawab', () => {}, () => assert.fail('dusra jawab error nahi dena chahiye'))
+  assert.equal(stopped, 1)
+  await tick(); await tick()
+  assert.equal(played, 2)
+  cancelSecond(); io.dispose?.()
+})
+
+test('playback taiyaar na ho to nakli bol diya nahi: jawab screen par, wajah saaf, sunna jaari', async () => {
+  const notReady = { enabled: true, transcription_ready: true, playback_ready: false, stt_provider: 'gemini', output_provider: 'inworld' }
+  const h = harness((_text, _done, error) => { queueMicrotask(() => error(playbackNotReadyMessage(notReady))); return () => {} })
+  try {
+    h.loop.start()
+    await tick(); await settle()
+    const state = h.loop.snapshot()
+    assert.equal(state.enabled, true)
+    assert.equal(state.audible, false)
+    assert.equal(state.phase, 'listening')
+    assert.ok(state.reply)
+    assert.match(state.message, /Inworld awaaz taiyaar nahi hai/)
+    assert.match(state.message, /key yahan frontend me kabhi nahi dalti/)
+    assert.match(state.message, /Jawab screen par likha hai, awaaz me nahi bola gaya/)
+    assert.doesNotMatch(state.message, /bol diya|bola gaya hai/)
+  } finally { h.loop.stop(false) }
+})
+
+test('local IO: playback_ready bina synthesize bulata hi nahi, imaandaar error deta hai', async () => {
+  let synthesized = 0
+  class Engine { state = 'running'; resume() { return Promise.resolve() } close() { this.state = 'closed'; return Promise.resolve() } }
+  const io = createLocalVoiceIO({
+    getLocalVoiceStatus: async () => ({ enabled: true, transcription_ready: false, playback_ready: false, stt_provider: 'gemini', output_provider: 'gemini', gemini: false }),
+    synthesizeLocalSpeech: async () => { synthesized++; throw new Error('nahi bulana tha') },
+    transcribeLocalAudio: async () => { throw new Error('nahi bulana tha') },
+  }, { AudioContext: Engine, navigator: {} } as unknown as Window)
+  const speakError = await new Promise<string>((resolve) => io.speak('Jawab', () => resolve('done'), resolve))
+  assert.match(speakError, /Gemini awaaz taiyaar nahi hai/)
+  assert.match(speakError, /screen par likha hai, awaaz me nahi bola gaya/)
+  assert.equal(synthesized, 0)
+  const listenError = await new Promise<string>((resolve) => io.listen({
+    partial() {}, final: () => resolve('final'), error: resolve, end: () => resolve('end'),
+  }))
+  assert.match(listenError, /Sunne wala \(STT\) Gemini taiyaar nahi hai/)
+  assert.match(listenError, /server ki setting me dalni hogi/)
+  io.dispose?.()
+})
+
+test('voice status imaandaar Hinglish: provider kaun sa, ready ya wajah', () => {
+  const ready = describeVoiceStatus({ enabled: true, transcription_ready: true, playback_ready: true, stt_provider: 'inworld', output_provider: 'inworld', voice_name: 'Aarav' })
+  assert.match(ready[0], /Sunne wala \(STT\): Inworld — taiyaar hai\. Awaaz Inworld se samjhi jayegi\./)
+  assert.match(ready[1], /Bolne wali awaaz \(TTS\): Inworld, awaaz ka naam Aarav — taiyaar hai\. Jawab Inworld ki awaaz me bola jayega\./)
+  const inworldBinaKey = describeVoiceStatus({ enabled: true, transcription_ready: false, playback_ready: false, stt_provider: 'inworld', output_provider: 'inworld' })
+  assert.match(inworldBinaKey[0], /Sunne wala \(STT\) Inworld taiyaar nahi hai.*Inworld ki key server par set na ho.*frontend me kabhi nahi dalti/)
+  assert.match(inworldBinaKey[1], /Inworld awaaz taiyaar nahi hai.*screen par likha hai, awaaz me nahi bola gaya/)
+  assert.match(transcriptionNotReadyMessage({ enabled: true, transcription_ready: false, playback_ready: true, stt_provider: 'inworld' }), /awaaz Inworld se samjhi jani thi/)
+  const local = describeVoiceStatus({ enabled: true, transcription_ready: true, playback_ready: true, output_provider: 'windows' })
+  assert.match(local[0], /koi provider set nahi hai/)
+  assert.match(local[1], /Windows ki local awaaz — taiyaar hai/)
+  const binaKey = describeVoiceStatus({ enabled: true, transcription_ready: false, playback_ready: false, stt_provider: 'gemini', output_provider: 'gemini' })
+  assert.match(binaKey[0], /Gemini taiyaar nahi hai.*key yahan frontend me kabhi nahi dalti/)
+  assert.match(binaKey[1], /Gemini awaaz taiyaar nahi hai.*screen par likha hai/)
+  const geminiField = describeVoiceStatus({ enabled: true, transcription_ready: true, playback_ready: true, stt_provider: 'local', output_provider: 'windows', gemini: false })
+  assert.match(geminiField.at(-1)!, /Gemini server par set nahi hai/)
+  assert.match(describeVoiceStatus(null)[0], /pata nahi chali.*Bina jaanche ready nahi bolungi/)
+  assert.match(describeVoiceStatus({ enabled: false, transcription_ready: false, playback_ready: false })[0], /server par band hai/)
+  assert.match(transcriptionNotReadyMessage({ enabled: true, transcription_ready: false, playback_ready: true, stt_provider: 'local' }), /local model taiyaar nahi hai/)
+  for (const line of [...ready, ...binaKey]) assert.doesNotMatch(line, /transcription_ready|playback_ready|not configured|unavailable/i)
+})
+
+test('panel wiring: confirm card, Bolna roko, awaaz ki haalat; auto-send wala text gaya', () => {
+  const panel = src('src/components/saarthi/SaarthiPanel.tsx')
+  assert.match(panel, /Maine ye suna:/)
+  assert.match(panel, /Haan, sahi hai — bhejo/)
+  assert.match(panel, /Dobara bolo/)
+  assert.match(panel, /confirmTranscript\(correctionText\)/)
+  assert.match(panel, /rejectTranscript\(\)/)
+  assert.match(panel, />Bolna roko</)
+  assert.match(panel, /stopSpeaking\(\)/)
+  assert.match(panel, /Awaaz ki haalat/)
+  assert.match(panel, /describeVoiceStatus\(voiceInfo\)/)
+  assert.match(panel, /getLocalVoiceStatus\(\)/)
+  const voice = src('src/services/voiceConversation.ts')
+  for (const gone of ['apne aap bhej di jati', 'Interrupt and speak', 'Request timed out', 'Spoken request is too long']) {
+    assert.ok(!panel.includes(gone), gone)
+    assert.ok(!voice.includes(gone), gone)
+  }
+})
