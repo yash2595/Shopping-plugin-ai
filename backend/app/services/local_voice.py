@@ -368,29 +368,25 @@ class LocalVoice:
 
     @staticmethod
     def _prepare_clip(raw: bytes, fallback_format: str) -> tuple[bytes, str]:
-        """STT se pehle khamoshi kaato, dheemi awaaz uthao.
+        """STT se pehle kinare ki khamoshi kaato, awaaz mat chhedo.
 
         Frontend clip me 20s tak leading aur 4s trailing khamoshi ja
-        sakti hai — STT ki deri aur cost dono badhte hain. ffmpeg se
-        dono kinare trim (0.25s/0.4s saans ki jagah ke saath) aur
-        dynaudnorm se dheemi awaaz upar, phir 16kHz mono opus.
-        Live proof: 25.0s clip 6.6s hua 0.34s me; -60dB awaaz ka
-        mean -74dB se -42dB, saaf awaaz lagbhag waisi hi.
-        ffmpeg na mile ya fail ho to asal clip hi jayega — awaaz
-        kabhi is safai ki wajah se khoegi nahi.
+        sakti hai — STT ki deri badhti hai. ffmpeg silenceremove se
+        dono kinare trim (0.25s/0.4s saans ki jagah), 16kHz mono opus.
+        Live proof: 25.0s clip 6.6s hua. Volume normalize jaan-boojh
+        kar nahi hai: STT khud -60dB tak sahi sunta hai (live proof),
+        aur dynaudnorm shor ko utha kar SNR 5dB clip ko GEMINI_STT_FAILED
+        kar gaya tha. Bahut dheemi awaaz trim me kat jaye to asal clip
+        hi jayega — awaaz is safai ki wajah se kabhi khoegi nahi.
         """
         try:
             done = subprocess.run(
                 [
                     "ffmpeg", "-v", "error", "-i", "pipe:0",
                     "-af",
-                    # Pehle awaaz uthao, phir trim: ulta order bahut
-                    # dheemi awaaz ko khamoshi samajh ke kaat deta tha
-                    # (live proof: -60dB clip 461 byte reh gaya tha).
-                    "dynaudnorm=f=150:g=15:p=0.95:m=60,"
-                    "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.25,"
+                    "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.25,"
                     "areverse,"
-                    "silenceremove=start_periods=1:start_threshold=-45dB:start_silence=0.4,"
+                    "silenceremove=start_periods=1:start_threshold=-50dB:start_silence=0.4,"
                     "areverse",
                     "-ar", "16000", "-ac", "1", "-c:a", "libopus", "-b:a", "48k",
                     "-f", "webm", "pipe:1",
@@ -404,7 +400,7 @@ class LocalVoice:
             return raw, fallback_format
         out = done.stdout or b""
         # Trim ke baad khali/adhura nikle to asal clip hi sahi hai.
-        if done.returncode != 0 or len(out) < 200 or len(out) > 960000:
+        if done.returncode != 0 or len(out) < 2000 or len(out) > 960000:
             return raw, fallback_format
         return out, "webm"
 

@@ -45,12 +45,13 @@ def test_leading_silence_is_trimmed() -> None:
     assert len(out) < 20000
 
 
-def test_very_quiet_speech_is_not_trimmed_away() -> None:
-    # -60dB ke aas-paas ki awaaz: amplitude 0.001.
+def test_very_quiet_speech_is_not_lost() -> None:
+    # -60dB ke aas-paas ki awaaz trim me kat sakti hai; tab asal clip
+    # hi aage jana chahiye, khali clip kabhi nahi.
     raw = _wav(2.0, 0.001)
     out, fmt = LocalVoice._prepare_clip(raw, "wav")
-    assert fmt == "webm"
     assert len(out) > 2000
+    assert fmt in ("webm", "wav")
 
 
 def test_garbage_audio_falls_back_to_raw() -> None:
