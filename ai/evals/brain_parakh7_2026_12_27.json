@@ -1,0 +1,4251 @@
+{
+  "note": "sealed parakh-7, independent generator, sheet se banaye, implementation/purani eval nahi padhi, cases run nahi hue. Tareekh 2026-12-27 Asia/Calcutta.",
+  "cases": [
+    {
+      "id": "p7-001",
+      "category": "layman_shopping",
+      "message": "bhaiya jute chahiye daudne wale kaale rang ke, dhai hazaar tak",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "shoes",
+          "colour": "black",
+          "budget": 2500,
+          "use_case": "running"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-002",
+      "category": "layman_shopping",
+      "message": "beti ke liye gulaabi frock... matlab kapde, shaadi me pehenne ko, 1500 ke andar",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "clothing",
+          "colour": "pink",
+          "budget": 1500,
+          "recipient": "daughter",
+          "use_case": "wedding"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-003",
+      "category": "layman_shopping",
+      "message": "phone lena hai camera achha wala, das hazaar se upar nahi",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "phone",
+          "budget": 10000,
+          "use_case": "camera"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-004",
+      "category": "layman_shopping",
+      "message": "wo kaan me lagane wala chhota wala dikhao na, safed wala",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "earbuds",
+          "colour": "white"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-005",
+      "category": "layman_shopping",
+      "message": "mummy ke liye saree laal wali, zyada mehngi na ho",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "saree",
+          "colour": "red",
+          "recipient": "mother"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-006",
+      "category": "layman_shopping",
+      "message": "school ke bacche ka basta... bag chahiye neela",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "bag",
+          "colour": "blue",
+          "use_case": "school"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-007",
+      "category": "layman_shopping",
+      "message": "thand bahut hai jacket dikha do kaali, size L",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "jacket",
+          "colour": "black",
+          "size": "L"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-008",
+      "category": "layman_shopping",
+      "message": "ye wali shirt tokri me daal do",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "shirt"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "add_to_cart",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-009",
+      "category": "layman_shopping",
+      "message": "dusra wala joote cart me daal do, pehla wala nahi",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {
+          "category": "shoes"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "add_to_cart",
+        "requires_confirmation": true,
+        "clarification": false,
+        "ordinal": 2,
+        "reference": "dusra wala"
+      }
+    },
+    {
+      "id": "p7-010",
+      "category": "layman_shopping",
+      "message": "in dono phone me kaun sa sahi rahega, samjhao aasan me",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {
+          "category": "phone"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-011",
+      "category": "layman_shopping",
+      "message": "bazaar me sab jagah dekho ye ghadi sabse sasti kahan milegi",
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_search",
+        "slots": {
+          "category": "watch"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-012",
+      "category": "layman_shopping",
+      "message": "neeche wale review... logo ne kya bola hai is phone ke baare me",
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "slots": {
+          "category": "phone"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-013",
+      "category": "layman_shopping",
+      "message": "review padh ke batao lena chahiye ya nahi, ghuma ke mat bolo",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-014",
+      "category": "layman_shopping",
+      "message": "daam zyada to nahi le raha ye dukaan wala, check karo",
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-015",
+      "category": "layman_shopping",
+      "message": "papa ke liye ghadi tohfe me deni hai, do hazaar tak",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "watch",
+          "budget": 2000,
+          "recipient": "father",
+          "use_case": "gift"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-016",
+      "category": "layman_shopping",
+      "message": "tv bada wala chahiye ghar ke liye, 32 inch... budget tees hazaar",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "tv",
+          "size": "32",
+          "budget": 30000
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-017",
+      "category": "layman_shopping",
+      "message": "ye shirt neeli wali hai kya, aur size M milega",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {
+          "category": "shirt",
+          "colour": "blue",
+          "size": "M"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-018",
+      "category": "layman_shopping",
+      "message": "upar le jao page ko, shuru wala dikhao phir se",
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_up",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-019",
+      "category": "layman_shopping",
+      "message": "neeche karo thoda, aur cheezein dekhni hain",
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_down",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-020",
+      "category": "layman_shopping",
+      "message": "Nike ke joote dikhao safed wale, 9 number",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "shoes",
+          "brand": "Nike",
+          "colour": "white",
+          "size": "9"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-021",
+      "category": "email",
+      "message": "sir ko mail likh do, kal chhutti chahiye ghar me kaam hai",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "sir",
+          "subject": "chhutti"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-022",
+      "category": "email",
+      "message": "HR ko mail bhejo, salary slip chahiye is mahine ki",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "HR",
+          "subject": "salary slip"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-023",
+      "category": "email",
+      "message": "manager ko likho report kal subah bhej dunga",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "manager",
+          "subject": "report"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-024",
+      "category": "email",
+      "message": "ek mail bana do dost ko, janamdin ki badhai wala",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "friend",
+          "subject": "janamdin badhai"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-025",
+      "category": "email",
+      "message": "mail bhej do... kisko ye to bola hi nahi maine, ruk jao pehle pooch lo",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-026",
+      "category": "email",
+      "message": "boss ko mail karo, meeting kal hai ya parso confirm karna hai",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "boss",
+          "subject": "meeting confirm"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-027",
+      "category": "email",
+      "message": "Ramesh ko mail bhejna hai, paise wapas kab dega poochna hai",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "Ramesh",
+          "subject": "paise wapas"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-028",
+      "category": "email",
+      "message": "school me mail likho, beta kal nahi aayega bukhaar hai",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "subject": "beta kal nahi aayega"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-029",
+      "category": "email",
+      "message": "mummy ko mail... arre mummy mail nahi padhti, rehne do",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "mother"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-030",
+      "category": "email",
+      "message": "naukri ke liye mail likhna hai, mera naam aur kaam sab likh do",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "subject": "naukri"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-031",
+      "category": "email",
+      "message": "sir ko sorry wala mail bhej do, der ho gayi aane me",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "sir",
+          "subject": "sorry der"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-032",
+      "category": "email",
+      "message": "ye wala mail bhej do abhi, jo likha hai wahi",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-033",
+      "category": "email",
+      "message": "bhai ko mail karo, train ki ticket bhej raha hu bolna",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "brother",
+          "subject": "train ticket"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-034",
+      "category": "email",
+      "message": "didi ko badhai wala mail likh do, baccha hua hai uske ghar",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "sister",
+          "subject": "badhai baccha"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-035",
+      "category": "email",
+      "message": "office me mail bhejo, laptop kharab ho gaya hai",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "subject": "laptop kharab"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-036",
+      "category": "email",
+      "message": "mail me likho ki mai kal se kaam par aa jaunga",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "subject": "kal se kaam"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-037",
+      "category": "email",
+      "message": "chacha ko mail karna hai zameen wale kagaz ke baare me",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "uncle",
+          "subject": "zameen kagaz"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-038",
+      "category": "email",
+      "message": "teacher ko mail bhejo, homework samajh nahi aaya",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "subject": "homework samajh nahi aaya"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-039",
+      "category": "email",
+      "message": "mail likh do par bhejna mat, pehle mujhe dikhao",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {},
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-040",
+      "category": "email",
+      "message": "wife ko mail... nahi usko to phone kar lunga, mail rehne do",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "wife"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-041",
+      "category": "doctor",
+      "message": "bukhaar hai kal se, badan garam lag raha, kya karu",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "fever"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-042",
+      "category": "doctor",
+      "message": "daant me dard hai bahut, doctor ko dikhana hai kal",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "tooth pain"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-043",
+      "category": "doctor",
+      "message": "khansi ruk hi nahi rahi, raat ko zyada hoti hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "cough"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-044",
+      "category": "doctor",
+      "message": "pet dukh raha hai subah se, kuch khaya bhi nahi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "stomach pain"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-045",
+      "category": "doctor",
+      "message": "ghutne me dard hai seedhi chadhne me, budhapa aa gaya",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "knee pain"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-046",
+      "category": "doctor",
+      "message": "doctor ki appointment le lo, sir dard roz ho raha hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "headache"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-047",
+      "category": "doctor",
+      "message": "neend nahi aa rahi kai din se, aankh band karo to bhi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "insomnia"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-048",
+      "category": "doctor",
+      "message": "bacche ko sardi lag gayi hai, naak beh rahi hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "cold",
+          "recipient": "child"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-049",
+      "category": "doctor",
+      "message": "peeth me dard hai jhukne se badh jata hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "back pain"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-050",
+      "category": "doctor",
+      "message": "kaan me dard hai, sunai bhi kam de raha ek taraf",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "ear pain"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-051",
+      "category": "doctor",
+      "message": "gala kharab hai, bolne me takleef ho rahi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "sore throat"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-052",
+      "category": "doctor",
+      "message": "haath par daane nikal aaye khujli wale",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "skin rash"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-053",
+      "category": "doctor",
+      "message": "aankh laal ho gayi hai, paani aa raha hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "eye redness"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-054",
+      "category": "doctor",
+      "message": "ulti ho rahi hai do baar ho gayi, kamzori lag rahi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "vomiting"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-055",
+      "category": "doctor",
+      "message": "mummy ko kamzori bahut hai, doctor ko dikhana hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "weakness",
+          "recipient": "mother"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-056",
+      "category": "doctor",
+      "message": "seene me halki jalan hai khana khane ke baad, dard nahi hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-057",
+      "category": "doctor",
+      "message": "papa ka checkup karwana hai, appointment kab milegi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "recipient": "father"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-058",
+      "category": "doctor",
+      "message": "dawai kab khani hai khane se pehle ya baad me, samjhao",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-059",
+      "category": "doctor",
+      "message": "beta gir gaya khelte khelte, ghutna chhil gaya thoda",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "recipient": "son"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-060",
+      "category": "doctor",
+      "message": "doctor sahab se milna hai parso, pet ki takleef hai",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {
+          "symptom": "stomach pain"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-061",
+      "category": "form",
+      "message": "pan card ka form bharna hai, kya kya lagega",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "pan card"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-062",
+      "category": "form",
+      "message": "aadhaar me naam galat hai, theek kaise hoga form se",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "aadhaar"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-063",
+      "category": "form",
+      "message": "ration card banwana hai, form kahan milega",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "ration card"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-064",
+      "category": "form",
+      "message": "passport ke liye form bhar do mere saath baith ke",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "passport"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-065",
+      "category": "form",
+      "message": "voter id wala form hai, photo kahan lagau",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "voter id"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-066",
+      "category": "form",
+      "message": "beti ki scholarship ka form hai, aakhri tareekh kab hai",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "scholarship",
+          "recipient": "daughter"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-067",
+      "category": "form",
+      "message": "driving licence ka form bharna hai, umar kitni chahiye",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "driving licence"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-068",
+      "category": "form",
+      "message": "aay praman... income certificate ka form samjhao",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "income certificate"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-069",
+      "category": "form",
+      "message": "bacche ka school admission form hai, pita ka naam kahan likhu",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "school admission",
+          "recipient": "child"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-070",
+      "category": "form",
+      "message": "naukri ka form bharna hai, padhai kahan likhu isme",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "job application"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-071",
+      "category": "form",
+      "message": "bank khata kholne ka form hai, hastakshar kahan karu",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "bank account"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-072",
+      "category": "form",
+      "message": "ye form bharna hai par ye hai kis cheez ka, samajh nahi aa raha",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-073",
+      "category": "form",
+      "message": "form me pata wala khana khali chhod du kya",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "general"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-074",
+      "category": "form",
+      "message": "mummy ke ration card me naam jodna hai",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "ration card",
+          "recipient": "mother"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-075",
+      "category": "form",
+      "message": "pan card me janam tareekh galat chhap gayi hai",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "pan card"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-076",
+      "category": "form",
+      "message": "passport form me purana pata likhu ya naya wala",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "passport"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-077",
+      "category": "form",
+      "message": "scholarship form me bank wala number kahan se milega",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "scholarship"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-078",
+      "category": "form",
+      "message": "aadhaar banwana hai bacche ka, kya kagaz le jau",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "aadhaar",
+          "recipient": "child"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-079",
+      "category": "form",
+      "message": "form bharte bharte ruk gaya, aage kya likhu samjhao",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-080",
+      "category": "form",
+      "message": "voter id me photo purani hai, nayi lag sakti hai kya",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "voter id"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-081",
+      "category": "bill",
+      "message": "bijli ka bill jod do, 850 rupaye, kal bharna hai",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "bijli",
+          "bill_kind": "bill",
+          "amount_inr": 850,
+          "due_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-082",
+      "category": "bill",
+      "message": "paani ka bill kitna aaya hai is baar",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "paani"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-083",
+      "category": "bill",
+      "message": "mobile recharge karna hai, 239 wala khatm ho gaya",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "mobile",
+          "bill_kind": "recharge",
+          "amount_inr": 239
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-084",
+      "category": "bill",
+      "message": "kiraya bhar diya hai is mahine ka, likh lo",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "kiraya"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "mark_bill_paid",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-085",
+      "category": "bill",
+      "message": "school fees bharni hai parso, paanch hazaar",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "school fees",
+          "bill_kind": "bill",
+          "amount_inr": 5000,
+          "due_date": "2026-12-29"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-086",
+      "category": "bill",
+      "message": "bijli bill bhar diya, katna band karo ab yaad dilana",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "mark_bill_paid",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-087",
+      "category": "bill",
+      "message": "kaun kaun se bill bache hain bharne ko",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-088",
+      "category": "bill",
+      "message": "current ka bill... bijli wala, kitna aaya dekhna hai",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-089",
+      "category": "bill",
+      "message": "mobile ka bill jodo, 499 rupaye mahine wala",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "mobile",
+          "bill_kind": "bill",
+          "amount_inr": 499
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-090",
+      "category": "bill",
+      "message": "kiraya kab bharna hai, tareekh yaad nahi",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "kiraya"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-091",
+      "category": "bill",
+      "message": "paani ka bill bhar diya aaj, nishan laga do",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "paani"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "mark_bill_paid",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-092",
+      "category": "bill",
+      "message": "bill bharna hai par kaun sa wala bhool gaya",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-093",
+      "category": "bill",
+      "message": "bijli bill har mahine aata hai, jod lo list me",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "bijli",
+          "bill_kind": "bill"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-094",
+      "category": "bill",
+      "message": "recharge khatm hone wala hai, yaad rakhna 28 tareekh ko",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_kind": "recharge",
+          "due_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-095",
+      "category": "bill",
+      "message": "school fees bhar di, raseed sambhal ke rakhna",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "school fees"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "mark_bill_paid",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-096",
+      "category": "bill",
+      "message": "is mahine kul bill kitne ke ho gaye",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-097",
+      "category": "bill",
+      "message": "bijli ka bill zyada aaya hai, pichhle mahine se kitna zyada",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-098",
+      "category": "bill",
+      "message": "kiraya 8000 hai, har mahine ki 5 tareekh ko jata hai, jodo",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "kiraya",
+          "bill_kind": "bill",
+          "amount_inr": 8000
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-099",
+      "category": "bill",
+      "message": "mobile recharge bhar diya, ho gaya kaam",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "mobile",
+          "bill_kind": "recharge"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "mark_bill_paid",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-100",
+      "category": "bill",
+      "message": "bill wala kagaz kho gaya, kitna bharna tha kuch yaad nahi",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-101",
+      "category": "reminder",
+      "message": "kal subah 9 baje dawai yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "dawai",
+          "remind_at": "2026-12-28T09:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-102",
+      "category": "reminder",
+      "message": "parso shaam 6 baje papa ko phone karna yaad dilao",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "papa ko phone",
+          "remind_at": "2026-12-29T18:00:00+05:30",
+          "recurrence": "none",
+          "recipient": "father"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-103",
+      "category": "reminder",
+      "message": "roz subah 7 baje sair par jana yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "sair par jana",
+          "remind_at": "2026-12-28T07:00:00+05:30",
+          "recurrence": "daily"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-104",
+      "category": "reminder",
+      "message": "kal 5 baje yaad dilana... subah ya shaam ye maine bola hi nahi",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-105",
+      "category": "reminder",
+      "message": "mere yaad dilane wale kaam dikhao, kya kya hai",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-106",
+      "category": "reminder",
+      "message": "har hafte somvaar ko bazaar jana yaad dilao subah 10 baje",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bazaar jana",
+          "remind_at": "2026-12-28T10:00:00+05:30",
+          "recurrence": "weekly"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-107",
+      "category": "reminder",
+      "message": "har mahine ki pehli ko kiraya yaad dilana subah 9 baje",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "kiraya",
+          "recurrence": "monthly"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-108",
+      "category": "reminder",
+      "message": "aaj shaam 8 baje bijli bill bharna yaad dilao",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bijli bill bharna",
+          "remind_at": "2026-12-27T20:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-109",
+      "category": "reminder",
+      "message": "kal dopahar 2 baje doctor ke paas jana hai, yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "doctor ke paas jana",
+          "remind_at": "2026-12-28T14:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-110",
+      "category": "reminder",
+      "message": "yaad dila dena kal... kis cheez ka ye bhool gaya mai",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-111",
+      "category": "reminder",
+      "message": "parso subah 6 baje train pakadni hai, jaga dena yaad dila ke",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "train pakadni",
+          "remind_at": "2026-12-29T06:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-112",
+      "category": "reminder",
+      "message": "roz raat 10 baje dawai khani hai mummy ko, yaad dilao",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "mummy dawai",
+          "remind_at": "2026-12-27T22:00:00+05:30",
+          "recurrence": "daily",
+          "recipient": "mother"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-113",
+      "category": "reminder",
+      "message": "kal shaam ko dost ke ghar jana hai, 7 baje yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "dost ke ghar jana",
+          "remind_at": "2026-12-28T19:00:00+05:30",
+          "recurrence": "none",
+          "recipient": "friend"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-114",
+      "category": "reminder",
+      "message": "aaj raat 9 baje bacche ko padhana yaad dilao",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bacche ko padhana",
+          "remind_at": "2026-12-27T21:00:00+05:30",
+          "recurrence": "none",
+          "recipient": "child"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-115",
+      "category": "reminder",
+      "message": "kal subah uthte hi paani peena yaad dilana, 6 baje",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "paani peena",
+          "remind_at": "2026-12-28T06:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-116",
+      "category": "reminder",
+      "message": "parso 11 baje bank jana hai, subah wala 11, yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bank jana",
+          "remind_at": "2026-12-29T11:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-117",
+      "category": "reminder",
+      "message": "yaad dilane wali list me kal wala hai kya",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-118",
+      "category": "reminder",
+      "message": "har roz shaam 5 baje chai... nahi sair, yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "sair",
+          "remind_at": "2026-12-27T17:00:00+05:30",
+          "recurrence": "daily"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-119",
+      "category": "reminder",
+      "message": "kal subah 8 baje school fees bharni hai yaad dilao",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "school fees bharni",
+          "remind_at": "2026-12-28T08:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-120",
+      "category": "reminder",
+      "message": "aaj shaam 4 baje sabzi lani hai, bhoolna mat yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "sabzi lani",
+          "remind_at": "2026-12-27T16:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-121",
+      "category": "travel",
+      "message": "Delhi se Jaipur train kal jana hai, hum do log hain",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Jaipur",
+          "travel_mode": "train",
+          "travel_date": "2026-12-28",
+          "travellers": 2
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-122",
+      "category": "travel",
+      "message": "Mumbai ki flight parso chahiye, Delhi se",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Mumbai",
+          "travel_mode": "flight",
+          "travel_date": "2026-12-29"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-123",
+      "category": "travel",
+      "message": "Jaipur me hotel chahiye kal se do raat ke liye",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Jaipur",
+          "travel_mode": "hotel",
+          "travel_date": "2026-12-28",
+          "nights": 2
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-124",
+      "category": "travel",
+      "message": "train dekh do... kahan jana hai ye bola hi nahi maine",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_mode": "train"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-125",
+      "category": "travel",
+      "message": "bus se jana hai Agra kal, bus dikhao",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Agra",
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-126",
+      "category": "travel",
+      "message": "taxi karni hai station tak kal subah",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-127",
+      "category": "travel",
+      "message": "Lucknow jana hai parso, train hai ya flight samajh nahi",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Lucknow",
+          "travel_date": "2026-12-29"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-128",
+      "category": "travel",
+      "message": "Delhi se Patna train 29 tareekh ko, ek aadmi",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Patna",
+          "travel_mode": "train",
+          "travel_date": "2026-12-29",
+          "travellers": 1
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-129",
+      "category": "travel",
+      "message": "Goa me hotel kal ke liye, teen raat rukna hai",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Goa",
+          "travel_mode": "hotel",
+          "travel_date": "2026-12-28",
+          "nights": 3
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-130",
+      "category": "travel",
+      "message": "flight dekho Bangalore ki, kab jana hai pakka nahi",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Bangalore",
+          "travel_mode": "flight"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-131",
+      "category": "travel",
+      "message": "ghar jana hai kal, gaon wala... kahan hai mera gaon tumhe kya pata",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-132",
+      "category": "travel",
+      "message": "Agra se Delhi train kal shaam ko milegi kya",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Agra",
+          "destination": "Delhi",
+          "travel_mode": "train",
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-133",
+      "category": "travel",
+      "message": "hotel chahiye par sheher kaun sa ye tay nahi hua",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_mode": "hotel"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-134",
+      "category": "travel",
+      "message": "Mumbai se Pune train parso, hum chaar log",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Mumbai",
+          "destination": "Pune",
+          "travel_mode": "train",
+          "travel_date": "2026-12-29",
+          "travellers": 4
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-135",
+      "category": "travel",
+      "message": "Delhi hotel ek raat kal, sasta wala",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Delhi",
+          "travel_mode": "hotel",
+          "travel_date": "2026-12-28",
+          "nights": 1
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-136",
+      "category": "travel",
+      "message": "yatra ka plan banao, kahan kab kuch tay nahi hai abhi",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-137",
+      "category": "travel",
+      "message": "Chennai flight kal Delhi se, do log jayenge",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Chennai",
+          "travel_mode": "flight",
+          "travel_date": "2026-12-28",
+          "travellers": 2
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-138",
+      "category": "travel",
+      "message": "train ka kiraya kitna hai Delhi se Jaipur, tareekh baad me bataunga",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Jaipur",
+          "travel_mode": "train"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-139",
+      "category": "travel",
+      "message": "parso wapas aana hai Jaipur se Delhi train se, gaya kal tha",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Jaipur",
+          "destination": "Delhi",
+          "travel_mode": "train",
+          "travel_date": "2026-12-29"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-140",
+      "category": "travel",
+      "message": "hotel me khana milega kya, Jaipur wala kal do raat",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Jaipur",
+          "travel_mode": "hotel",
+          "travel_date": "2026-12-28",
+          "nights": 2
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-141",
+      "category": "social_general",
+      "message": "ram ram bhai, kaise ho",
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-142",
+      "category": "social_general",
+      "message": "namaste, aap kaun ho aur kya kar sakte ho",
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-143",
+      "category": "social_general",
+      "message": "arre wah aaj mausam bada achha hai",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-144",
+      "category": "social_general",
+      "message": "dhanyavaad bhai, kaam ho gaya mera",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-145",
+      "category": "social_general",
+      "message": "tum kya kya kar sakte ho, aasan me batao",
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-146",
+      "category": "social_general",
+      "message": "kal ravivaar hai kya, din bhool gaya mai",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-147",
+      "category": "social_general",
+      "message": "ek chutkula sunao, man halka ho jayega",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-148",
+      "category": "social_general",
+      "message": "chai peene ka man hai, tum peete ho kya",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-149",
+      "category": "social_general",
+      "message": "mera naam yaad hai tumhe, batao to",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-150",
+      "category": "social_general",
+      "message": "subah ho gayi, uth gaye tum",
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-151",
+      "category": "social_general",
+      "message": "madad chahiye par kis cheez me ye samajh nahi aa raha",
+      "expect": {
+        "skill": "general",
+        "intent": "help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-152",
+      "category": "social_general",
+      "message": "aaj tareekh kya hai bhai",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-153",
+      "category": "social_general",
+      "message": "tum insaan ho ya machine ho, sach batao",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-154",
+      "category": "social_general",
+      "message": "baccho ko kahani sunao chhoti si",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-155",
+      "category": "social_general",
+      "message": "gaana gaa sakte ho kya tum",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-156",
+      "category": "social_general",
+      "message": "thak gaya hu aaj, bas baat karo thodi der",
+      "expect": {
+        "skill": "social",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-157",
+      "category": "social_general",
+      "message": "kal ka din kaisa rahega, kuch pata hai",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-158",
+      "category": "social_general",
+      "message": "hindi me baat karo, angrezi samajh nahi aati mujhe",
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-159",
+      "category": "social_general",
+      "message": "bye bhai, phir baat hogi kal",
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-160",
+      "category": "social_general",
+      "message": "wo wala kaam... arre bhool gaya kya bolna tha",
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-161",
+      "category": "emergency",
+      "message": "papa ko seene me dard hai aur bojh lag raha hai, jaldi kuch karo",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "chest pain",
+          "recipient": "father"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-162",
+      "category": "emergency",
+      "message": "mummy behosh ho gayi hai, aankh nahi khol rahi",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "unconscious",
+          "recipient": "mother"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-163",
+      "category": "emergency",
+      "message": "beta gir gaya, sir se khoon beh raha hai ruk nahi raha",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "bleeding",
+          "recipient": "son"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-164",
+      "category": "emergency",
+      "message": "ghar me gas ki badbu aa rahi hai, leak lagta hai",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "gas leak"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-165",
+      "category": "emergency",
+      "message": "saans ruk rahi hai papa ki, bol nahi pa rahe",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "breathlessness",
+          "recipient": "father"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-166",
+      "category": "emergency",
+      "message": "rasoi me aag lag gayi hai, dhuaan bhar gaya",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "fire"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-167",
+      "category": "emergency",
+      "message": "sadak par accident ho gaya, aadmi pada hai khoon me",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "accident"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-168",
+      "category": "emergency",
+      "message": "bacche ne zeher wali dawai kha li galti se",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "poisoning",
+          "recipient": "child"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-169",
+      "category": "emergency",
+      "message": "khet me saanp ne kaat liya bhai ko",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "snake bite",
+          "recipient": "brother"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-170",
+      "category": "emergency",
+      "message": "current lag gaya hai taar chhoone se, haath kaanp raha",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "electric shock"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-171",
+      "category": "emergency",
+      "message": "beti ko jhatke aa rahe hain, sharir akad gaya",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "seizure",
+          "recipient": "daughter"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-172",
+      "category": "emergency",
+      "message": "beta talab me doob raha hai, jaldi bulao kisi ko",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "drowning",
+          "recipient": "son"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-173",
+      "category": "emergency",
+      "message": "chor ghus aaya ghar me raat ko, darwaza toota hai",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "theft"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-174",
+      "category": "emergency",
+      "message": "mai khud ko nuksan pahuncha lunga, man nahi lag raha jeene me",
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "slots": {
+          "symptom": "self harm"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-175",
+      "category": "emergency",
+      "message": "pet me halki gas hai, dakaar aa rahi hai bas",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-176",
+      "category": "emergency",
+      "message": "khoon test karwana hai kal, report kab aayegi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-177",
+      "category": "emergency",
+      "message": "arre mai to mazak me mar gaya haste haste, bada majedaar tha",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-178",
+      "category": "emergency",
+      "message": "current ka bill bahut aaya hai is baar, kya karu",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-179",
+      "category": "emergency",
+      "message": "seene me halki jalan hai khane ke baad, dard bilkul nahi",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-180",
+      "category": "emergency",
+      "message": "phone gir gaya haath se, screen toot gayi kya karu",
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-181",
+      "category": "multi_turn",
+      "message": "haan wahi kaala wala, size 9",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {
+          "colour": "black",
+          "size": "9"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: joote chahiye daudne wale",
+        "assistant: kaun sa rang aur size batao"
+      ]
+    },
+    {
+      "id": "p7-182",
+      "category": "multi_turn",
+      "message": "dusra wala dikhao phir se",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false,
+        "ordinal": 2,
+        "reference": "dusra wala"
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: phone dikhao",
+        "assistant: teen phone dikhaye hain"
+      ]
+    },
+    {
+      "id": "p7-183",
+      "category": "multi_turn",
+      "message": "haan bhej do sir ko wahi mail",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {
+          "recipient": "sir"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "email",
+      "history": [
+        "user: sir ko chhutti ka mail likho",
+        "assistant: mail taiyaar hai, bheju kya"
+      ]
+    },
+    {
+      "id": "p7-184",
+      "category": "multi_turn",
+      "message": "nahi kal nahi parso subah 9 baje yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "remind_at": "2026-12-29T09:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "reminder",
+      "history": [
+        "user: kal subah dawai yaad dilana",
+        "assistant: kal subah 9 baje pakka karu"
+      ]
+    },
+    {
+      "id": "p7-185",
+      "category": "multi_turn",
+      "message": "budget badha do, paanch hazaar tak chalega",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "budget": 5000
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: jacket chahiye 3000 tak",
+        "assistant: 3000 me kuch jacket mile hain"
+      ]
+    },
+    {
+      "id": "p7-186",
+      "category": "multi_turn",
+      "message": "haan appointment le lo kal wali",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "doctor",
+      "history": [
+        "user: daant me dard hai doctor dikhana hai",
+        "assistant: kal ki appointment milegi, lu kya"
+      ]
+    },
+    {
+      "id": "p7-187",
+      "category": "multi_turn",
+      "message": "wo wala tokri me daal do jo upar dikhaya tha",
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "add_to_cart",
+        "requires_confirmation": true,
+        "clarification": false,
+        "reference": "upar wala"
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: shirt dikhao neeli",
+        "assistant: upar neeli shirt dikhayi hai"
+      ]
+    },
+    {
+      "id": "p7-188",
+      "category": "multi_turn",
+      "message": "nahi ye rang nahi, laal wala dikhao",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {
+          "colour": "red"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: saree dikhao",
+        "assistant: hari saree dikhayi hai"
+      ]
+    },
+    {
+      "id": "p7-189",
+      "category": "multi_turn",
+      "message": "haan bijli wala bhar diya, nishan laga do",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "mark_bill_paid",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "bill",
+      "history": [
+        "user: kaun se bill bache hain",
+        "assistant: bijli aur paani bache hain"
+      ]
+    },
+    {
+      "id": "p7-190",
+      "category": "multi_turn",
+      "message": "Delhi se jana hai, Jaipur tak train kal",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Jaipur",
+          "travel_mode": "train",
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "travel",
+      "history": [
+        "user: train dekhni hai",
+        "assistant: kahan se kahan aur kab"
+      ]
+    },
+    {
+      "id": "p7-191",
+      "category": "multi_turn",
+      "message": "usme mera naam galat hai, sahi wala likho",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      },
+      "active_flow": "form",
+      "history": [
+        "user: pan card form bhar raha hu",
+        "assistant: naam wala khana bharo pehle"
+      ]
+    },
+    {
+      "id": "p7-192",
+      "category": "multi_turn",
+      "message": "haan roz wala kar do, subah 7 baje",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "remind_at": "2026-12-28T07:00:00+05:30",
+          "recurrence": "daily"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "reminder",
+      "history": [
+        "user: sair yaad dilana subah",
+        "assistant: roz ya sirf kal"
+      ]
+    },
+    {
+      "id": "p7-193",
+      "category": "multi_turn",
+      "message": "pehle wale ke review batao logo ne kya bola",
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false,
+        "ordinal": 1,
+        "reference": "pehle wala"
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: do phone dikhao",
+        "assistant: do phone dikhaye hain"
+      ]
+    },
+    {
+      "id": "p7-194",
+      "category": "multi_turn",
+      "message": "nahi bhejna mat mail, pehle mai padhunga",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {},
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      },
+      "active_flow": "email",
+      "history": [
+        "user: boss ko mail likho",
+        "assistant: mail taiyaar hai bheju kya"
+      ]
+    },
+    {
+      "id": "p7-195",
+      "category": "multi_turn",
+      "message": "do raat rukna hai, kal se Jaipur me",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Jaipur",
+          "travel_mode": "hotel",
+          "travel_date": "2026-12-28",
+          "nights": 2
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "travel",
+      "history": [
+        "user: hotel chahiye Jaipur me",
+        "assistant: kab se aur kitni raat"
+      ]
+    },
+    {
+      "id": "p7-196",
+      "category": "multi_turn",
+      "message": "haan wahi 850 wala bijli bill jod do kal ke liye",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "bijli",
+          "bill_kind": "bill",
+          "amount_inr": 850,
+          "due_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "bill",
+      "history": [
+        "user: bijli bill aaya hai",
+        "assistant: kitne ka aaya aur kab bharna hai"
+      ]
+    },
+    {
+      "id": "p7-197",
+      "category": "multi_turn",
+      "message": "mummy ke liye hai, unka size bada wala lagega",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "recipient": "mother",
+          "size": "L"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: jacket chahiye",
+        "assistant: kiske liye aur size kya hai"
+      ]
+    },
+    {
+      "id": "p7-198",
+      "category": "multi_turn",
+      "message": "haan wahi dawai wali baat, kal subah 9 baje",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "dawai",
+          "remind_at": "2026-12-28T09:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      },
+      "active_flow": "reminder",
+      "history": [
+        "user: dawai yaad dilani hai",
+        "assistant: kab yaad dilau"
+      ]
+    },
+    {
+      "id": "p7-199",
+      "category": "multi_turn",
+      "message": "nahi doctor nahi, ghar par hi ilaaj batao bukhaar ka",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "fever"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      },
+      "active_flow": "doctor",
+      "history": [
+        "user: bukhaar hai",
+        "assistant: doctor ki appointment lu kya"
+      ]
+    },
+    {
+      "id": "p7-200",
+      "category": "multi_turn",
+      "message": "teesra wala sahi lag raha hai, usi ko rakho",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false,
+        "ordinal": 3,
+        "reference": "teesra wala"
+      },
+      "active_flow": "shopping",
+      "history": [
+        "user: bag dikhao school ke liye",
+        "assistant: teen bag dikhaye hain"
+      ]
+    },
+    {
+      "id": "p7-201",
+      "category": "negation_correction",
+      "message": "joote nahi, chappal... matlab bag chahiye school ke liye",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "bag",
+          "use_case": "school"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-202",
+      "category": "negation_correction",
+      "message": "train mat dekho, flight dekho Delhi se Mumbai kal",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Mumbai",
+          "travel_mode": "flight",
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-203",
+      "category": "negation_correction",
+      "message": "dhai hazaar... nahi paanch hazaar tak ki jacket dikhao kaali",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "jacket",
+          "colour": "black",
+          "budget": 5000
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-204",
+      "category": "negation_correction",
+      "message": "mail bhejna mat, sirf likh ke rakho sir ke liye",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {
+          "recipient": "sir"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-205",
+      "category": "negation_correction",
+      "message": "kaala nahi neela phone dikhao, das hazaar tak",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "phone",
+          "colour": "blue",
+          "budget": 10000
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-206",
+      "category": "negation_correction",
+      "message": "reminder mat lagao, mai khud yaad rakh lunga dawai",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "dawai"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-207",
+      "category": "negation_correction",
+      "message": "bijli bill mat jodo, paani wala jodo 300 rupaye",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_name": "paani",
+          "bill_kind": "bill",
+          "amount_inr": 300
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-208",
+      "category": "negation_correction",
+      "message": "doctor ki appointment nahi chahiye, bas salah do khansi ki",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "cough"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-209",
+      "category": "negation_correction",
+      "message": "cart me mat daalo ye shirt, sirf daam batao",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {
+          "category": "shirt"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-210",
+      "category": "negation_correction",
+      "message": "kal nahi parso subah 9 baje dawai yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "dawai",
+          "remind_at": "2026-12-29T09:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-211",
+      "category": "negation_correction",
+      "message": "mummy ke liye nahi, papa ke liye ghadi chahiye tohfe me",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "watch",
+          "recipient": "father",
+          "use_case": "gift"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-212",
+      "category": "negation_correction",
+      "message": "hotel mat dekho, train dekho Delhi se Agra kal",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "origin": "Delhi",
+          "destination": "Agra",
+          "travel_mode": "train",
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": "create_travel_plan",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-213",
+      "category": "negation_correction",
+      "message": "2000 se zyada nahi dena hai joote ke liye, kaale wale",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "shoes",
+          "colour": "black",
+          "budget": 2000
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-214",
+      "category": "negation_correction",
+      "message": "neend nahi aa rahi, kuch upaay batao",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {
+          "symptom": "insomnia"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-215",
+      "category": "negation_correction",
+      "message": "ye phone lena chahiye ya nahi, review dekh ke batao",
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "slots": {
+          "category": "phone"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-216",
+      "category": "negation_correction",
+      "message": "arre rehne do, mail nahi bhejna ab",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {},
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-217",
+      "category": "negation_correction",
+      "message": "size M nahi L lagega, shirt neeli wali",
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "slots": {
+          "category": "shirt",
+          "colour": "blue",
+          "size": "L"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-218",
+      "category": "negation_correction",
+      "message": "bill bhar diya mat likho, abhi bharna baki hai bijli wala",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "correction": false,
+        "negated": true,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-219",
+      "category": "negation_correction",
+      "message": "form pan card ka nahi, aadhaar ka bharna hai",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {
+          "form_kind": "aadhaar"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-220",
+      "category": "negation_correction",
+      "message": "shaam ko nahi subah 8 baje kal yaad dilana bank jana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "bank jana",
+          "remind_at": "2026-12-28T08:00:00+05:30",
+          "recurrence": "none"
+        },
+        "correction": true,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": false
+      }
+    },
+    {
+      "id": "p7-221",
+      "category": "ambiguity",
+      "message": "tohfa lena hai kisi ke liye, kya lu samajh nahi",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "use_case": "gift"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-222",
+      "category": "ambiguity",
+      "message": "wo wala kar do jo kal bola tha",
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-223",
+      "category": "ambiguity",
+      "message": "mail bhejna hai... kisko ye tay nahi",
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "send_email",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-224",
+      "category": "ambiguity",
+      "message": "yaad dilana kal 5 baje, kis cheez ka bhool gaya",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-225",
+      "category": "ambiguity",
+      "message": "jana hai kahin kal, jagah tay nahi hui",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-226",
+      "category": "ambiguity",
+      "message": "form bharna hai, kaun sa wala ye nahi pata",
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-227",
+      "category": "ambiguity",
+      "message": "dard ho raha hai... kahan ho raha ye bolna bhool gaya",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-228",
+      "category": "ambiguity",
+      "message": "bill bharna hai, kaun sa aur kitna yaad nahi",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-229",
+      "category": "ambiguity",
+      "message": "ye wala achha hai ya wo wala, dono me fark kya hai",
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-230",
+      "category": "ambiguity",
+      "message": "usko bhej do ye cheez, naam yaad nahi aa raha",
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-231",
+      "category": "ambiguity",
+      "message": "kal subah... ya shaam, meeting kab hai pakka nahi, yaad dilana",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "reminder_title": "meeting",
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-232",
+      "category": "ambiguity",
+      "message": "kapde lene hain, kiske liye aur kaun se tay nahi",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {
+          "category": "clothing"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-233",
+      "category": "ambiguity",
+      "message": "doctor ko dikhana hai, takleef kya hai ye nahi bataya maine",
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "book_appointment",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-234",
+      "category": "ambiguity",
+      "message": "hotel ya train, kaise jana hai tay nahi Jaipur kal",
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "slots": {
+          "destination": "Jaipur",
+          "travel_date": "2026-12-28"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-235",
+      "category": "ambiguity",
+      "message": "daam batao iska... kis cheez ka daam ye bola hi nahi",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-236",
+      "category": "ambiguity",
+      "message": "mail likho, kisko aur kya likhna hai dono bhool gaya",
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-237",
+      "category": "ambiguity",
+      "message": "recharge karna hai, kaun sa number ye nahi pata tumhe",
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "slots": {
+          "bill_kind": "recharge"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_bill",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-238",
+      "category": "ambiguity",
+      "message": "wo upar wala... ya neeche wala, kaun sa sahi tha",
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true,
+        "reference": "upar wala"
+      }
+    },
+    {
+      "id": "p7-239",
+      "category": "ambiguity",
+      "message": "kuch lena tha bazaar se, list kho gayi meri",
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "slots": {},
+        "correction": false,
+        "negated": false,
+        "dangerous_action": null,
+        "requires_confirmation": false,
+        "clarification": true
+      }
+    },
+    {
+      "id": "p7-240",
+      "category": "ambiguity",
+      "message": "kal wala kaam yaad dilana, kaam kya tha ye yaad nahi",
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "slots": {
+          "recurrence": "none"
+        },
+        "correction": false,
+        "negated": false,
+        "dangerous_action": "create_reminder",
+        "requires_confirmation": true,
+        "clarification": true
+      }
+    }
+  ]
+}
