@@ -1,6 +1,5 @@
-import React from 'react'
+import React, { useState } from 'react'
 import { BrowserToolbar } from './BrowserToolbar'
-import { BrowserSidebar } from './BrowserSidebar'
 import { BrowserViewport } from './BrowserViewport'
 import { SaarthiPanel } from '../saarthi/SaarthiPanel'
 import { SaarthiAvatar } from '../saarthi/SaarthiAvatar'
@@ -25,6 +24,8 @@ interface BrowserShellProps extends ShoppingPanelIntegration {
   isRefreshing: boolean
   agentEvents: AgentEvent[]
   agentRunState: AgentRunState
+  /** Orb/avatar ke liye ledger-saboot se bandhi haalat. */
+  orbRunState?: AgentRunState
   onActivateAssistant: () => void
   backendStatus?: BackendConnectionStatus
   onSimulateAgentFailure?: () => void
@@ -55,6 +56,7 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
   isRefreshing,
   agentEvents,
   agentRunState,
+  orbRunState,
   onActivateAssistant,
   backendStatus = 'pending',
   onSimulateAgentFailure,
@@ -68,14 +70,28 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
   parsedIntent,
   onIdleOrbBoundsChange,
   navigationRun, onPauseNavigation, onResumeNavigation,
-  analysisConsent, cloudFallbackConsent, onCloudFallbackConsent, onAnalysisConsent, onEraseStoredData, onCheckUsage, privacyStatus, diagnosticReport,
-  conversation, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onRestoreShopping, onContinueShopping, onVoiceTurn, onStopShopping, onInterruptShopping,
+  analysisConsent, cloudFallbackConsent, onCloudFallbackConsent, onAnalysisConsent, onEraseStoredData, onCheckUsage, privacyStatus, privacySettings, uniquePanel, reminderBillPanel, travelPanel, diagnosticReport,
+  conversation, ledger, refinementChips, emailDraft, emailStage, emailStatus, healthStatus, integrationBusy, healthChips, healthSummary, healthStage, reviewCard, onDismissReviewCard, onDismissEmailDraft, onDismissHealthSummary, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onRestoreShopping, onContinueShopping, onVoiceTurn, onStopShopping, onInterruptShopping,
+  brainRoute, workflow, workflowBusy, workflowError, onStartWorkflow, onConfirmWorkflowStep, onCancelWorkflow,
+  onSubmitFeedback, onSearchKnowledge, onListFeedback, onLedger, onShortcutsChanged, onSiteRulesChanged, onShortcutLedger,
 }) => {
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0]
   const extensionMode = location.protocol === 'chrome-extension:'
+  // Extension me panel band karna dead button tha: shell hamesha
+  // panel dikhata tha. Ab band karne par asal side panel band karne
+  // ki koshish hoti hai (host sunta hai), aur na band ho to yahi
+  // chhota "Vaani kholo" wala hissa dikhta hai — jhootha band nahi.
+  const [extensionPanelClosed, setExtensionPanelClosed] = useState(false)
+  const closePanel = () => {
+    if (extensionMode) {
+      setExtensionPanelClosed(true)
+      window.dispatchEvent(new Event('vaani:close-side-panel'))
+    }
+    ;(onCloseSaarthiPanel || onToggleSaarthiPanel)()
+  }
 
   return (
-    <div className="flex flex-col h-screen w-screen overflow-hidden bg-neutral-950 select-none antialiased">
+    <div className="flex flex-col h-screen w-screen overflow-hidden bg-neutral-950 antialiased">
       {/* Browser Chrome Toolbar & Tabs */}
       {!extensionMode && <BrowserToolbar
         tabs={tabs}
@@ -95,32 +111,37 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
         onToggleSaarthiPanel={onToggleSaarthiPanel}
       />}
 
-      {/* Main Browser Window Body: Left Sidebar + Viewport + Right Saarthi Panel */}
+      {/* Main Browser Window Body: Left Sidebar + Viewport + Right Vaani Panel */}
       <div className="flex flex-1 overflow-hidden relative">
-        {/* Left Browser Sidebar */}
-        {!extensionMode && <BrowserSidebar />}
-
         {/* Central Webpage Viewport */}
         {!extensionMode && <div className="flex-1 h-full overflow-hidden flex flex-col relative bg-white">
           <BrowserViewport
             currentUrl={currentUrl}
-            activeTabTitle={activeTab ? activeTab.title : 'New Tab'}
+            activeTabTitle={activeTab ? activeTab.title : 'Naya tab'}
             layoutVersion={isSaarthiPanelOpen}
             searchQuery={searchQuery}
             onSearch={onSearch}
           />
 
-          {/* SAARTHI Adaptive Voice Orb (Idle at bottom-right or Centered Listening/Processing overlay) */}
+          {/* VAANI Adaptive Voice Orb (Idle at bottom-right or Centered Listening/Processing overlay) */}
           <SaarthiAvatar
-            runState={agentRunState}
+            runState={orbRunState || agentRunState}
             isPanelOpen={isSaarthiPanelOpen}
             onActivate={onActivateAssistant}
             onBoundsChange={onIdleOrbBoundsChange}
           />
         </div>}
 
-        {/* Right SAARTHI Execution Panel (slides in dynamically when executing, shrinks WebContentsView) */}
-        {(isSaarthiPanelOpen || extensionMode) && (
+        {/* Right VAANI Execution Panel (slides in dynamically when executing, shrinks WebContentsView) */}
+        {extensionMode && extensionPanelClosed ? (
+          <div className="flex w-full flex-col items-center gap-3 bg-neutral-950 p-6 text-center">
+            <p className="text-sm text-neutral-300">Vaani panel band hai.</p>
+            <button type="button" className="min-h-11 rounded-lg bg-cyan-700 px-4 py-2 text-sm text-white"
+              onClick={() => setExtensionPanelClosed(false)}>
+              Vaani kholo
+            </button>
+          </div>
+        ) : (isSaarthiPanelOpen || extensionMode) && (
           <SaarthiPanel
             analysis={analysis}
             navigationRun={navigationRun}
@@ -133,8 +154,26 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             onEraseStoredData={onEraseStoredData}
             onCheckUsage={onCheckUsage}
             privacyStatus={privacyStatus}
+            privacySettings={privacySettings}
+            uniquePanel={uniquePanel}
+            reminderBillPanel={reminderBillPanel}
+            travelPanel={travelPanel}
             diagnosticReport={diagnosticReport}
             conversation={conversation}
+            ledger={ledger}
+            refinementChips={refinementChips}
+            emailDraft={emailDraft}
+            emailStage={emailStage}
+            emailStatus={emailStatus}
+            healthStatus={healthStatus}
+            integrationBusy={integrationBusy}
+            healthChips={healthChips}
+            healthSummary={healthSummary}
+            healthStage={healthStage}
+            reviewCard={reviewCard}
+            onDismissReviewCard={onDismissReviewCard}
+            onDismissEmailDraft={onDismissEmailDraft}
+            onDismissHealthSummary={onDismissHealthSummary}
             runtimeReply={runtimeReply}
             onVoiceListening={onVoiceListening}
             analysisError={analysisError}
@@ -144,14 +183,28 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             onVoiceTurn={onVoiceTurn}
             onStopShopping={onStopShopping}
             onInterruptShopping={onInterruptShopping}
+            brainRoute={brainRoute}
+            workflow={workflow}
+            workflowBusy={workflowBusy}
+            workflowError={workflowError}
+            onStartWorkflow={onStartWorkflow}
+            onConfirmWorkflowStep={onConfirmWorkflowStep}
+            onCancelWorkflow={onCancelWorkflow}
+            onSubmitFeedback={onSubmitFeedback}
+            onSearchKnowledge={onSearchKnowledge}
+            onListFeedback={onListFeedback}
+            onLedger={onLedger}
+            onShortcutLedger={onShortcutLedger}
+            onShortcutsChanged={onShortcutsChanged}
+            onSiteRulesChanged={onSiteRulesChanged}
             events={agentEvents}
             runState={agentRunState}
             backendStatus={backendStatus}
             onSimulateFailure={onSimulateAgentFailure}
             onClearExecution={onClearExecution}
-            onTogglePanel={onToggleSaarthiPanel}
-            onClosePanel={onCloseSaarthiPanel}
-            activeTabTitle={activeTab ? activeTab.title : 'Active Tab'}
+            onTogglePanel={closePanel}
+            onClosePanel={closePanel}
+            activeTabTitle={activeTab ? activeTab.title : 'Khula tab'}
             userRequest={userRequest}
             parsedIntent={parsedIntent}
           />
