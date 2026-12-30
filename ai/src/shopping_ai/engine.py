@@ -1,6 +1,7 @@
 """One bounded AI step; no API server, DB, browser executor or background task."""
 
 import asyncio
+import warnings
 from collections.abc import Callable
 from datetime import UTC, datetime
 
@@ -130,4 +131,12 @@ def create_ai(config: AIConfig | None = None) -> ShoppingAI:
         from shopping_ai.providers.gemini import GeminiProvider
 
         return ShoppingAI(GeminiProvider(config), config)
+    # Mock is the default, so say so loudly: it is a deterministic offline demo,
+    # never a real model, and its answers must not pass as live AI output.
+    warnings.warn(
+        "AI provider is MOCK (offline demo, not a real model). "
+        "Set AI_PROVIDER and a real provider config for live answers.",
+        UserWarning,
+        stacklevel=2,
+    )
     return ShoppingAI(MockProvider(), config)
