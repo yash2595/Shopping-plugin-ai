@@ -1,0 +1,26 @@
+<!doctype html>
+<html><head><title>Ration Card Sudhaar</title></head>
+<body>
+<h1>Ration card me sudhaar</h1>
+<form action="/sudhaar" method="post">
+  <label for="rc-head">Mukhiya ka Naam</label>
+  <input id="rc-head" name="head_name" type="text" required>
+  <label for="rc-mobile">Mobile Number</label>
+  <input id="rc-mobile" name="mobile" type="tel" required>
+  <label for="rc-dob">Date of Birth</label>
+  <input id="rc-dob" name="dob" type="date" required>
+  <label for="rc-aadhaar">Aadhaar Number</label>
+  <input id="rc-aadhaar" name="aadhaar" type="text" required>
+  <label for="rc-district">District</label>
+  <select id="rc-district" name="district">
+    <option value="meerut">Meerut</option>
+    <option value="muzaffarnagar">Muzaffarnagar</option>
+    <option value="saharanpur">Saharanpur</option>
+  </select>
+  <label for="rc-note">Sudhaar ki Wajah</label>
+  <textarea id="rc-note" name="reason" rows="3"></textarea>
+  <label for="rc-otp">OTP</label>
+  <input id="rc-otp" name="otp" type="text">
+  <button type="submit">Submit</button>
+</form>
+</body></html>
