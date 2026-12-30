@@ -1,0 +1,30 @@
+<!doctype html>
+<html><head><title>City Library Membership</title></head>
+<body>
+<h1>Library membership form</h1>
+<form action="/join" method="post">
+  <label for="lib-first">First Name</label>
+  <input id="lib-first" name="first_name" type="text" required>
+  <label for="lib-last">Last Name</label>
+  <input id="lib-last" name="last_name" type="text" required>
+  <label for="lib-email">Email Address</label>
+  <input id="lib-email" name="email" type="email" required aria-describedby="lib-email-help">
+  <p id="lib-email-help">Receipt isi email par jayegi</p>
+  <label for="lib-plan">Membership Plan</label>
+  <select id="lib-plan" name="plan" required>
+    <option value="">Chuno</option>
+    <option value="monthly">Monthly - 200 rupaye</option>
+    <option value="yearly">Yearly - 1800 rupaye</option>
+  </select>
+  <fieldset>
+    <legend>Book Language</legend>
+    <label><input type="radio" name="language" value="hindi"> Hindi</label>
+    <label><input type="radio" name="language" value="english"> English</label>
+  </fieldset>
+  <label for="lib-pass">Create Password</label>
+  <input id="lib-pass" name="password" type="password" required>
+  <label><input id="lib-news" name="newsletter" type="checkbox"> Newsletter bhejo</label>
+  <input type="hidden" name="csrf" value="secret-token">
+  <button type="submit">Join Library</button>
+</form>
+</body></html>
