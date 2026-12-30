@@ -492,7 +492,9 @@ def test_live_factory_shares_providers_and_closes_on_failure_without_network():
             async with live_runtime(chat, speech=speech, stores=stores()) as runtime:
                 model = runtime.conversation.orchestrator.ai.provider
                 audio = runtime.voice.transcriber
-                assert model is runtime.conversation.interpreter
+                # Brain model ko primary interpreter ki tarah wrap karta hai;
+                # wahi shared model provider hai, doosra client nahi banta.
+                assert runtime.conversation.interpreter.provider is model
                 assert model is runtime.conversation.detail_interpreter
                 assert audio is runtime.voice.synthesizer
                 assert model._client is None and audio._client is None
