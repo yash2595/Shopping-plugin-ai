@@ -4,7 +4,25 @@ from fastapi.testclient import TestClient
 def test_health_check(client: TestClient):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.json() == {"status": "ok"}
+    data = response.json()
+    assert data["status"] == "ok"
+    # Mock provider must be visible, never mistaken for a real model.
+    assert data["ai_provider"] == "mock"
+    assert data["ai_provider_is_mock"] is True
+    assert data["ai_runtime_provider"] == "mock"
+    # Brain status: provider, mock/asli, fallback count, eval (ho to).
+    brain = data["brain"]
+    assert brain["provider"] == "rules_only_demo"
+    assert brain["is_mock"] is True
+    assert brain["is_real_model"] is False
+    assert isinstance(brain["fallback_count"], int)
+    assert "eval" in brain  # score ya imaandaar None
+    if brain["eval"] is not None:
+        assert brain["eval"]["live_provider_verified"] is False
+    assert brain["live_provider_verified"] is False
+    assert not any(
+        word in response.text.lower() for word in ("api_key", "job_secret")
+    )
 
 
 def test_db_health_check(client: TestClient):
