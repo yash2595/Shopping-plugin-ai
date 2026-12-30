@@ -152,6 +152,10 @@ const electronAPI = {
   requestBackend: (data: { url: string; method: string; headers: Record<string, string>; body?: string }) => ipcRenderer.invoke('backend:request', data),
   showAnalysisEvidence: (data: { skill: string; document_id: string; source_url: string;
     spec_key?: string | null; review_id?: string | null; expected_text: string }) => ipcRenderer.invoke('browser:analysis-skill', data),
+  pageAction: (data: { kind: string; tabId: string; expectedUrl: string; expectedDocumentId: string }) => ipcRenderer.invoke('browser:page-action', data),
+  setAgentCursorEnabled: (enabled: boolean) => ipcRenderer.invoke('browser:agent-cursor', enabled),
+  getAgentCursorEnabled: () => ipcRenderer.invoke('browser:agent-cursor'),
+  tabWork: (data: { op: string; stepId?: string; label?: string; tabId?: string; documentId?: string; url?: string; success?: boolean; note?: string; key?: string; value?: unknown }) => ipcRenderer.invoke('browser:tab-work', data),
 }
 
 contextBridge.exposeInMainWorld('electronAPI', electronAPI)
