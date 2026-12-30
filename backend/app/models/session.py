@@ -12,6 +12,7 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -29,7 +30,10 @@ def utc_now() -> datetime:
 
 class Session(Base):
     __tablename__ = "sessions"
-    __table_args__ = (UniqueConstraint("user_id", "id", name="uq_sessions_owner_id"),)
+    __table_args__ = (
+        UniqueConstraint("user_id", "id", name="uq_sessions_owner_id"),
+        Index("ix_sessions_updated", "updated_at"),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True),
@@ -134,6 +138,12 @@ class Message(Base):
     # Unique constraint for idempotency per user
     __table_args__ = (
         UniqueConstraint("user_id", "request_id", name="uq_messages_user_request_id"),
+        Index(
+            "ix_messages_session_created",
+            "session_id",
+            text("created_at DESC"),
+        ),
+        Index("ix_messages_created", "created_at"),
     )
 
     # Relationships
