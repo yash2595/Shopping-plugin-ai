@@ -48,6 +48,15 @@ export interface ElectronAPI {
   createTab: (tabId: string, url: string, activate?: boolean) => void
   switchTab: (tabId: string) => void
   closeTab: (tabId: string) => void
+  // Multi-tab kaam ki haalat (A3): tab list + kis tab par kaun sa
+  // kaam + white-box lines. Asal tab badalna conversationNavigation
+  // ke guarded 'switch' se hi hota hai.
+  tabWork?: (data: import('../utils/multiTab').TabWorkOp) => Promise<{
+    ok: boolean; message: string; activeTabId: string | null
+    tabs: import('../utils/multiTab').TabInfo[]
+    steps: import('../utils/multiTab').TabWorkStep[]
+    white_box: string[]
+  }>
   updateViewportBounds: (bounds: ViewportBounds) => void
   onPageLoading: (callback: (payload: PageLoadingPayload) => void) => () => void
   onPageTitleChange: (callback: (payload: PageTitlePayload) => void) => () => void
@@ -95,6 +104,9 @@ export interface ElectronAPI {
     requestBackend: (data: { url: string; method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; headers: Record<string, string>; body: string }>
     showAnalysisEvidence: (data: { skill: string; document_id: string; source_url: string;
       spec_key?: string | null; review_id?: string | null; expected_text: string; rating?: number }) => Promise<{ success: boolean; error?: string; message?: string }>
+  pageAction?: (data: import('../utils/pageActions').PageActionRequest) => Promise<import('../utils/pageActions').PageActionResult>
+  setAgentCursorEnabled?: (enabled: boolean) => Promise<boolean>
+  getAgentCursorEnabled?: () => Promise<boolean>
 }
 
 declare global {
