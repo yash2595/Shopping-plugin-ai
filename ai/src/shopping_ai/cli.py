@@ -37,6 +37,7 @@ async def _capture_demo(source: Path, product_id: str, message: str):
     )
     return {
         "mode": "offline-capture",
+        "provider": "mock",
         "product": snapshot.model_dump(mode="json"),
         "answer": response.model_dump(mode="json"),
     }, response.status
@@ -74,6 +75,11 @@ def main() -> None:
                 raise SystemExit(1)
             return
         ai = create_ai()
+        if ai.provider.name == "mock":
+            print(
+                "MOCK provider chal raha hai: ye offline demo hai, real model nahi.",
+                file=sys.stderr,
+            )
         data = json.loads(args.request.read_text(encoding="utf-8"))
         if args.fresh_demo:
             if ai.provider.name != "mock":
