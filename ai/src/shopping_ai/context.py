@@ -23,7 +23,8 @@ Ask when the user reference, variant, quantity or quantity mode is ambiguous.
 Do not repeat a last_verified_tool; use its resulting observations to continue the
 remaining user goal or answer. A tool proposal itself is never a verified result.
 Return a clarification for unsupported actions (checkout, payment, search, review analysis).
-Use the requested language for questions; hi-Latn means Hindi written in Latin characters.
+Use the requested language for questions; hi-Latn means normal everyday Hinglish in
+Roman (Latin) script, never Devanagari and never formal/bookish Hindi.
 """
 
 
