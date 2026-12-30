@@ -2,3 +2,4 @@
 .saarthi-avatar.completed{animation-duration:1.8s;animation-iteration-count:1}.saarthi-avatar.failed{animation-duration:1.8s;animation-iteration-count:1}
 .avatar-art--speaking .avatar-image{opacity:0!important}.avatar-speaking{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:0;pointer-events:none;transition:opacity 120ms ease}.avatar-speaking--active{opacity:1}
 .saarthi-avatar-anchor.saarthi-avatar-anchor--conversation{position:relative;inset:auto;flex:none;width:82px;height:90px}.saarthi-avatar-anchor--conversation .saarthi-avatar{width:82px;height:90px}
+@media (prefers-reduced-motion: reduce){.saarthi-avatar,.saarthi-avatar:hover,.saarthi-avatar.listening,.saarthi-avatar.processing,.saarthi-avatar.executing,.saarthi-avatar.completed,.saarthi-avatar.failed{animation:none}.avatar-image,.avatar-speaking{transition:none}}
