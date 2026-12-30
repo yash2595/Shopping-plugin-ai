@@ -2,12 +2,11 @@ name: AI package
 on:
   workflow_dispatch:
   schedule:
-    # Offline fixtures only; this never polls retailer websites.
     - cron: '17 3 * * *'
   push:
-    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", "compose.prod.yaml", ".dockerignore", ".github/workflows/ai.yml"]
+    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", "compose.prod.yaml", ".dockerignore", "constraints.txt", "render.yaml", ".github/workflows/ai.yml"]
   pull_request:
-    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", "compose.prod.yaml", ".dockerignore", ".github/workflows/ai.yml"]
+    paths: ["ai/**", "backend/**", "frontend/**", "Dockerfile", "compose.yaml", "compose.prod.yaml", ".dockerignore", "constraints.txt", "render.yaml", ".github/workflows/ai.yml"]
 permissions:
   contents: read
 jobs:
@@ -28,6 +27,8 @@ jobs:
   check:
     if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
+    env:
+      PIP_CONSTRAINT: ${{ github.workspace }}/constraints.txt
     strategy:
       matrix:
         python: ["3.11", "3.12", "3.13"]
@@ -36,7 +37,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -e './ai[dev,gemini]'
+          cache: pip
+          cache-dependency-path: constraints.txt
+      - run: python -m pip install -c constraints.txt -e './ai[dev,gemini]'
       - run: ruff check ai
       - run: ruff format --check ai
       - run: python -m pytest ai/tests -q
@@ -47,7 +50,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: shopping_test
           POSTGRES_PASSWORD: ci-only-test-password
@@ -58,6 +61,7 @@ jobs:
           --health-interval 5s --health-timeout 5s --health-retries 10
     env:
       ENV: test
+      PIP_CONSTRAINT: ${{ github.workspace }}/constraints.txt
       AI_RUNTIME_ENABLED: "true"
       DATABASE_URL: postgresql+psycopg://shopping_test:ci-only-test-password@127.0.0.1:5432/shopping_test
       TEST_DATABASE_URL: postgresql+psycopg://shopping_test:ci-only-test-password@127.0.0.1:5432/shopping_test
@@ -67,18 +71,17 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      # Sequential installs: backend declares ai/ as a path dependency, and
-      # pip rejects an editable ai/ and that direct reference in one command.
-      - run: python -m pip install -e './backend[dev]'
-      - run: python -m pip install -e './ai[dev]'
+          cache: pip
+          cache-dependency-path: constraints.txt
+      - run: python -m pip install -c constraints.txt -e './backend[dev]'
+      - run: python -m pip install -c constraints.txt -e './ai[dev]'
       - run: python -m pytest -q
         working-directory: backend
-      - run: python -m pip install pip-audit && python -m pip_audit
+      - run: python -m pip install -c constraints.txt pip-audit && python -m pip_audit
       - run: python -m alembic downgrade 234eb99aacb2
         working-directory: backend
       - run: python -m alembic upgrade head
         working-directory: backend
-      # Migration aur models me drift ho to CI yahin ruk jayegi.
       - run: python -m alembic check
         working-directory: backend
   containers:
@@ -90,8 +93,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker compose config --quiet
-      # Production compose bhi parse hona chahiye (dummy values sirf CI ke,
-      # asal secret kabhi repo me nahi). env_file lazmi hai isliye banaya.
       - run: |
           printf 'ENV=production\nJOB_SECRET=ci-only-secret-at-least-32-characters\n' > .env.production
           POSTGRES_PASSWORD=ci-only docker compose -f compose.prod.yaml config --quiet
