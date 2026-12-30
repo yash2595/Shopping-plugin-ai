@@ -30,6 +30,7 @@ test('personal follow-ups use the saved shopping request on a product page', asy
       runtimeCancellation: { current: Promise.resolve() }, runtimeBusy: { current: false },
       apiClient: { getAiCapabilities: async () => ({ browser_origins: ['https://www.amazon.in'] }), sendAiEvent: async (_id: string, event: { message: string }) => { messages.push(event.message); return saved } },
       setShoppingJourney: idle, setBackendStatus: idle, recordEvent: idle, NetworkError: class extends Error {},
+      handleSkillTurn: async () => { assert.fail('Brain ke chune raaste par rules dobara faisla nahi karte') }, beginBrainTurn: async () => ({ handled: false, rulesFallback: false }), handlePendingReminderBill: async () => false, reminderBillIntentFromText: () => null, handleReminderBillTurn: async () => { assert.fail('Reminder/bill raasta yahan nahi chalna chahiye') }, shortcutsRef: { current: [] }, recordLedger: idle, ledgerEntry: (phase: string, skill: string, message: string) => ({ phase, skill, message }), skillNeedsInput: { current: false }, handlePendingTravel: async () => false, travelIntentFromText: () => null, handleTravelTurn: async () => { assert.fail('Yatra raasta yahan nahi chalna chahiye') },
     }
     const ask = new Function(...Object.keys(bindings), code + ';return handleAskShopping')(...Object.values(bindings)) as (text: string) => Promise<void>
     await ask(question)
@@ -76,17 +77,17 @@ test('ASR store prepositions and omitted polite suffixes preserve the literal pr
 })
 
 test('activity labels expose the real destination and search without credentials or invented clicks', () => {
-  assert.equal(describeBrowserCommand({ kind: 'navigate', url: 'https://www.flipkart.com/search?q=black%20headphones&token=secret' }), 'Search flipkart.com for “black headphones”')
-  assert.equal(describeBrowserCommand({ kind: 'navigate', url: 'https://www.amazon.in/dp/B09V3KXJPB?session=secret' }), 'Open amazon.in/dp/B09V3KXJPB')
-  assert.equal(describeBrowserCommand({ kind: 'navigate', url: 'https://user:secret@example.com/' }), 'Blocked browser destination')
-  assert.equal(describeBrowserCommand({ kind: 'open_result', index: 2 }), 'Open observed result 2')
-  assert.equal(describeBrowserCommand({ kind: 'scroll_down' }), 'Scroll down')
+  assert.equal(describeBrowserCommand({ kind: 'navigate', url: 'https://www.flipkart.com/search?q=black%20headphones&token=secret' }), 'flipkart.com par “black headphones” search karo')
+  assert.equal(describeBrowserCommand({ kind: 'navigate', url: 'https://www.amazon.in/dp/B09V3KXJPB?session=secret' }), 'amazon.in/dp/B09V3KXJPB kholo')
+  assert.equal(describeBrowserCommand({ kind: 'navigate', url: 'https://user:secret@example.com/' }), 'Ye jagah suraksha ke liye roki gayi hai')
+  assert.equal(describeBrowserCommand({ kind: 'open_result', index: 2 }), 'Dikha hua result 2 kholo')
+  assert.equal(describeBrowserCommand({ kind: 'scroll_down' }), 'Neeche scroll karo')
 })
 
 test('detailed shoe needs start a cross-store dialogue without overriding explicit site or negation', () => {
   for (const request of ['mujhe ek Puma 10no. black shoes lena hai', 'I need Nike shoes size 10', 'compare prices across stores', 'I need shoes', 'I need a phone under 20000', 'mujhe ek wooden chair chahiye', 'I need art supplies']) assert.equal(isMarketShoppingRequest(request), true)
   for (const request of ['do not buy Puma black shoes', 'search shoes on Flipkart', 'open first result']) assert.equal(isMarketShoppingRequest(request), false)
-  assert.match(planConversation('aap kaise ho', tabs).reply!, /आप कैसे हैं/)
+  assert.match(planConversation('aap kaise ho', tabs).reply!, /aap bataiye, kaise hain/)
 })
 
 test('natural social replies do not consume mixed shopping requests or fabricate navigation', () => {
@@ -126,6 +127,7 @@ test('general shopping categories route a new need away from the previously open
         analyzeShopping: async () => { assert.fail('A new need must not analyze the old product') },
       },
       setShoppingJourney: idle, setBackendStatus: idle, recordEvent: idle,
+      handleSkillTurn: async () => { assert.fail('Brain ke chune raaste par rules dobara faisla nahi karte') }, beginBrainTurn: async () => ({ handled: false, rulesFallback: false }), handlePendingReminderBill: async () => false, reminderBillIntentFromText: () => null, handleReminderBillTurn: async () => { assert.fail('Reminder/bill raasta yahan nahi chalna chahiye') }, shortcutsRef: { current: [] }, recordLedger: idle, ledgerEntry: (phase: string, skill: string, message: string) => ({ phase, skill, message }), skillNeedsInput: { current: false }, handlePendingTravel: async () => false, travelIntentFromText: () => null, handleTravelTurn: async () => { assert.fail('Yatra raasta yahan nahi chalna chahiye') },
       NetworkError: class extends Error {},
     }
     const ask = new Function(...Object.keys(bindings), code + ';return handleAskShopping')(...Object.values(bindings)) as (text: string) => Promise<void>
@@ -169,6 +171,7 @@ test('a casual reply preserves pending search and feedback, and never drains sav
     localNavigationPlan: () => null, pendingSearch, tabs, runtimeCancellation: { current: Promise.resolve() }, runtimeBusy: { current: false },
     apiClient: { getAiCapabilities: async () => ({ browser_origins: [] }), sendAiEvent: async () => saved },
     setShoppingJourney: idle, setBackendStatus: idle, recordEvent: idle,
+    handleSkillTurn: async () => { assert.fail('Brain ke chune raaste par rules dobara faisla nahi karte') }, beginBrainTurn: async () => ({ handled: false, rulesFallback: false }), handlePendingReminderBill: async () => false, reminderBillIntentFromText: () => null, handleReminderBillTurn: async () => { assert.fail('Reminder/bill raasta yahan nahi chalna chahiye') }, shortcutsRef: { current: [] }, recordLedger: idle, ledgerEntry: (phase: string, skill: string, message: string) => ({ phase, skill, message }), skillNeedsInput: { current: false }, handlePendingTravel: async () => false, travelIntentFromText: () => null, handleTravelTurn: async () => { assert.fail('Yatra raasta yahan nahi chalna chahiye') },
     drainShopping: async () => { drained = true; throw new Error('Social turn must never dispatch browser work') },
   }
   const ask = new Function(...Object.keys(bindings), code + ';return handleAskShopping')(...Object.values(bindings)) as (text: string) => Promise<void>
@@ -250,7 +253,7 @@ test('quiet microphone speech is transcribed after silence and capture is releas
     level = 0; now += 1200; tick()
     await new Promise((resolve) => setImmediate(resolve))
     assert.equal(transcribed, 1); assert.equal(stopped, 1); assert.equal(result, 'search mobile phones')
-    assert.ok(inputLevel > 0.16); assert.equal(microphone, 'Default microphone')
+    assert.ok(inputLevel > 0.16); assert.equal(microphone, 'Mic (naam nahi mila)')
   } finally { globalThis.setInterval = originalInterval; Date.now = originalNow; io.dispose?.() }
 })
 
@@ -356,11 +359,12 @@ function voiceHarness() {
   return { calls, loop, input: () => input, finish: () => finished(), resolve: (text: string | VoiceTurnResult) => deferred!(text) }
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 390))
-test('asking Saarthi to repeat speaks its last reply without executing the shopping request again', async () => {
+test('asking Vaani to repeat speaks its last reply without executing the shopping request again', async () => {
   const h = voiceHarness()
   try {
     h.loop.start(); h.finish(); await settle()
     h.input().final('open Flipkart', 0.95)
+    assert.deepEqual(h.calls.turns, []); h.loop.confirmTranscript()
     h.resolve('Flipkart खुल गया। क्या देखना चाहेंगे?')
     await new Promise((resolve) => setImmediate(resolve))
     h.finish(); await settle()
@@ -386,7 +390,7 @@ test('browser recognition adapter submits only final speech and releases recogni
   assert.deepEqual(finals, [])
   instance.onresult({ results: [{ isFinal: true, 0: { transcript: 'open amazon', confidence: 0.9 } }] })
   assert.deepEqual(finals, ['open amazon']); assert.equal(partials.length, 2)
-  instance.onerror({ error: 'network' }); assert.match(errors[0], /unavailable/)
+  instance.onerror({ error: 'network' }); assert.match(errors[0], /awaaz ruk gayi/)
   cancel(); assert.equal(instance.aborted, true); assert.equal(instance.onresult, null); assert.equal(instance.onend, null)
 })
 test('local speech adapter ignores remote voices and cleans speaking state and voice listeners', () => {
@@ -406,7 +410,7 @@ test('local speech adapter ignores remote voices and cleans speaking state and v
     cancel(); assert.equal(utterance.onend, null); assert.equal(listeners.size, 0); assert.ok(cancelled >= 2)
   } finally { if (previous === undefined) delete root.SpeechSynthesisUtterance; else root.SpeechSynthesisUtterance = previous }
 })
-test('voice session speaks, listens, auto-submits a final utterance, speaks the reply, then listens again without echo', async () => {
+test('voice session speaks, listens, transcript confirm ke baad hi bhejta hai, speaks the reply, then listens again without echo', async () => {
   const h = voiceHarness()
   try {
     h.loop.start(); assert.equal(h.loop.snapshot().phase, 'speaking'); assert.equal(h.calls.listened, 0)
@@ -416,6 +420,11 @@ test('voice session speaks, listens, auto-submits a final utterance, speaks the 
     oldInput.partial('headphones'); assert.deepEqual(h.calls.turns, [])
     oldInput.final('Flipkart par headphones search karo', 0.95)
     oldInput.final('duplicate', 0.95)
+    // Confirm bina brain ko kuch nahi gaya; screen par “Maine ye suna” hai.
+    assert.deepEqual(h.calls.turns, []); assert.equal(h.loop.snapshot().phase, 'confirming')
+    assert.equal(h.loop.snapshot().pendingTranscript, 'Flipkart par headphones search karo')
+    assert.match(h.loop.snapshot().message, /Maine ye suna/)
+    h.loop.confirmTranscript()
     assert.deepEqual(h.calls.turns, ['Flipkart par headphones search karo'])
     assert.equal(h.loop.snapshot().phase, 'thinking'); assert.ok(h.calls.stopped >= 2)
     h.resolve('Results aa gaye. Pehla kholun?'); await new Promise((resolve) => setImmediate(resolve))
@@ -430,7 +439,7 @@ test('interrupt fences late task replies, old recognition callbacks and speech c
   const h = voiceHarness()
   try {
     h.loop.start(); h.finish(); await settle()
-    const old = h.input(); old.final('open first result', 0.9)
+    const old = h.input(); old.final('open first result', 0.9); h.loop.confirmTranscript()
     h.loop.interrupt(); assert.equal(h.loop.snapshot().phase, 'listening')
     h.resolve('obsolete answer'); await new Promise((resolve) => setImmediate(resolve))
     assert.equal(h.calls.spoken.length, 1)
@@ -464,7 +473,7 @@ test('two unclear recordings pause once without an endless repeat or a browser c
     assert.equal(h.calls.listened, listened)
     assert.deepEqual(h.calls.turns, [])
     h.loop.start(); h.finish(); await settle()
-    h.input().final('open Flipkart', 0.95)
+    h.input().final('open Flipkart', 0.95); h.loop.confirmTranscript()
     assert.deepEqual(h.calls.turns, ['open Flipkart'])
   } finally { h.loop.stop(false) }
 })
@@ -474,6 +483,7 @@ test('short read-only controls accept a bounded score while prices and destinati
     try {
       h.loop.start(); h.finish(); await settle()
       h.input().final(text, 0.48)
+      if (accepted) { assert.deepEqual(h.calls.turns, [], text); h.loop.confirmTranscript() }
       assert.equal(h.calls.turns.length, accepted ? 1 : 0, text)
       h.loop.interrupt(); h.input().final('stop', 0.1)
       assert.equal(h.loop.snapshot().enabled, false)
@@ -496,7 +506,7 @@ test('unchanged clarification is bounded but genuine shopping detail progress ke
     try {
       h.loop.start(); h.finish(); await settle()
       for (let i = 0; i < 3; i++) {
-        h.input().final(`detail ${i}`, 0.95)
+        h.input().final(`detail ${i}`, 0.95); h.loop.confirmTranscript()
         h.resolve({ text: 'Please clarify the missing detail.', needsInput: true, progressKey: progressing ? `draft-${i}` : 'same-draft' })
         await new Promise((resolve) => setImmediate(resolve)); h.finish(); await settle()
       }
@@ -510,7 +520,7 @@ test('repeated action failures pause rather than retrying the same failing conve
   try {
     h.loop.start(); h.finish(); await settle()
     for (let i = 0; i < 2; i++) {
-      h.input().final('search phones', 0.95)
+      h.input().final('search phones', 0.95); h.loop.confirmTranscript()
       h.resolve({ text: 'Service unavailable', failed: true })
       await new Promise((resolve) => setImmediate(resolve)); h.finish(); await settle()
     }
@@ -534,8 +544,8 @@ test('questions, negation and contradictory requirements do not overwrite memory
 })
 
 test('greeting and help work without a product capture', () => {
-  assert.match(planConversation('namaste', tabs).reply!, /सार्थी/)
-  assert.match(planConversation('help', tabs).reply!, /supported stores/)
+  assert.match(planConversation('namaste', tabs).reply!, /main Vaani hoon/)
+  assert.match(planConversation('help', tabs).reply!, /email draft/)
 })
 
 test('ASR sentence punctuation preserves browser commands, search words and explicit URLs', () => {
@@ -596,10 +606,10 @@ function nativeHarness() {
     async executeJavaScript(code: string): Promise<unknown> { return code.includes('function highlightObservedLink') ? false : true },
     navigationHistory: { canGoBack: () => false, canGoForward: () => false },
   })
-  new Function('ipcMain', 'assertTrustedUi', 'views', 'activeTabId', 'mainWindow', 'documentVersions', 'retailerProfile', 'extractOfferCandidates', 'highlightObservedLink', `const switchActiveTab = (id) => { activeTabId = id };\n${code}`)(
+  new Function('ipcMain', 'assertTrustedUi', 'views', 'activeTabId', 'mainWindow', 'documentVersions', 'retailerProfile', 'extractOfferCandidates', 'highlightObservedLink', 'showAgentCursor', `const switchActiveTab = (id) => { activeTabId = id };\n${code}`)(
     { handle: (_name: string, fn: typeof handler) => { handler = fn } },
     (event: string) => { if (event !== 'trusted') throw new Error('Untrusted frame') },
-    new Map([['a', { webContents: wc }], ['b', { webContents: wc }]]), 'a', { isFocused: () => true }, new Map(), retailerProfile, extractOfferCandidates, highlightObservedLink,
+    new Map([['a', { webContents: wc }], ['b', { webContents: wc }]]), 'a', { isFocused: () => true }, new Map(), retailerProfile, extractOfferCandidates, highlightObservedLink, async () => {},
   )
   return { call: (data: Record<string, unknown>, event = 'trusted') => handler!(event, { tabId: 'a', expectedUrl: 'https://www.google.com/', ...data }), wc }
 }
