@@ -11,6 +11,7 @@ from uuid import uuid4
 
 from pydantic import Field, model_validator
 
+from shopping_ai.brain import emergency_reply_text
 from shopping_ai.browser import BrowserAction, BrowserResult, BrowserTarget
 from shopping_ai.comparison import ComparisonError, ComparisonResult, compare_products
 from shopping_ai.context import product_facts
@@ -21,6 +22,7 @@ from shopping_ai.intents import (
     Requirements,
     SlotName,
     SocialReply,
+    detect_emergency,
     explicit_mutation_request,
     explicit_open_request,
     explicit_refresh_request,
@@ -425,8 +427,12 @@ class Conversation:
                     if discovery
                     else "for this exact product and variant."
                 ),
-                f"अब {len(market.tasks)} relevant stores पर "
-                + ("आपकी पसंद के options देखूँगा।" if discovery else "इसी model और variant के लिए देखूँगा।"),
+                f"Ab {len(market.tasks)} relevant stores par "
+                + (
+                    "tumhari pasand ke options dekhunga. Abhi exact product select nahi hua hai."
+                    if discovery
+                    else "isi exact model aur variant ke liye dekhunga."
+                ),
             ),
             active_market=market,
             market_draft=None,
@@ -525,13 +531,12 @@ class Conversation:
 
     async def _interpret(self, message: str, awaiting: SlotName | None) -> Meaning:
         config = self.orchestrator.ai.config
+        # Rules-only demo me shopping shortcut theek hai; asli model (brain/
+        # chat/local) primary hai, use bypass karke rules nahi chalenge.
         if (
             self.stores
             and is_shopping_request(message)
-            and (
-                isinstance(self.interpreter, BasicInterpreter)
-                or getattr(self.interpreter, "name", None) == "local_first"
-            )
+            and isinstance(self.interpreter, BasicInterpreter)
         ):
             return Meaning(intent="market_search")
         if social_kind(message) and hasattr(self.interpreter, "converse"):
@@ -545,6 +550,18 @@ class Conversation:
             async with asyncio.timeout(config.timeout_seconds):
                 raw = await self.interpreter.interpret(message, awaiting)
             meaning = Meaning.model_validate(raw.model_dump(warnings=False))
+            # Model ne email/doctor/emergency/general pehchana ho to use
+            # shopping search me zabardasti mat badlo.
+            if meaning.intent in {
+                "emergency",
+                "email",
+                "doctor",
+                "form",
+                "review_trust",
+                "price_guardian",
+                "general_question",
+            }:
+                return meaning
             return (
                 Meaning(intent="market_search")
                 if self.stores and is_shopping_request(message)
@@ -589,6 +606,15 @@ class Conversation:
                 market_draft=None,
                 pending_navigation=None,
                 market_display_ids=(),
+            )
+        # Emergency sabse pehle: active flow/busy/market-draft kuch bhi ho,
+        # pehle turant madad ki baat. Flow cancel nahi hota, sirf rukta hai.
+        emergency_kind = detect_emergency(turn.message)
+        if emergency_kind:
+            return self._reply(
+                state,
+                "chat",
+                emergency_reply_text(emergency_kind, state.language),
             )
         state = self._settle_expired_market(state)
         busy = state.active_run is not None and (
@@ -659,7 +685,7 @@ class Conversation:
                         "needs_input",
                         "What maximum budget should I use?"
                         if state.language == "en"
-                        else "Maximum budget कितना रखें?",
+                        else "Maximum budget kitna rakhun?",
                         market_draft=draft,
                     )
                 return await self._collect_market_details(state, refine[1] if refine else text)
@@ -727,10 +753,13 @@ class Conversation:
                 # Keep a single relevant question; a casual thanks must not append
                 # a generic model follow-up and then ask the saved question again.
                 acknowledgements = {
-                    "greeting": ("I'm here.", "जी, मैं यहीं हूँ।"),
-                    "wellbeing_question": ("I'm ready to help.", "मैं आपकी मदद के लिए तैयार हूँ।"),
-                    "wellbeing_answer": ("Good to hear!", "अच्छा लगा सुनकर!"),
-                    "thanks": ("Of course.", "ज़रूर।"),
+                    "greeting": ("I'm here.", "Haan, main yahin hoon."),
+                    "wellbeing_question": (
+                        "I'm ready to help.",
+                        "Main tumhari help ke liye ready hoon.",
+                    ),
+                    "wellbeing_answer": ("Good to hear!", "Sunkar accha laga!"),
+                    "thanks": ("Of course.", "Bilkul."),
                 }
                 ack = acknowledgements.get(social_kind(turn.message))
                 if ack:
@@ -759,9 +788,93 @@ class Conversation:
                     state,
                     "Tell me what you are looking for. We can compare supported stores "
                     "and explain product details together.",
-                    "बताइए, क्या ढूँढ रहे हैं? साथ में products और supported stores की तुलना कर सकते हैं।",
+                    "Batao, kya dhoondhna hai? Saath mein products aur supported stores "
+                    "compare kar sakte hain.",
                 ),
             )
+        if meaning.intent in {
+            "emergency",
+            "email",
+            "doctor",
+            "form",
+            "reminder",
+            "bill",
+            "review_trust",
+            "price_guardian",
+            "general_question",
+        }:
+            # Brain ne skill pehchana. Send/book yahan execute nahi hota;
+            # wo explicit confirmation ke baad ka proposal hai, imaandaar stub.
+            texts = {
+                "emergency": (
+                    "This sounds like an emergency. Call 112 now.",
+                    "Ye emergency lag rahi hai. Abhi turant 112 par call karo.",
+                ),
+                "email": (
+                    "Understood, this is an email task. Tell me who it is for and "
+                    "what to say; I will draft it first and send only after your "
+                    "explicit confirmation. Nothing has been sent yet.",
+                    "Samajh gaya, email ka kaam hai. Kisko bhejna hai aur kya likhna "
+                    "hai batao; pehle draft banaunga, bhejna tumhari explicit haan "
+                    "ke baad hi hoga. Abhi kuch bheja nahi hai.",
+                ),
+                "doctor": (
+                    "Understood, this is a doctor task. Tell me the problem and "
+                    "preferred time; I will show options first and book only after "
+                    "your explicit confirmation. Nothing has been booked yet.",
+                    "Samajh gaya, doctor ka kaam hai. Pareshani aur pasandeeda time "
+                    "batao; pehle options dikhaunga, booking tumhari explicit haan "
+                    "ke baad hi hogi. Abhi kuch book nahi hua hai.",
+                ),
+                "form": (
+                    "Understood, I will help with the form one field at a time in "
+                    "simple Hinglish, confirm each answer with you, and submit "
+                    "only when you clearly say so. Share the form fields to begin.",
+                    "Samajh gaya, form ek-ek field karke simple Hinglish me bharunga, "
+                    "har jawab tumse confirm karunga, aur submit sirf tumhare saaf "
+                    "kehne par hoga. Form ke fields batao, shuru karte hain.",
+                ),
+                "reminder": (
+                    "Understood, this is a reminder. Tell me what and when; "
+                    "I will repeat it back and set it only after your "
+                    "confirmation. Nothing has been set yet.",
+                    "Samajh gaya, reminder ka kaam hai. Kya aur kab, batao; "
+                    "main suna hua dohra kar confirm karunga, phir hi "
+                    "lagaunga. Abhi kuch set nahi hua hai.",
+                ),
+                "bill": (
+                    "Understood, this is about a bill or recharge. I can "
+                    "record it and remind you before the due date; payment "
+                    "never happens here. Nothing has been recorded yet.",
+                    "Samajh gaya, bill/recharge ki baat hai. Record karke "
+                    "due tareekh se pehle yaad dila sakta hoon; payment "
+                    "yahan se kabhi nahi hota. Abhi kuch record nahi hua hai.",
+                ),
+                "review_trust": (
+                    "Understood, I will check the reviews for trust signals with "
+                    "evidence, without accusing anyone. Open the product reviews "
+                    "or share them so I can check.",
+                    "Samajh gaya, reviews ke bharose ke sanket saboot ke saath "
+                    "check karunga, ilzaam nahi lagaunga. Product ke reviews kholo "
+                    "ya batao, phir check karta hoon.",
+                ),
+                "price_guardian": (
+                    "Understood, I will look at the price history and advise "
+                    "whether to buy now or wait, with evidence. Open the product "
+                    "so I can see its prices.",
+                    "Samajh gaya, daam ki history dekhkar saboot ke saath bataunga "
+                    "abhi loon ya ruku. Product kholo, phir daam dekhta hoon.",
+                ),
+                "general_question": (
+                    "That is a general question. Ask me in a little more detail "
+                    "and I will answer honestly, or tell me if you want shopping, "
+                    "email, doctor or form help.",
+                    "Ye general sawaal hai. Thoda aur detail me poochho, imaandaari "
+                    "se jawab dunga; ya batao shopping, email, doctor ya form me help chahiye.",
+                ),
+            }
+            en, hi = texts[meaning.intent]
+            return self._reply(state, "needs_input", self._text(state, en, hi))
         if busy and meaning.intent not in {
             "product_question",
             "compare",
@@ -941,6 +1054,27 @@ class Conversation:
                     ),
                 )
             return self._open_offer(state, meaning, turn.target)
+        if meaning.intent in {
+            "scroll_to_reviews",
+            "scroll_up",
+            "scroll_down",
+            "analyze_reviews",
+            "review_verdict",
+        }:
+            # Command samajh gaya (actions Meaning me hain), lekin page
+            # scroll/review capture frontend wiring se hoga. Ho gaya ka
+            # jhootha daava kabhi nahi.
+            return self._reply(
+                state,
+                "needs_input",
+                self._text(
+                    state,
+                    "I understood that command, but scrolling to reviews and "
+                    "reading them is not wired up yet, so I have not done it.",
+                    "Command samajh gaya, lekin reviews tak scroll karke padhna "
+                    "abhi wire nahi hua hai, isliye maine wo kiya nahi hai.",
+                ),
+            )
         if meaning.intent == "market_refresh":
             market = state.active_market
             if not explicit_refresh_request(turn.message) or market is None or not self.stores:
