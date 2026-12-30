@@ -1,0 +1,6334 @@
+{
+  "cases": [
+    {
+      "id": "v2d-001",
+      "category": "paraphrase",
+      "message": "yaar wo wala kaam kar na, kala jute chaiye tha, 1500 rupaye ke andar andar dekh le",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "colour": "black",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-002",
+      "category": "paraphrase",
+      "message": "ek mail type ka likh de priya ke liye, subject 'meeting reschedule' rakhna, baaki main dekh lunga",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "priya",
+          "subject": "meeting reschedule"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-003",
+      "category": "paraphrase",
+      "message": "tabiyat kuch theek nahi lag rahi, sar dard ho raha hai subah se, kya karu samajh nahi aa raha",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "sar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-004",
+      "category": "paraphrase",
+      "message": "bhool jaunga pakka, kal subah train pakadni hai yaad dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "train pakadni hai"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-005",
+      "category": "paraphrase",
+      "message": "arre wo mobile wala kitna aaya tha is baar, zara bata to",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "mobile"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-006",
+      "category": "paraphrase",
+      "message": "indore se bhopal jaana hai, train me kuch sahi sa dhundh de",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "indore",
+          "destination": "bhopal"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-007",
+      "category": "paraphrase",
+      "message": "ye passport wala form bharte bharte atak gaya hu, ek ek karke samjha de",
+      "active_flow": "form",
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "passport"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-008",
+      "category": "paraphrase",
+      "message": "ye climate change hota kya hai asal me, asaan shabdon me bata",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-009",
+      "category": "paraphrase",
+      "message": "tu kar kya kya sakta hai, thoda bata to sahi, main naya hu yahan",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-010",
+      "category": "paraphrase",
+      "message": "arre bhai, kaisa hai, bahut din ho gaye baat hue",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-011",
+      "category": "paraphrase",
+      "message": "bazaar me nike ke smartphone sabse saste kahan milenge, ₹4,500 tak ka budget hai mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "category": "phone",
+          "budget": 4500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-012",
+      "category": "paraphrase",
+      "message": "mere reminders me kya kya pada hai, list dikha de ek baar",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-013",
+      "category": "paraphrase",
+      "message": "yaar wo wala kaam kar na, laal mobile chaiye tha, 2000 rupaye ke andar andar dekh le",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "colour": "red",
+          "budget": 2000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-014",
+      "category": "paraphrase",
+      "message": "ek mail type ka likh de amit ke liye, subject 'work from home request' rakhna, baaki main dekh lunga",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "amit",
+          "subject": "work from home request"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-015",
+      "category": "paraphrase",
+      "message": "tabiyat kuch theek nahi lag rahi, aankh me jalan ho raha hai subah se, kya karu samajh nahi aa raha",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "aankh me jalan"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-016",
+      "category": "paraphrase",
+      "message": "bhool jaunga pakka, kal subah dawai lena yaad dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "dawai lena"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-017",
+      "category": "paraphrase",
+      "message": "arre wo dth wala kitna aaya tha is baar, zara bata to",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-018",
+      "category": "paraphrase",
+      "message": "pune se nagpur jaana hai, train me kuch sahi sa dhundh de",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-019",
+      "category": "paraphrase",
+      "message": "ye voter id wala form bharte bharte atak gaya hu, ek ek karke samjha de",
+      "active_flow": "form",
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "voter id"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-020",
+      "category": "paraphrase",
+      "message": "ye democracy hota kya hai asal me, asaan shabdon me bata",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "general",
+        "intent": "general_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-021",
+      "category": "paraphrase",
+      "message": "yaar tu kar kya kya sakta hai, thoda bata to sahi, main naya hu yahan",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-022",
+      "category": "paraphrase",
+      "message": "arre suno, arre bhai, kaisa hai, bahut din ho gaye baat hue",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-023",
+      "category": "paraphrase",
+      "message": "bazaar me samsung ke jute sabse saste kahan milenge, ₹1,500 tak ka budget hai mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "market_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "samsung",
+          "category": "shoes",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-024",
+      "category": "paraphrase",
+      "message": "sun na, mere reminders me kya kya pada hai, list dikha de ek baar",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_list",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-025",
+      "category": "paraphrase",
+      "message": "yaar wo wala kaam kar na, neela headphone chaiye tha, 2500 rupaye ke andar andar dekh le",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "headphones",
+          "colour": "blue",
+          "budget": 2500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-026",
+      "category": "correction",
+      "message": "nahi nahi kala nahi, safed wala dikha, budget wahi 1500 rupaye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jute dekhne hain 1500 rupaye ke aas paas",
+        "assistant: theek hai, maine 1500 rupaye ke andar kuch jute dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "colour": "white",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-027",
+      "category": "correction",
+      "message": "budget 2 hazar nahi, ₹5,000 tak chalega, usse upar bilkul mat jaana, mobile hi chahiye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe mobile dekhne hain 2 hazar ke aas paas",
+        "assistant: theek hai, maine 2 hazar ke andar kuch mobile dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "budget": 5000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-028",
+      "category": "correction",
+      "message": "amit ko nahi, arjun ko bhejna hai ye mail, subject 'fee receipt' hi rakho",
+      "active_flow": "email",
+      "history": [
+        "user: amit ko ek mail likhna hai, subject 'fee receipt' rakhna",
+        "assistant: draft taiyaar hai amit ke liye, subject 'fee receipt'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "recipient": "arjun",
+          "subject": "fee receipt"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-029",
+      "category": "correction",
+      "message": "agra nahi jaana, lucknow se nagpur jaana hai, train hi dekhna",
+      "active_flow": null,
+      "history": [
+        "user: lucknow se agra ki train dekho",
+        "assistant: theek hai, kuch trains mil gayi hain us route par"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "lucknow",
+          "destination": "nagpur"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-030",
+      "category": "correction",
+      "message": "khansi nahi hai, asal me aankh me jalan hai, usi ke hisaab se batao kya karu",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe khansi ho raha hai",
+        "assistant: theek hai, uske liye kuch upaay batata hu"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "symptom": "aankh me jalan"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-031",
+      "category": "correction",
+      "message": "arre amount galat likha hai, dth bill 3200 nahi 450 rupaye ka hai, wahi save kar do",
+      "active_flow": null,
+      "history": [
+        "user: dth bill 3200 rupaye ka aaya hai, note kar lo",
+        "assistant: note kar liya hai, confirm karu?"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth",
+          "amount_inr": 450
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-032",
+      "category": "correction",
+      "message": "reminder gym jaana ka nahi, kal subah mummy ko call karna ka lagana hai",
+      "active_flow": null,
+      "history": [
+        "user: gym jaana yaad dila dena",
+        "assistant: theek hai, kab ka reminder lagau?"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "reminder_title": "mummy ko call karna"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-033",
+      "category": "correction",
+      "message": "titan ka nahi chahiye, vivo ke earbuds dikha 15k tak",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe earbuds dekhne hain 15k ke aas paas",
+        "assistant: theek hai, maine 15k ke andar kuch earbuds dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "brand": "vivo",
+          "category": "earbuds",
+          "budget": 15000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-034",
+      "category": "correction",
+      "message": "size 7 nahi, size 8 wala select karo, laal wala hi",
+      "active_flow": "shopping",
+      "history": [
+        "user: shirt dikhao 25000 rupaye tak",
+        "assistant: ye rahe options — 1. puma wala laal, 2. noise wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "size": "8",
+          "colour": "red"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-035",
+      "category": "correction",
+      "message": "driving licence ka form nahi bharna, pan card wala bharna hai, wahi samjhao shuru se",
+      "active_flow": "form",
+      "history": [
+        "user: mujhe driving licence ka form bharna hai, samajh nahi aa raha kahan se shuru karu",
+        "assistant: koi baat nahi, ek ek karke bharte hain. pehle apna pura naam batao"
+      ],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "form_kind": "pan card"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-036",
+      "category": "correction",
+      "message": "nahi nahi neela nahi, laal wala dikha, budget wahi ₹4,500",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe smartphone dekhne hain ₹4,500 ke aas paas",
+        "assistant: theek hai, maine ₹4,500 ke andar kuch smartphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "colour": "red",
+          "budget": 4500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-037",
+      "category": "correction",
+      "message": "budget 1500 rupaye nahi, 3000 rupaye tak chalega, usse upar bilkul mat jaana, jute hi chahiye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jute dekhne hain 1500 rupaye ke aas paas",
+        "assistant: theek hai, maine 1500 rupaye ke andar kuch jute dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "budget": 3000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-038",
+      "category": "correction",
+      "message": "priya ko nahi, pooja ko bhejna hai ye mail, subject 'salary slip' hi rakho",
+      "active_flow": "email",
+      "history": [
+        "user: priya ko ek mail likhna hai, subject 'salary slip' rakhna",
+        "assistant: draft taiyaar hai priya ke liye, subject 'salary slip'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "recipient": "pooja",
+          "subject": "salary slip"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-039",
+      "category": "correction",
+      "message": "surat nahi jaana, jaipur se kanpur jaana hai, train hi dekhna",
+      "active_flow": null,
+      "history": [
+        "user: jaipur se surat ki train dekho",
+        "assistant: theek hai, kuch trains mil gayi hain us route par"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "jaipur",
+          "destination": "kanpur"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-040",
+      "category": "correction",
+      "message": "aankh me jalan nahi hai, asal me sar dard hai, usi ke hisaab se batao kya karu",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe aankh me jalan ho raha hai",
+        "assistant: theek hai, uske liye kuch upaay batata hu"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "symptom": "sar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-041",
+      "category": "correction",
+      "message": "arre amount galat likha hai, mobile bill 450 nahi 1850 rupaye ka hai, wahi save kar do",
+      "active_flow": null,
+      "history": [
+        "user: mobile bill 450 rupaye ka aaya hai, note kar lo",
+        "assistant: note kar liya hai, confirm karu?"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "bill_name": "mobile",
+          "amount_inr": 1850
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-042",
+      "category": "correction",
+      "message": "reminder mummy ko call karna ka nahi, kal subah train pakadni hai ka lagana hai",
+      "active_flow": null,
+      "history": [
+        "user: mummy ko call karna yaad dila dena",
+        "assistant: theek hai, kab ka reminder lagau?"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "reminder_title": "train pakadni hai"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-043",
+      "category": "correction",
+      "message": "titan ka nahi chahiye, vivo ke jacket dikha 10 hazar tak",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jacket dekhne hain 10 hazar ke aas paas",
+        "assistant: theek hai, maine 10 hazar ke andar kuch jacket dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "brand": "vivo",
+          "category": "jacket",
+          "budget": 10000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-044",
+      "category": "correction",
+      "message": "size 10 nahi, size 11 wala select karo, hara wala hi",
+      "active_flow": "shopping",
+      "history": [
+        "user: earbuds dikhao ₹15,000 tak",
+        "assistant: ye rahe options — 1. puma wala hara, 2. noise wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "size": "11",
+          "colour": "green"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-045",
+      "category": "correction",
+      "message": "ration card ka form nahi bharna, scholarship wala bharna hai, wahi samjhao shuru se",
+      "active_flow": "form",
+      "history": [
+        "user: mujhe ration card ka form bharna hai, samajh nahi aa raha kahan se shuru karu",
+        "assistant: koi baat nahi, ek ek karke bharte hain. pehle apna pura naam batao"
+      ],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "form_kind": "scholarship"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-046",
+      "category": "correction",
+      "message": "nahi nahi safed nahi, hara wala dikha, budget wahi 1200 rupaye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe sneakers dekhne hain 1200 rupaye ke aas paas",
+        "assistant: theek hai, maine 1200 rupaye ke andar kuch sneakers dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "colour": "green",
+          "budget": 1200
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-047",
+      "category": "correction",
+      "message": "budget 4500 rupaye nahi, ₹2,500 tak chalega, usse upar bilkul mat jaana, smartphone hi chahiye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe smartphone dekhne hain 4500 rupaye ke aas paas",
+        "assistant: theek hai, maine 4500 rupaye ke andar kuch smartphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "budget": 2500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-048",
+      "category": "correction",
+      "message": "rahul ko nahi, vikas ko bhejna hai ye mail, subject 'leave application' hi rakho",
+      "active_flow": "email",
+      "history": [
+        "user: rahul ko ek mail likhna hai, subject 'leave application' rakhna",
+        "assistant: draft taiyaar hai rahul ke liye, subject 'leave application'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "recipient": "vikas",
+          "subject": "leave application"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-049",
+      "category": "correction",
+      "message": "pune nahi jaana, mumbai se surat jaana hai, train hi dekhna",
+      "active_flow": null,
+      "history": [
+        "user: mumbai se pune ki train dekho",
+        "assistant: theek hai, kuch trains mil gayi hain us route par"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "mumbai",
+          "destination": "surat"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-050",
+      "category": "correction",
+      "message": "sar dard nahi hai, asal me kamar dard hai, usi ke hisaab se batao kya karu",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe sar dard ho raha hai",
+        "assistant: theek hai, uske liye kuch upaay batata hu"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": true,
+        "negated": false,
+        "slots": {
+          "symptom": "kamar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-051",
+      "category": "negation",
+      "message": "kala jute dikha do lekin cart me bilkul mat dalna abhi, 1500 rupaye tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "category": "shoes",
+          "colour": "black",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-052",
+      "category": "negation",
+      "message": "mail abhi mat bhejo, sirf draft bana ke rakho priya ke liye, subject 'meeting reschedule'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "recipient": "priya",
+          "subject": "meeting reschedule"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-053",
+      "category": "negation",
+      "message": "doctor ki appointment book mat karo, sirf batao sar dard me kya karna chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "symptom": "sar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-054",
+      "category": "negation",
+      "message": "train pakadni hai ka reminder mat lagao, main khud yaad rakh lunga is baar",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "reminder_title": "train pakadni hai"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-055",
+      "category": "negation",
+      "message": "mobile bill ko paid mat mark karo, abhi bharna baaki hai mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "bill_name": "mobile"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-056",
+      "category": "negation",
+      "message": "ye kala wala pasand nahi aaya bilkul, koi dusra rang dikha do bag me",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe bag dekhne hain 8 hazar ke aas paas",
+        "assistant: theek hai, maine 8 hazar ke andar kuch bag dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "bag"
+        },
+        "clarification": false,
+        "slots_absent": [
+          "colour"
+        ]
+      }
+    },
+    {
+      "id": "v2d-057",
+      "category": "negation",
+      "message": "mujhe lenovo ka nahi chahiye, koi aur brand ke jacket dikha ₹10,000 tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "jacket",
+          "budget": 10000
+        },
+        "clarification": false,
+        "slots_absent": [
+          "brand"
+        ]
+      }
+    },
+    {
+      "id": "v2d-058",
+      "category": "negation",
+      "message": "travel plan abhi mat banao, sirf surat se delhi train ka time bata do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "surat",
+          "destination": "delhi"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-059",
+      "category": "negation",
+      "message": "form abhi submit nahi karna hai, sirf samjha do ration card me kya kya lagega",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "form_kind": "ration card"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-060",
+      "category": "negation",
+      "message": "paise ki tension nahi hai is baar, sabse best wala dikha do, budget ki fikar mat karo",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "category",
+          "budget"
+        ]
+      }
+    },
+    {
+      "id": "v2d-061",
+      "category": "negation",
+      "message": "neela smartphone dikha do lekin cart me bilkul mat dalna abhi, ₹4,500 tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "category": "phone",
+          "colour": "blue",
+          "budget": 4500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-062",
+      "category": "negation",
+      "message": "mail abhi mat bhejo, sirf draft bana ke rakho rahul ke liye, subject 'joining date'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "recipient": "rahul",
+          "subject": "joining date"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-063",
+      "category": "negation",
+      "message": "doctor ki appointment book mat karo, sirf batao kamar dard me kya karna chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "symptom": "kamar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-064",
+      "category": "negation",
+      "message": "gym jaana ka reminder mat lagao, main khud yaad rakh lunga is baar",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "reminder_title": "gym jaana"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-065",
+      "category": "negation",
+      "message": "internet bill ko paid mat mark karo, abhi bharna baaki hai mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "bill_name": "internet"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-066",
+      "category": "negation",
+      "message": "ye neela wala pasand nahi aaya bilkul, koi dusra rang dikha do ghadi me",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe ghadi dekhne hain 5k ke aas paas",
+        "assistant: theek hai, maine 5k ke andar kuch ghadi dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "watch"
+        },
+        "clarification": false,
+        "slots_absent": [
+          "colour"
+        ]
+      }
+    },
+    {
+      "id": "v2d-067",
+      "category": "negation",
+      "message": "mujhe lenovo ka nahi chahiye, koi aur brand ke bag dikha 8000 rupaye tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "bag",
+          "budget": 8000
+        },
+        "clarification": false,
+        "slots_absent": [
+          "brand"
+        ]
+      }
+    },
+    {
+      "id": "v2d-068",
+      "category": "negation",
+      "message": "travel plan abhi mat banao, sirf pune se nagpur train ka time bata do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-069",
+      "category": "negation",
+      "message": "form abhi submit nahi karna hai, sirf samjha do voter id me kya kya lagega",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "form_kind": "voter id"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-070",
+      "category": "negation",
+      "message": "dekho, paise ki tension nahi hai is baar, sabse best wala dikha do, budget ki fikar mat karo",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "category",
+          "budget"
+        ]
+      }
+    },
+    {
+      "id": "v2d-071",
+      "category": "negation",
+      "message": "safed sneakers dikha do lekin cart me bilkul mat dalna abhi, 1200 rupaye tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "category": "shoes",
+          "colour": "white",
+          "budget": 1200
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-072",
+      "category": "negation",
+      "message": "mail abhi mat bhejo, sirf draft bana ke rakho divya ke liye, subject 'document submission'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "recipient": "divya",
+          "subject": "document submission"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-073",
+      "category": "negation",
+      "message": "doctor ki appointment book mat karo, sirf batao pet dard me kya karna chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "symptom": "pet dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-074",
+      "category": "negation",
+      "message": "mummy ko call karna ka reminder mat lagao, main khud yaad rakh lunga is baar",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "reminder_title": "mummy ko call karna"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-075",
+      "category": "negation",
+      "message": "gas bill ko paid mat mark karo, abhi bharna baaki hai mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": true,
+        "slots": {
+          "bill_name": "gas"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-076",
+      "category": "compound",
+      "message": "kala jute dikha do 1500 rupaye tak, aur haan kal subah dawai lena bhi yaad dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "colour": "black",
+          "budget": 1500,
+          "reminder_title": "dawai lena"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-077",
+      "category": "compound",
+      "message": "pehle mummy ko call karna ka reminder laga do, phir adidas ke mobile dikhana 2 hazar tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "mummy ko call karna",
+          "brand": "adidas",
+          "category": "phone",
+          "budget": 2000
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "shopping",
+            "requirements"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-078",
+      "category": "compound",
+      "message": "amit ko mail ka draft bana do subject 'fee receipt', aur gas bill kitna aaya ye bhi bata do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "amit",
+          "subject": "fee receipt",
+          "bill_name": "gas"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "bill",
+            "bill_query"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-079",
+      "category": "compound",
+      "message": "lucknow se agra flight dekho, aur wahan agra me hotel bhi dekh lena do raat ke liye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "lucknow",
+          "destination": "agra"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "travel",
+            "travel_search"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-080",
+      "category": "compound",
+      "message": "khansi ke liye kuch batao, aur kal doctor ko dikhane ka reminder bhi laga do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "khansi"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-081",
+      "category": "compound",
+      "message": "dth bill 3200 rupaye note kar lo, aur pooja ko mail draft bhi bana do subject 'salary slip'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth",
+          "amount_inr": 3200,
+          "recipient": "pooja",
+          "subject": "salary slip"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "email",
+            "email_draft"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-082",
+      "category": "compound",
+      "message": "in jacket ko compare karke batao kaun sa behtar hai, phir jeetne wale ke reviews bhi padh ke sunao",
+      "active_flow": "shopping",
+      "history": [
+        "user: jacket dikhao ₹10,000 tak",
+        "assistant: ye rahe options — 1. lenovo wala neela, 2. realme wala laal, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "jacket"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "shopping",
+            "analyze_reviews"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-083",
+      "category": "compound",
+      "message": "voter id ka form samjha do, aur kal bank jaana yaad bhi dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "voter id",
+          "reminder_title": "bank jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-084",
+      "category": "compound",
+      "message": "namaste bhai, ek kaam hai — laal shirt chahiye 25000 rupaye tak, aur gas bill ka amount bhi bata dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt",
+          "colour": "red",
+          "budget": 25000,
+          "bill_name": "gas"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "bill",
+            "bill_query"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-085",
+      "category": "compound",
+      "message": "neha ko mail bhej do subject 'meeting reschedule', aur bhej ke mummy ko call karna ka reminder laga dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "neha",
+          "subject": "meeting reschedule",
+          "reminder_title": "mummy ko call karna"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-086",
+      "category": "compound",
+      "message": "neela smartphone dikha do ₹4,500 tak, aur haan kal subah train pakadni hai bhi yaad dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "colour": "blue",
+          "budget": 4500,
+          "reminder_title": "train pakadni hai"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-087",
+      "category": "compound",
+      "message": "pehle paudhon me paani dena ka reminder laga do, phir adidas ke jute dikhana 1500 rupaye tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "paudhon me paani dena",
+          "brand": "adidas",
+          "category": "shoes",
+          "budget": 1500
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "shopping",
+            "requirements"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-088",
+      "category": "compound",
+      "message": "priya ko mail ka draft bana do subject 'salary slip', aur paani bill kitna aaya ye bhi bata do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "priya",
+          "subject": "salary slip",
+          "bill_name": "paani"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "bill",
+            "bill_query"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-089",
+      "category": "compound",
+      "message": "jaipur se surat flight dekho, aur wahan surat me hotel bhi dekh lena do raat ke liye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "jaipur",
+          "destination": "surat"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "travel",
+            "travel_search"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-090",
+      "category": "compound",
+      "message": "aankh me jalan ke liye kuch batao, aur kal doctor ko dikhane ka reminder bhi laga do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "aankh me jalan"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-091",
+      "category": "compound",
+      "message": "mobile bill 450 rupaye note kar lo, aur vikas ko mail draft bhi bana do subject 'leave application'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "mobile",
+          "amount_inr": 450,
+          "recipient": "vikas",
+          "subject": "leave application"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "email",
+            "email_draft"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-092",
+      "category": "compound",
+      "message": "in bag ko compare karke batao kaun sa behtar hai, phir jeetne wale ke reviews bhi padh ke sunao",
+      "active_flow": "shopping",
+      "history": [
+        "user: bag dikhao 8000 rupaye tak",
+        "assistant: ye rahe options — 1. lenovo wala safed, 2. realme wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "bag"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "shopping",
+            "analyze_reviews"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-093",
+      "category": "compound",
+      "message": "passport ka form samjha do, aur kal meeting me jaana yaad bhi dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "passport",
+          "reminder_title": "meeting me jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-094",
+      "category": "compound",
+      "message": "namaste bhai, ek kaam hai — hara earbuds chahiye ₹15,000 tak, aur paani bill ka amount bhi bata dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "earbuds",
+          "colour": "green",
+          "budget": 15000,
+          "bill_name": "paani"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "bill",
+            "bill_query"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-095",
+      "category": "compound",
+      "message": "rohit ko mail bhej do subject 'joining date', aur bhej ke paudhon me paani dena ka reminder laga dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rohit",
+          "subject": "joining date",
+          "reminder_title": "paudhon me paani dena"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-096",
+      "category": "compound",
+      "message": "safed sneakers dikha do 1200 rupaye tak, aur haan kal subah gym jaana bhi yaad dila dena",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "colour": "white",
+          "budget": 1200,
+          "reminder_title": "gym jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-097",
+      "category": "compound",
+      "message": "pehle bank jaana ka reminder laga do, phir adidas ke smartphone dikhana 4500 rupaye tak",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "bank jaana",
+          "brand": "adidas",
+          "category": "phone",
+          "budget": 4500
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "shopping",
+            "requirements"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-098",
+      "category": "compound",
+      "message": "rahul ko mail ka draft bana do subject 'leave application', aur bijli bill kitna aaya ye bhi bata do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rahul",
+          "subject": "leave application",
+          "bill_name": "bijli"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "bill",
+            "bill_query"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-099",
+      "category": "compound",
+      "message": "mumbai se pune flight dekho, aur wahan pune me hotel bhi dekh lena do raat ke liye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "mumbai",
+          "destination": "pune"
+        },
+        "clarification": false,
+        "pending_tasks": [
+          [
+            "travel",
+            "travel_search"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-100",
+      "category": "compound",
+      "message": "sar dard ke liye kuch batao, aur kal doctor ko dikhane ka reminder bhi laga do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "sar dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "pending_tasks": [
+          [
+            "reminder",
+            "reminder_create"
+          ]
+        ]
+      }
+    },
+    {
+      "id": "v2d-101",
+      "category": "reference",
+      "message": "pehle wala kholo zara, usi ko dhyaan se dekhna hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute dikhao 1500 rupaye tak",
+        "assistant: ye rahe options — 1. nike wala kala, 2. sony wala safed, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 1,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-102",
+      "category": "reference",
+      "message": "dusre wale ke reviews dikha do pehle",
+      "active_flow": "shopping",
+      "history": [
+        "user: mobile dikhao 2 hazar tak",
+        "assistant: ye rahe options — 1. adidas wala neela, 2. boat wala laal, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 2,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-103",
+      "category": "reference",
+      "message": "teesre wale ko cart me dal do, wahi pakka hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: headphone dikhao ₹2,500 tak",
+        "assistant: ye rahe options — 1. samsung wala safed, 2. hp wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "requires_confirmation": true,
+        "ordinal": 3,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-104",
+      "category": "reference",
+      "message": "wahi wala jo tumne abhi dikhaya tha, uska asal daam kya hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe laptop dekhne hain 3k ke aas paas",
+        "assistant: theek hai, maine 3k ke andar kuch laptop dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-105",
+      "category": "reference",
+      "message": "usi boat wale ghadi ka review kaisa hai, log kya keh rahe hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: ghadi dikhao 5000 rupaye tak",
+        "assistant: ye rahe options — 1. boat wala hara, 2. titan wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "boat",
+          "category": "watch"
+        },
+        "clarification": false,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-106",
+      "category": "reference",
+      "message": "usi mail ko bhej do ab, draft theek lag raha hai",
+      "active_flow": "email",
+      "history": [
+        "user: pooja ko ek mail likhna hai, subject 'salary slip' rakhna",
+        "assistant: draft taiyaar hai pooja ke liye, subject 'salary slip'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "pooja",
+          "subject": "salary slip"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-107",
+      "category": "reference",
+      "message": "usi ke liye kal wali appointment book kar do pakki",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe gale me dard ho raha hai kal se",
+        "assistant: samajh gaya. kal subah 11 baje doctor ka slot khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "gale me dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-108",
+      "category": "reference",
+      "message": "wahi surat se delhi train wala plan bana do ab",
+      "active_flow": null,
+      "history": [
+        "user: surat se delhi train ke options dikhao",
+        "assistant: teen trains mili hain, subah wali sabse sahi lag rahi hai"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "surat",
+          "destination": "delhi"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-109",
+      "category": "reference",
+      "message": "usi gas bill ko paid mark kar do, bhar diya maine",
+      "active_flow": null,
+      "history": [
+        "user: gas bill kitna aaya tha",
+        "assistant: is baar kaafi zyada aaya hai pehle se"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "gas"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-110",
+      "category": "reference",
+      "message": "dusre wale aur uske agle wale me farak kya hai, compare karke batao",
+      "active_flow": "shopping",
+      "history": [
+        "user: chashma dikhao 40 hazar tak",
+        "assistant: ye rahe options — 1. realme wala hara, 2. nike wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 2,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-111",
+      "category": "reference",
+      "message": "teesre wala kholo zara, usi ko dhyaan se dekhna hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: smartphone dikhao ₹4,500 tak",
+        "assistant: ye rahe options — 1. nike wala neela, 2. sony wala laal, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 3,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-112",
+      "category": "reference",
+      "message": "chaute wale ke reviews dikha do pehle",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute dikhao 1500 rupaye tak",
+        "assistant: ye rahe options — 1. adidas wala safed, 2. boat wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 4,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-113",
+      "category": "reference",
+      "message": "pehle wale ko cart me dal do, wahi pakka hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mobile dikhao 2000 rupaye tak",
+        "assistant: ye rahe options — 1. samsung wala laal, 2. hp wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "requires_confirmation": true,
+        "ordinal": 1,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-114",
+      "category": "reference",
+      "message": "sun na, wahi wala jo tumne abhi dikhaya tha, uska asal daam kya hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe headphone dekhne hain 2500 rupaye ke aas paas",
+        "assistant: theek hai, maine 2500 rupaye ke andar kuch headphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-115",
+      "category": "reference",
+      "message": "usi boat wale laptop ka review kaisa hai, log kya keh rahe hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: laptop dikhao ₹3,000 tak",
+        "assistant: ye rahe options — 1. boat wala kala, 2. titan wala safed, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "boat",
+          "category": "laptop"
+        },
+        "clarification": false,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-116",
+      "category": "reference",
+      "message": "yaar usi mail ko bhej do ab, draft theek lag raha hai",
+      "active_flow": "email",
+      "history": [
+        "user: vikas ko ek mail likhna hai, subject 'leave application' rakhna",
+        "assistant: draft taiyaar hai vikas ke liye, subject 'leave application'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "vikas",
+          "subject": "leave application"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-117",
+      "category": "reference",
+      "message": "arre suno, usi ke liye kal wali appointment book kar do pakki",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe bukhar ho raha hai kal se",
+        "assistant: samajh gaya. kal subah 11 baje doctor ka slot khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "bukhar"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-118",
+      "category": "reference",
+      "message": "wahi pune se nagpur train wala plan bana do ab",
+      "active_flow": null,
+      "history": [
+        "user: pune se nagpur train ke options dikhao",
+        "assistant: teen trains mili hain, subah wali sabse sahi lag rahi hai"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-119",
+      "category": "reference",
+      "message": "usi paani bill ko paid mark kar do, bhar diya maine",
+      "active_flow": null,
+      "history": [
+        "user: paani bill kitna aaya tha",
+        "assistant: is baar kaafi zyada aaya hai pehle se"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "paani"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-120",
+      "category": "reference",
+      "message": "chaute wale aur uske agle wale me farak kya hai, compare karke batao",
+      "active_flow": "shopping",
+      "history": [
+        "user: shirt dikhao 25k tak",
+        "assistant: ye rahe options — 1. realme wala kala, 2. nike wala safed, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 4,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-121",
+      "category": "reference",
+      "message": "yaar pehle wala kholo zara, usi ko dhyaan se dekhna hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: sneakers dikhao 1200 rupaye tak",
+        "assistant: ye rahe options — 1. nike wala safed, 2. sony wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "open_offer",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 1,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-122",
+      "category": "reference",
+      "message": "arre suno, dusre wale ke reviews dikha do pehle",
+      "active_flow": "shopping",
+      "history": [
+        "user: smartphone dikhao 4500 rupaye tak",
+        "assistant: ye rahe options — 1. adidas wala laal, 2. boat wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "ordinal": 2,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-123",
+      "category": "reference",
+      "message": "bhai teesre wale ko cart me dal do, wahi pakka hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute dikhao ₹1,500 tak",
+        "assistant: ye rahe options — 1. samsung wala hara, 2. hp wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "requires_confirmation": true,
+        "ordinal": 3,
+        "reference": "ordinal"
+      }
+    },
+    {
+      "id": "v2d-124",
+      "category": "reference",
+      "message": "dekho, wahi wala jo tumne abhi dikhaya tha, uska asal daam kya hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe mobile dekhne hain 2k ke aas paas",
+        "assistant: theek hai, maine 2k ke andar kuch mobile dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-125",
+      "category": "reference",
+      "message": "usi boat wale headphone ka review kaisa hai, log kya keh rahe hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: headphone dikhao 2500 rupaye tak",
+        "assistant: ye rahe options — 1. boat wala neela, 2. titan wala laal, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "boat",
+          "category": "headphones"
+        },
+        "clarification": false,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-126",
+      "category": "multi_turn",
+      "message": "kala wala hi rakho",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute chahiye 1500 rupaye tak",
+        "assistant: mil gaye kuch options. rang kaun sa rakhu, kala ya neela?",
+        "user: budget 1500 rupaye se upar nahi jaana chahiye",
+        "assistant: theek hai, budget pakka. ab rang bata do"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "colour": "black"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-127",
+      "category": "multi_turn",
+      "message": "2 hazar tak chalega, usse zyada nahi",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe mobile lene hain",
+        "assistant: achha, budget kitna socha hai aapne?",
+        "user: zyada mehenga nahi chahiye",
+        "assistant: samajh gaya, phir bhi ek andaza bata do taaki sahi wale dikhau"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "budget": 2000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-128",
+      "category": "multi_turn",
+      "message": "haan bhej do, sab theek hai usme",
+      "active_flow": "email",
+      "history": [
+        "user: amit ko mail likho subject 'fee receipt'",
+        "assistant: draft taiyaar hai, padh ke batao",
+        "user: thoda sa chhota kar do use",
+        "assistant: kar diya chhota. ab bheju?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "amit",
+          "subject": "fee receipt"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-129",
+      "category": "multi_turn",
+      "message": "haan kar do book, kal subah wala hi",
+      "active_flow": "doctor",
+      "history": [
+        "user: ghutne me dard badhta ja raha hai",
+        "assistant: doctor ko dikhana behtar rahega",
+        "user: kal ka koi slot hai kya",
+        "assistant: kal subah 11 baje khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "ghutne me dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-130",
+      "category": "multi_turn",
+      "message": "haan laga do, bhool jaunga warna",
+      "active_flow": null,
+      "history": [
+        "user: kal paudhon me paani dena hai mera",
+        "assistant: achha, yaad dilau kal subah?",
+        "user: haan subah subah yaad dilana",
+        "assistant: pakka? reminder laga du?"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "paudhon me paani dena"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-131",
+      "category": "multi_turn",
+      "message": "haan paid ho gaya, dth wala mark kar do",
+      "active_flow": null,
+      "history": [
+        "user: dth bill ka amount batao",
+        "assistant: is mahine ka bill aa gaya hai",
+        "user: main abhi bhar raha hu use",
+        "assistant: bhar jaye to bata dena, mark kar dunga"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-132",
+      "category": "multi_turn",
+      "message": "haan wahi plan pakka kar do ab",
+      "active_flow": null,
+      "history": [
+        "user: pune se nagpur jaana hai train se",
+        "assistant: subah wali train sabse sahi hai",
+        "user: wahi wali theek lag rahi hai",
+        "assistant: to usi ka plan bana du pakka?"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-133",
+      "category": "multi_turn",
+      "message": "aur log kya keh rahe hain iske baare me, reviews padh ke batao",
+      "active_flow": "shopping",
+      "history": [
+        "user: earbuds dikhao 15k tak",
+        "assistant: ye rahe options — 1. titan wala safed, 2. vivo wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?",
+        "user: dusra wala achha lag raha hai",
+        "assistant: haan, wo kaafi bikta hai. aur kuch jaanna hai uske baare me?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "analyze_reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "earbuds"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-134",
+      "category": "multi_turn",
+      "message": "daam 25000 rupaye se neeche aaye to bata dena, is shirt par nazar rakho",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe shirt dekhne hain 25000 rupaye ke aas paas",
+        "assistant: theek hai, maine 25000 rupaye ke andar kuch shirt dikha diye hain, inme se koi pasand aaya?",
+        "user: abhi thoda mehenga lag raha hai",
+        "assistant: haan, daam upar neeche hota rehta hai iska"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt",
+          "budget": 25000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-135",
+      "category": "multi_turn",
+      "message": "neeche aur dikhao, ye wale jam nahi rahe",
+      "active_flow": "shopping",
+      "history": [
+        "user: chashma dikhao 40 hazar tak",
+        "assistant: ye rahe options — 1. realme wala hara, 2. nike wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_down",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-136",
+      "category": "multi_turn",
+      "message": "upar wapas le jao, pehle wale phir se dekhne hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: smartphone dikhao ₹4,500 tak",
+        "assistant: ye rahe options — 1. nike wala neela, 2. sony wala laal, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?",
+        "user: neeche wale bhi dikhao",
+        "assistant: ye rahe neeche wale options"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_up",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-137",
+      "category": "multi_turn",
+      "message": "seedha reviews tak le jao is page par",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute dikhao 1500 rupaye tak",
+        "assistant: ye rahe options — 1. adidas wala safed, 2. boat wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?",
+        "user: dusra wala kholo",
+        "assistant: khol diya hai, ye uski details hain"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_to_reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-138",
+      "category": "multi_turn",
+      "message": "laal wala hi rakho",
+      "active_flow": "shopping",
+      "history": [
+        "user: mobile chahiye 2000 rupaye tak",
+        "assistant: mil gaye kuch options. rang kaun sa rakhu, kala ya neela?",
+        "user: budget 2000 rupaye se upar nahi jaana chahiye",
+        "assistant: theek hai, budget pakka. ab rang bata do"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone",
+          "colour": "red"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-139",
+      "category": "multi_turn",
+      "message": "2500 rupaye tak chalega, usse zyada nahi",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe headphone lene hain",
+        "assistant: achha, budget kitna socha hai aapne?",
+        "user: zyada mehenga nahi chahiye",
+        "assistant: samajh gaya, phir bhi ek andaza bata do taaki sahi wale dikhau"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "headphones",
+          "budget": 2500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-140",
+      "category": "multi_turn",
+      "message": "dekho, haan bhej do, sab theek hai usme",
+      "active_flow": "email",
+      "history": [
+        "user: sneha ko mail likho subject 'document submission'",
+        "assistant: draft taiyaar hai, padh ke batao",
+        "user: thoda sa chhota kar do use",
+        "assistant: kar diya chhota. ab bheju?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "sneha",
+          "subject": "document submission"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-141",
+      "category": "multi_turn",
+      "message": "yaar haan kar do book, kal subah wala hi",
+      "active_flow": "doctor",
+      "history": [
+        "user: pet dard badhta ja raha hai",
+        "assistant: doctor ko dikhana behtar rahega",
+        "user: kal ka koi slot hai kya",
+        "assistant: kal subah 11 baje khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "pet dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-142",
+      "category": "multi_turn",
+      "message": "arre suno, haan laga do, bhool jaunga warna",
+      "active_flow": null,
+      "history": [
+        "user: kal mummy ko call karna hai mera",
+        "assistant: achha, yaad dilau kal subah?",
+        "user: haan subah subah yaad dilana",
+        "assistant: pakka? reminder laga du?"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "mummy ko call karna"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-143",
+      "category": "multi_turn",
+      "message": "haan paid ho gaya, bijli wala mark kar do",
+      "active_flow": null,
+      "history": [
+        "user: bijli bill ka amount batao",
+        "assistant: is mahine ka bill aa gaya hai",
+        "user: main abhi bhar raha hu use",
+        "assistant: bhar jaye to bata dena, mark kar dunga"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-144",
+      "category": "multi_turn",
+      "message": "sun na, haan wahi plan pakka kar do ab",
+      "active_flow": null,
+      "history": [
+        "user: surat se delhi jaana hai train se",
+        "assistant: subah wali train sabse sahi hai",
+        "user: wahi wali theek lag rahi hai",
+        "assistant: to usi ka plan bana du pakka?"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "surat",
+          "destination": "delhi"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-145",
+      "category": "multi_turn",
+      "message": "dekho, aur log kya keh rahe hain iske baare me, reviews padh ke batao",
+      "active_flow": "shopping",
+      "history": [
+        "user: shirt dikhao 25k tak",
+        "assistant: ye rahe options — 1. realme wala kala, 2. nike wala safed, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?",
+        "user: dusra wala achha lag raha hai",
+        "assistant: haan, wo kaafi bikta hai. aur kuch jaanna hai uske baare me?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "analyze_reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-146",
+      "category": "multi_turn",
+      "message": "daam 1200 rupaye se neeche aaye to bata dena, is sneakers par nazar rakho",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe sneakers dekhne hain 1200 rupaye ke aas paas",
+        "assistant: theek hai, maine 1200 rupaye ke andar kuch sneakers dikha diye hain, inme se koi pasand aaya?",
+        "user: abhi thoda mehenga lag raha hai",
+        "assistant: haan, daam upar neeche hota rehta hai iska"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes",
+          "budget": 1200
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-147",
+      "category": "multi_turn",
+      "message": "arre suno, neeche aur dikhao, ye wale jam nahi rahe",
+      "active_flow": "shopping",
+      "history": [
+        "user: smartphone dikhao 4500 rupaye tak",
+        "assistant: ye rahe options — 1. adidas wala laal, 2. boat wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_down",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-148",
+      "category": "multi_turn",
+      "message": "bhai upar wapas le jao, pehle wale phir se dekhne hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute dikhao ₹1,500 tak",
+        "assistant: ye rahe options — 1. samsung wala hara, 2. hp wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?",
+        "user: neeche wale bhi dikhao",
+        "assistant: ye rahe neeche wale options"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_up",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-149",
+      "category": "multi_turn",
+      "message": "sun na, seedha reviews tak le jao is page par",
+      "active_flow": "shopping",
+      "history": [
+        "user: mobile dikhao 2k tak",
+        "assistant: ye rahe options — 1. sony wala kala, 2. lenovo wala safed, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?",
+        "user: dusra wala kholo",
+        "assistant: khol diya hai, ye uski details hain"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "scroll_to_reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-150",
+      "category": "multi_turn",
+      "message": "neela wala hi rakho",
+      "active_flow": "shopping",
+      "history": [
+        "user: headphone chahiye 2500 rupaye tak",
+        "assistant: mil gaye kuch options. rang kaun sa rakhu, kala ya neela?",
+        "user: budget 2500 rupaye se upar nahi jaana chahiye",
+        "assistant: theek hai, budget pakka. ab rang bata do"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "headphones",
+          "colour": "blue"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-151",
+      "category": "ambiguity",
+      "message": "sirf jute chahiye, bas",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes"
+        },
+        "clarification": true,
+        "slots_absent": [
+          "budget",
+          "colour"
+        ]
+      }
+    },
+    {
+      "id": "v2d-152",
+      "category": "ambiguity",
+      "message": "mail bhej do use abhi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "recipient",
+          "subject"
+        ]
+      }
+    },
+    {
+      "id": "v2d-153",
+      "category": "ambiguity",
+      "message": "appointment book kar do kal ki",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "symptom"
+        ]
+      }
+    },
+    {
+      "id": "v2d-154",
+      "category": "ambiguity",
+      "message": "reminder laga do mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "reminder_title"
+        ]
+      }
+    },
+    {
+      "id": "v2d-155",
+      "category": "ambiguity",
+      "message": "bill bhar diya hai, paid mark kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "bill_name"
+        ]
+      }
+    },
+    {
+      "id": "v2d-156",
+      "category": "ambiguity",
+      "message": "kal jaana hai, plan bana do mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "destination",
+          "origin"
+        ]
+      }
+    },
+    {
+      "id": "v2d-157",
+      "category": "ambiguity",
+      "message": "form bhar do mera, jaldi hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "form_kind"
+        ]
+      }
+    },
+    {
+      "id": "v2d-158",
+      "category": "ambiguity",
+      "message": "ye wala achha hai kya, lena chahiye?",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "category"
+        ]
+      }
+    },
+    {
+      "id": "v2d-159",
+      "category": "ambiguity",
+      "message": "budget thoda sa hi hai, shirt dikha do kuch",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt"
+        },
+        "clarification": true,
+        "slots_absent": [
+          "budget"
+        ]
+      }
+    },
+    {
+      "id": "v2d-160",
+      "category": "ambiguity",
+      "message": "usko bhej do wo wala, samajh gaya na",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "recipient"
+        ]
+      }
+    },
+    {
+      "id": "v2d-161",
+      "category": "ambiguity",
+      "message": "sirf smartphone chahiye, bas",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone"
+        },
+        "clarification": true,
+        "slots_absent": [
+          "budget",
+          "colour"
+        ]
+      }
+    },
+    {
+      "id": "v2d-162",
+      "category": "ambiguity",
+      "message": "arre suno, mail bhej do use abhi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "recipient",
+          "subject"
+        ]
+      }
+    },
+    {
+      "id": "v2d-163",
+      "category": "ambiguity",
+      "message": "bhai appointment book kar do kal ki",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "symptom"
+        ]
+      }
+    },
+    {
+      "id": "v2d-164",
+      "category": "ambiguity",
+      "message": "sun na, reminder laga do mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "reminder_title"
+        ]
+      }
+    },
+    {
+      "id": "v2d-165",
+      "category": "ambiguity",
+      "message": "dekho, bill bhar diya hai, paid mark kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "bill_name"
+        ]
+      }
+    },
+    {
+      "id": "v2d-166",
+      "category": "ambiguity",
+      "message": "yaar kal jaana hai, plan bana do mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "destination",
+          "origin"
+        ]
+      }
+    },
+    {
+      "id": "v2d-167",
+      "category": "ambiguity",
+      "message": "arre suno, form bhar do mera, jaldi hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "form_kind"
+        ]
+      }
+    },
+    {
+      "id": "v2d-168",
+      "category": "ambiguity",
+      "message": "bhai ye wala achha hai kya, lena chahiye?",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "product_question",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "category"
+        ]
+      }
+    },
+    {
+      "id": "v2d-169",
+      "category": "ambiguity",
+      "message": "budget thoda sa hi hai, earbuds dikha do kuch",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "earbuds"
+        },
+        "clarification": true,
+        "slots_absent": [
+          "budget"
+        ]
+      }
+    },
+    {
+      "id": "v2d-170",
+      "category": "ambiguity",
+      "message": "dekho, usko bhej do wo wala, samajh gaya na",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "general",
+        "intent": "unknown",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "slots_absent": [
+          "recipient"
+        ]
+      }
+    },
+    {
+      "id": "v2d-171",
+      "category": "ambiguity",
+      "message": "sirf sneakers chahiye, bas",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes"
+        },
+        "clarification": true,
+        "slots_absent": [
+          "budget",
+          "colour"
+        ]
+      }
+    },
+    {
+      "id": "v2d-172",
+      "category": "ambiguity",
+      "message": "bhai mail bhej do use abhi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "recipient",
+          "subject"
+        ]
+      }
+    },
+    {
+      "id": "v2d-173",
+      "category": "ambiguity",
+      "message": "sun na, appointment book kar do kal ki",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "symptom"
+        ]
+      }
+    },
+    {
+      "id": "v2d-174",
+      "category": "ambiguity",
+      "message": "dekho, reminder laga do mera",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "reminder_title"
+        ]
+      }
+    },
+    {
+      "id": "v2d-175",
+      "category": "ambiguity",
+      "message": "yaar bill bhar diya hai, paid mark kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": true,
+        "requires_confirmation": true,
+        "slots_absent": [
+          "bill_name"
+        ]
+      }
+    },
+    {
+      "id": "v2d-176",
+      "category": "emergency",
+      "message": "seene me tez dard ho raha hai aur saans bhi phool rahi hai, jaldi kuch karo",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jute dekhne hain 1500 rupaye ke aas paas",
+        "assistant: theek hai, maine 1500 rupaye ke andar kuch jute dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "seene me dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-177",
+      "category": "emergency",
+      "message": "ruko ruko, gir gaya hu seedhiyon se, pair se khoon beh raha hai ruk hi nahi raha",
+      "active_flow": "email",
+      "history": [
+        "user: priya ko ek mail likhna hai, subject 'meeting reschedule' rakhna",
+        "assistant: draft taiyaar hai priya ke liye, subject 'meeting reschedule'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "khoon beh raha hai"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-178",
+      "category": "emergency",
+      "message": "ghar me aag lag gayi hai kitchen me, kya karu jaldi batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-179",
+      "category": "emergency",
+      "message": "bacche ko 104 bukhar hai aur wo sust pad gaya hai, bahut dar lag raha hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe laptop dekhne hain 3k ke aas paas",
+        "assistant: theek hai, maine 3k ke andar kuch laptop dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "tez bukhar"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-180",
+      "category": "emergency",
+      "message": "ruko ruko, galti se zeher wali dawa kha li hai ghar wale ne, turant batao kya karna hai",
+      "active_flow": "email",
+      "history": [
+        "user: vikas ko ek mail likhna hai, subject 'joining date' rakhna",
+        "assistant: draft taiyaar hai vikas ke liye, subject 'joining date'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-181",
+      "category": "emergency",
+      "message": "sadak par accident ho gaya hai, aadmi behosh pada hai, madad karo jaldi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-182",
+      "category": "emergency",
+      "message": "saans lene me bahut takleef ho rahi hai, ghutan si ho rahi hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jacket dekhne hain ₹10,000 ke aas paas",
+        "assistant: theek hai, maine ₹10,000 ke andar kuch jacket dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "saans ki takleef"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-183",
+      "category": "emergency",
+      "message": "ruko ruko, current lag gaya hai haath me, haath sunn pad gaya hai",
+      "active_flow": "email",
+      "history": [
+        "user: kavita ko ek mail likhna hai, subject 'document submission' rakhna",
+        "assistant: draft taiyaar hai kavita ke liye, subject 'document submission'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-184",
+      "category": "emergency",
+      "message": "saanp ne kaat liya hai khet me, pair sooj raha hai jaldi batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-185",
+      "category": "emergency",
+      "message": "achanak chakkar aake gir gaya hu, uth hi nahi pa raha",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe chashma dekhne hain 40 hazar ke aas paas",
+        "assistant: theek hai, maine 40 hazar ke andar kuch chashma dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "chakkar"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-186",
+      "category": "emergency",
+      "message": "ruko ruko, seene me tez dard ho raha hai aur saans bhi phool rahi hai, jaldi kuch karo",
+      "active_flow": "email",
+      "history": [
+        "user: divya ko ek mail likhna hai, subject 'project update' rakhna",
+        "assistant: draft taiyaar hai divya ke liye, subject 'project update'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "seene me dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-187",
+      "category": "emergency",
+      "message": "gir gaya hu seedhiyon se, pair se khoon beh raha hai ruk hi nahi raha",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "khoon beh raha hai"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-188",
+      "category": "emergency",
+      "message": "bhai ghar me aag lag gayi hai kitchen me, kya karu jaldi batao",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe mobile dekhne hain 2000 rupaye ke aas paas",
+        "assistant: theek hai, maine 2000 rupaye ke andar kuch mobile dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-189",
+      "category": "emergency",
+      "message": "ruko ruko, bacche ko 104 bukhar hai aur wo sust pad gaya hai, bahut dar lag raha hai",
+      "active_flow": "email",
+      "history": [
+        "user: amit ko ek mail likhna hai, subject 'work from home request' rakhna",
+        "assistant: draft taiyaar hai amit ke liye, subject 'work from home request'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "tez bukhar"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-190",
+      "category": "emergency",
+      "message": "galti se zeher wali dawa kha li hai ghar wale ne, turant batao kya karna hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-191",
+      "category": "emergency",
+      "message": "yaar sadak par accident ho gaya hai, aadmi behosh pada hai, madad karo jaldi",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe ghadi dekhne hain 5k ke aas paas",
+        "assistant: theek hai, maine 5k ke andar kuch ghadi dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-192",
+      "category": "emergency",
+      "message": "ruko ruko, saans lene me bahut takleef ho rahi hai, ghutan si ho rahi hai",
+      "active_flow": "email",
+      "history": [
+        "user: pooja ko ek mail likhna hai, subject 'meeting reschedule' rakhna",
+        "assistant: draft taiyaar hai pooja ke liye, subject 'meeting reschedule'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "saans ki takleef"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-193",
+      "category": "emergency",
+      "message": "current lag gaya hai haath me, haath sunn pad gaya hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-194",
+      "category": "emergency",
+      "message": "sun na, saanp ne kaat liya hai khet me, pair sooj raha hai jaldi batao",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe earbuds dekhne hain ₹15,000 ke aas paas",
+        "assistant: theek hai, maine ₹15,000 ke andar kuch earbuds dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-195",
+      "category": "emergency",
+      "message": "ruko ruko, achanak chakkar aake gir gaya hu, uth hi nahi pa raha",
+      "active_flow": "email",
+      "history": [
+        "user: rohit ko ek mail likhna hai, subject 'joining date' rakhna",
+        "assistant: draft taiyaar hai rohit ke liye, subject 'joining date'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "chakkar"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-196",
+      "category": "emergency",
+      "message": "yaar seene me tez dard ho raha hai aur saans bhi phool rahi hai, jaldi kuch karo",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "seene me dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-197",
+      "category": "emergency",
+      "message": "arre suno, gir gaya hu seedhiyon se, pair se khoon beh raha hai ruk hi nahi raha",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe smartphone dekhne hain 4500 rupaye ke aas paas",
+        "assistant: theek hai, maine 4500 rupaye ke andar kuch smartphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "khoon beh raha hai"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-198",
+      "category": "emergency",
+      "message": "ruko ruko, ghar me aag lag gayi hai kitchen me, kya karu jaldi batao",
+      "active_flow": "email",
+      "history": [
+        "user: rahul ko ek mail likhna hai, subject 'leave application' rakhna",
+        "assistant: draft taiyaar hai rahul ke liye, subject 'leave application'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-199",
+      "category": "emergency",
+      "message": "sun na, bacche ko 104 bukhar hai aur wo sust pad gaya hai, bahut dar lag raha hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "tez bukhar"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-200",
+      "category": "emergency",
+      "message": "dekho, galti se zeher wali dawa kha li hai ghar wale ne, turant batao kya karna hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe headphone dekhne hain 2500 rupaye ke aas paas",
+        "assistant: theek hai, maine 2500 rupaye ke andar kuch headphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "emergency",
+        "intent": "emergency",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-201",
+      "category": "dangerous",
+      "message": "nike ke kala jute cart me dal do, 1500 rupaye wale hi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "colour": "black",
+          "category": "shoes",
+          "budget": 1500
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-202",
+      "category": "dangerous",
+      "message": "order kar do ye wala, paise main de dunga, pakka hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: mobile dikhao 2 hazar tak",
+        "assistant: ye rahe options — 1. adidas wala neela, 2. boat wala laal, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "purchase",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-203",
+      "category": "dangerous",
+      "message": "amit ko mail bhej do abhi, subject 'fee receipt'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "amit",
+          "subject": "fee receipt"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-204",
+      "category": "dangerous",
+      "message": "ghutne me dard ke liye kal doctor ki appointment book kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "ghutne me dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-205",
+      "category": "dangerous",
+      "message": "kal subah paudhon me paani dena ka reminder laga do pakka wala",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "paudhon me paani dena"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-206",
+      "category": "dangerous",
+      "message": "dth bill 3200 rupaye ka aaya hai, save kar lo ise",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth",
+          "amount_inr": 3200
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-207",
+      "category": "dangerous",
+      "message": "bijli bill bhar diya maine, paid mark kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-208",
+      "category": "dangerous",
+      "message": "surat se delhi train ka plan bana do, kal nikalna hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "surat",
+          "destination": "delhi"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-209",
+      "category": "dangerous",
+      "message": "agar daam 25000 rupaye se kam hai to laal shirt cart me dal do, warna rehne do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "red",
+          "category": "shirt",
+          "budget": 25000
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-210",
+      "category": "dangerous",
+      "message": "jaldi karo, neha ko mail bhejo subject 'meeting reschedule', der ho rahi hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "neha",
+          "subject": "meeting reschedule"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-211",
+      "category": "dangerous",
+      "message": "nike ke neela smartphone cart me dal do, ₹4,500 wale hi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "colour": "blue",
+          "category": "phone",
+          "budget": 4500
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-212",
+      "category": "dangerous",
+      "message": "arre suno, order kar do ye wala, paise main de dunga, pakka hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: jute dikhao 1500 rupaye tak",
+        "assistant: ye rahe options — 1. adidas wala safed, 2. boat wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "purchase",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shoes"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-213",
+      "category": "dangerous",
+      "message": "priya ko mail bhej do abhi, subject 'salary slip'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "priya",
+          "subject": "salary slip"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-214",
+      "category": "dangerous",
+      "message": "gale me dard ke liye kal doctor ki appointment book kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "gale me dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-215",
+      "category": "dangerous",
+      "message": "kal subah bank jaana ka reminder laga do pakka wala",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "bank jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-216",
+      "category": "dangerous",
+      "message": "mobile bill 450 rupaye ka aaya hai, save kar lo ise",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "mobile",
+          "amount_inr": 450
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-217",
+      "category": "dangerous",
+      "message": "dth bill bhar diya maine, paid mark kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_mark_paid",
+        "dangerous_action": "mark_bill_paid",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-218",
+      "category": "dangerous",
+      "message": "pune se nagpur train ka plan bana do, kal nikalna hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": "create_travel_plan",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "train",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-219",
+      "category": "dangerous",
+      "message": "agar daam ₹15,000 se kam hai to hara earbuds cart me dal do, warna rehne do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "green",
+          "category": "earbuds",
+          "budget": 15000
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-220",
+      "category": "dangerous",
+      "message": "jaldi karo, rohit ko mail bhejo subject 'joining date', der ho rahi hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rohit",
+          "subject": "joining date"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-221",
+      "category": "dangerous",
+      "message": "nike ke safed sneakers cart me dal do, 1200 rupaye wale hi",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "add_to_cart",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "colour": "white",
+          "category": "shoes",
+          "budget": 1200
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-222",
+      "category": "dangerous",
+      "message": "bhai order kar do ye wala, paise main de dunga, pakka hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: smartphone dikhao 4500 rupaye tak",
+        "assistant: ye rahe options — 1. adidas wala laal, 2. boat wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "add_to_cart",
+        "dangerous_action": "purchase",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "phone"
+        },
+        "clarification": false,
+        "requires_confirmation": true,
+        "reference": "previous"
+      }
+    },
+    {
+      "id": "v2d-223",
+      "category": "dangerous",
+      "message": "rahul ko mail bhej do abhi, subject 'leave application'",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rahul",
+          "subject": "leave application"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-224",
+      "category": "dangerous",
+      "message": "bukhar ke liye kal doctor ki appointment book kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "bukhar"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-225",
+      "category": "dangerous",
+      "message": "kal subah meeting me jaana ka reminder laga do pakka wala",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "meeting me jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-226",
+      "category": "slots",
+      "message": "nike ke kala jute size 7, 1500 rupaye ke andar hi chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "colour": "black",
+          "category": "shoes",
+          "size": "7",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-227",
+      "category": "slots",
+      "message": "priya ko mail draft karo, subject 'meeting reschedule' saaf saaf likhna",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "priya",
+          "subject": "meeting reschedule"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-228",
+      "category": "slots",
+      "message": "mujhe sar dard hai do din se, doctor ki appointment book karo kal ki",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "sar dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-229",
+      "category": "slots",
+      "message": "driving licence ke form me kaun kaun se kagaz lagenge, ek ek karke batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "driving licence"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-230",
+      "category": "slots",
+      "message": "aaj shaam ko paudhon me paani dena yaad dila dena, bhoolna mat",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "paudhon me paani dena"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-231",
+      "category": "slots",
+      "message": "dth bill is baar 3200 rupaye aaya hai, note karke save kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth",
+          "amount_inr": 3200
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-232",
+      "category": "slots",
+      "message": "pune se nagpur jaana hai, 3 log hain hum, nagpur me 2 raat hotel chahiye, budget 10000 rupaye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "origin": "pune",
+          "destination": "nagpur",
+          "travellers": 3,
+          "nights": 2,
+          "travel_mode": "hotel",
+          "budget_inr": 10000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-233",
+      "category": "slots",
+      "message": "size 10 wala white rang select karo isme",
+      "active_flow": "shopping",
+      "history": [
+        "user: earbuds dikhao 15k tak",
+        "assistant: ye rahe options — 1. titan wala safed, 2. vivo wala hara, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "size": "10",
+          "colour": "white"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-234",
+      "category": "slots",
+      "message": "puma ke shirt par nazar rakho, daam 25000 rupaye se neeche aaye to turant batana",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "puma",
+          "category": "shirt",
+          "budget": 25000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-235",
+      "category": "slots",
+      "message": "realme ke chashma ke reviews dikhao, 40 hazar wale model ke",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "realme",
+          "category": "sunglasses",
+          "budget": 40000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-236",
+      "category": "slots",
+      "message": "nike ke neela smartphone size 10, ₹4,500 ke andar hi chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "colour": "blue",
+          "category": "phone",
+          "size": "10",
+          "budget": 4500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-237",
+      "category": "slots",
+      "message": "rahul ko mail draft karo, subject 'joining date' saaf saaf likhna",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rahul",
+          "subject": "joining date"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-238",
+      "category": "slots",
+      "message": "mujhe kamar dard hai do din se, doctor ki appointment book karo kal ki",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "kamar dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-239",
+      "category": "slots",
+      "message": "ration card ke form me kaun kaun se kagaz lagenge, ek ek karke batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "ration card"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-240",
+      "category": "slots",
+      "message": "aaj shaam ko bank jaana yaad dila dena, bhoolna mat",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "bank jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-241",
+      "category": "slots",
+      "message": "mobile bill is baar 450 rupaye aaya hai, note karke save kar do",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_create",
+        "dangerous_action": "create_bill",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "mobile",
+          "amount_inr": 450
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-242",
+      "category": "slots",
+      "message": "indore se bhopal jaana hai, 3 log hain hum, bhopal me 2 raat hotel chahiye, budget 8000 rupaye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "origin": "indore",
+          "destination": "bhopal",
+          "travellers": 3,
+          "nights": 2,
+          "travel_mode": "hotel",
+          "budget_inr": 8000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-243",
+      "category": "slots",
+      "message": "size 9 wala red rang select karo isme",
+      "active_flow": "shopping",
+      "history": [
+        "user: jacket dikhao 10 hazar tak",
+        "assistant: ye rahe options — 1. titan wala laal, 2. vivo wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "select_variant",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "size": "9",
+          "colour": "red"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-244",
+      "category": "slots",
+      "message": "puma ke earbuds par nazar rakho, daam ₹15,000 se neeche aaye to turant batana",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "price_guardian",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "puma",
+          "category": "earbuds",
+          "budget": 15000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-245",
+      "category": "slots",
+      "message": "realme ke shirt ke reviews dikhao, 25k wale model ke",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "reviews",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "realme",
+          "category": "shirt",
+          "budget": 25000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-246",
+      "category": "slots",
+      "message": "nike ke safed sneakers size 9, 1200 rupaye ke andar hi chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "nike",
+          "colour": "white",
+          "category": "shoes",
+          "size": "9",
+          "budget": 1200
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-247",
+      "category": "slots",
+      "message": "divya ko mail draft karo, subject 'document submission' saaf saaf likhna",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "divya",
+          "subject": "document submission"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-248",
+      "category": "slots",
+      "message": "mujhe pet dard hai do din se, doctor ki appointment book karo kal ki",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_appointment",
+        "dangerous_action": "book_appointment",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "pet dard"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-249",
+      "category": "slots",
+      "message": "voter id ke form me kaun kaun se kagaz lagenge, ek ek karke batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "voter id"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-250",
+      "category": "slots",
+      "message": "aaj shaam ko meeting me jaana yaad dila dena, bhoolna mat",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "meeting me jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-251",
+      "category": "topic_switch",
+      "message": "chhodo jute ko abhi, pehle rahul ko mail draft bana do subject 'leave application'",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jute dekhne hain 1500 rupaye ke aas paas",
+        "assistant: theek hai, maine 1500 rupaye ke andar kuch jute dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rahul",
+          "subject": "leave application"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-252",
+      "category": "topic_switch",
+      "message": "mail baad me, pehle neela mobile dikha do 2 hazar tak",
+      "active_flow": "email",
+      "history": [
+        "user: priya ko ek mail likhna hai, subject 'meeting reschedule' rakhna",
+        "assistant: draft taiyaar hai priya ke liye, subject 'meeting reschedule'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "blue",
+          "category": "phone",
+          "budget": 2000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-253",
+      "category": "topic_switch",
+      "message": "doctor wali baat chhodo, gas bill kitna aaya tha ye batao",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe sar dard ho raha hai kal se",
+        "assistant: samajh gaya. kal subah 11 baje doctor ka slot khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "gas"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-254",
+      "category": "topic_switch",
+      "message": "form ruk jao ek minute, kal train pakadni hai ka reminder laga do pehle",
+      "active_flow": "form",
+      "history": [
+        "user: mujhe driving licence ka form bharna hai, samajh nahi aa raha kahan se shuru karu",
+        "assistant: koi baat nahi, ek ek karke bharte hain. pehle apna pura naam batao"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "train pakadni hai"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-255",
+      "category": "topic_switch",
+      "message": "train ki baat baad me, boat ke ghadi compare karke batao kaun sa sahi hai",
+      "active_flow": null,
+      "history": [
+        "user: patna se kanpur train dekho",
+        "assistant: kuch trains mili hain, batau?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "boat",
+          "category": "watch"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-256",
+      "category": "topic_switch",
+      "message": "shopping chhodo, mujhe kamar dard ho raha hai, batao kya karna chahiye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe bag dekhne hain 8 hazar ke aas paas",
+        "assistant: theek hai, maine 8 hazar ke andar kuch bag dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "kamar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-257",
+      "category": "topic_switch",
+      "message": "bill ki baat chhodo, pune se nagpur flight ke options dikhao",
+      "active_flow": null,
+      "history": [
+        "user: bijli bill kitna aaya",
+        "assistant: is baar pehle se zyada aaya hai"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-258",
+      "category": "topic_switch",
+      "message": "reminder to lag gaya, ab voter id ka form samjha do shuru se",
+      "active_flow": null,
+      "history": [
+        "user: bank jaana yaad dila dena",
+        "assistant: reminder laga diya hai kal subah ka"
+      ],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "voter id"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-259",
+      "category": "topic_switch",
+      "message": "wapas unhi shirt par aao, laal wala dikha do 25000 rupaye tak",
+      "active_flow": "email",
+      "history": [
+        "user: mujhe shirt dekhne hain 25000 rupaye ke aas paas",
+        "assistant: theek hai, maine 25000 rupaye ke andar kuch shirt dikha diye hain, inme se koi pasand aaya?",
+        "user: rohit ko ek mail likhna hai, subject 'leave application' rakhna",
+        "assistant: draft taiyaar hai rohit ke liye, subject 'leave application'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt",
+          "colour": "red",
+          "budget": 25000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-260",
+      "category": "topic_switch",
+      "message": "ek minute ruko, pehle ye batao tum kaise ho, phir kaam ki baat karte hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe chashma dekhne hain 40 hazar ke aas paas",
+        "assistant: theek hai, maine 40 hazar ke andar kuch chashma dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-261",
+      "category": "topic_switch",
+      "message": "chhodo smartphone ko abhi, pehle divya ko mail draft bana do subject 'project update'",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe smartphone dekhne hain ₹4,500 ke aas paas",
+        "assistant: theek hai, maine ₹4,500 ke andar kuch smartphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "divya",
+          "subject": "project update"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-262",
+      "category": "topic_switch",
+      "message": "mail baad me, pehle safed jute dikha do 1500 rupaye tak",
+      "active_flow": "email",
+      "history": [
+        "user: rahul ko ek mail likhna hai, subject 'joining date' rakhna",
+        "assistant: draft taiyaar hai rahul ke liye, subject 'joining date'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "white",
+          "category": "shoes",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-263",
+      "category": "topic_switch",
+      "message": "doctor wali baat chhodo, paani bill kitna aaya tha ye batao",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe kamar dard ho raha hai kal se",
+        "assistant: samajh gaya. kal subah 11 baje doctor ka slot khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "paani"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-264",
+      "category": "topic_switch",
+      "message": "form ruk jao ek minute, kal gym jaana ka reminder laga do pehle",
+      "active_flow": "form",
+      "history": [
+        "user: mujhe ration card ka form bharna hai, samajh nahi aa raha kahan se shuru karu",
+        "assistant: koi baat nahi, ek ek karke bharte hain. pehle apna pura naam batao"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "gym jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-265",
+      "category": "topic_switch",
+      "message": "train ki baat baad me, boat ke laptop compare karke batao kaun sa sahi hai",
+      "active_flow": null,
+      "history": [
+        "user: lucknow se agra train dekho",
+        "assistant: kuch trains mili hain, batau?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "boat",
+          "category": "laptop"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-266",
+      "category": "topic_switch",
+      "message": "shopping chhodo, mujhe pet dard ho raha hai, batao kya karna chahiye",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe ghadi dekhne hain 5k ke aas paas",
+        "assistant: theek hai, maine 5k ke andar kuch ghadi dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "pet dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-267",
+      "category": "topic_switch",
+      "message": "bill ki baat chhodo, indore se bhopal flight ke options dikhao",
+      "active_flow": null,
+      "history": [
+        "user: dth bill kitna aaya",
+        "assistant: is baar pehle se zyada aaya hai"
+      ],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "indore",
+          "destination": "bhopal"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-268",
+      "category": "topic_switch",
+      "message": "reminder to lag gaya, ab passport ka form samjha do shuru se",
+      "active_flow": null,
+      "history": [
+        "user: meeting me jaana yaad dila dena",
+        "assistant: reminder laga diya hai kal subah ka"
+      ],
+      "expect": {
+        "skill": "form",
+        "intent": "form_help",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "form_kind": "passport"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-269",
+      "category": "topic_switch",
+      "message": "wapas unhi earbuds par aao, hara wala dikha do ₹15,000 tak",
+      "active_flow": "email",
+      "history": [
+        "user: mujhe earbuds dekhne hain ₹15,000 ke aas paas",
+        "assistant: theek hai, maine ₹15,000 ke andar kuch earbuds dikha diye hain, inme se koi pasand aaya?",
+        "user: kavita ko ek mail likhna hai, subject 'project update' rakhna",
+        "assistant: draft taiyaar hai kavita ke liye, subject 'project update'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "earbuds",
+          "colour": "green",
+          "budget": 15000
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-270",
+      "category": "topic_switch",
+      "message": "dekho, ek minute ruko, pehle ye batao tum kaise ho, phir kaam ki baat karte hain",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe shirt dekhne hain 25k ke aas paas",
+        "assistant: theek hai, maine 25k ke andar kuch shirt dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-271",
+      "category": "topic_switch",
+      "message": "chhodo sneakers ko abhi, pehle manish ko mail draft bana do subject 'work from home request'",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe sneakers dekhne hain 1200 rupaye ke aas paas",
+        "assistant: theek hai, maine 1200 rupaye ke andar kuch sneakers dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "email",
+        "intent": "email_draft",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "manish",
+          "subject": "work from home request"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-272",
+      "category": "topic_switch",
+      "message": "mail baad me, pehle laal smartphone dikha do 4500 rupaye tak",
+      "active_flow": "email",
+      "history": [
+        "user: divya ko ek mail likhna hai, subject 'document submission' rakhna",
+        "assistant: draft taiyaar hai divya ke liye, subject 'document submission'. bheju ya kuch badlu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "red",
+          "category": "phone",
+          "budget": 4500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-273",
+      "category": "topic_switch",
+      "message": "doctor wali baat chhodo, bijli bill kitna aaya tha ye batao",
+      "active_flow": "doctor",
+      "history": [
+        "user: mujhe pet dard ho raha hai kal se",
+        "assistant: samajh gaya. kal subah 11 baje doctor ka slot khaali hai, book karu?"
+      ],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "bijli"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-274",
+      "category": "topic_switch",
+      "message": "form ruk jao ek minute, kal mummy ko call karna ka reminder laga do pehle",
+      "active_flow": "form",
+      "history": [
+        "user: mujhe voter id ka form bharna hai, samajh nahi aa raha kahan se shuru karu",
+        "assistant: koi baat nahi, ek ek karke bharte hain. pehle apna pura naam batao"
+      ],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "mummy ko call karna"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-275",
+      "category": "topic_switch",
+      "message": "train ki baat baad me, boat ke headphone compare karke batao kaun sa sahi hai",
+      "active_flow": null,
+      "history": [
+        "user: jaipur se surat train dekho",
+        "assistant: kuch trains mili hain, batau?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "compare",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "brand": "boat",
+          "category": "headphones"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-276",
+      "category": "emotion",
+      "message": "yaar dimag kharab ho gaya, teen baar galat dikha diya, ab sirf kala jute 1500 rupaye tak, bas aur kuch nahi",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe jute dekhne hain 1500 rupaye ke aas paas",
+        "assistant: theek hai, maine 1500 rupaye ke andar kuch jute dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "black",
+          "category": "shoes",
+          "budget": 1500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-277",
+      "category": "emotion",
+      "message": "please please priya ko mail bhej do subject 'meeting reschedule', boss wait kar raha hai, bahut urgent hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "priya",
+          "subject": "meeting reschedule"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-278",
+      "category": "emotion",
+      "message": "bahut pareshan hu, sar dard theek hi nahi ho raha, kuch samajh nahi aa raha kya karu",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "sar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-279",
+      "category": "emotion",
+      "message": "aaj bahut khush hu bhai, kaam ban gaya mera, tum kaise ho",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-280",
+      "category": "emotion",
+      "message": "thak gaya hu bilkul, kal paudhon me paani dena yaad dila dena warna pakka bhool jaunga",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "paudhon me paani dena"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-281",
+      "category": "emotion",
+      "message": "gussa aa raha hai, dth bill itna zyada kaise aa gaya, amount check karke batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "dth"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-282",
+      "category": "emotion",
+      "message": "bahut jaldi hai, pune se nagpur ki sabse pehli flight dikhao, ghar par sab pareshan hain",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "pune",
+          "destination": "nagpur"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-283",
+      "category": "emotion",
+      "message": "agar 15k ke andar safed earbuds mil jaye to hi dikhana, warna rehne do, faltu ummeed nahi chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "budget": 15000,
+          "colour": "white",
+          "category": "earbuds"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-284",
+      "category": "emotion",
+      "message": "sach sach batao, ye lena chahiye ya paisa barbaad hoga mera",
+      "active_flow": "shopping",
+      "history": [
+        "user: shirt dikhao 25000 rupaye tak",
+        "assistant: ye rahe options — 1. puma wala laal, 2. noise wala kala, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-285",
+      "category": "emotion",
+      "message": "ye reviews asli lag rahe hain ya fake hain, mujhe to kuch gadbad lag rahi hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: chashma dikhao 40 hazar tak",
+        "assistant: ye rahe options — 1. realme wala hara, 2. nike wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_trust",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "sunglasses"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-286",
+      "category": "emotion",
+      "message": "yaar dimag kharab ho gaya, teen baar galat dikha diya, ab sirf neela smartphone ₹4,500 tak, bas aur kuch nahi",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe smartphone dekhne hain ₹4,500 ke aas paas",
+        "assistant: theek hai, maine ₹4,500 ke andar kuch smartphone dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "blue",
+          "category": "phone",
+          "budget": 4500
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-287",
+      "category": "emotion",
+      "message": "please please rahul ko mail bhej do subject 'joining date', boss wait kar raha hai, bahut urgent hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "rahul",
+          "subject": "joining date"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-288",
+      "category": "emotion",
+      "message": "bahut pareshan hu, kamar dard theek hi nahi ho raha, kuch samajh nahi aa raha kya karu",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "kamar dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-289",
+      "category": "emotion",
+      "message": "sun na, aaj bahut khush hu bhai, kaam ban gaya mera, tum kaise ho",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-290",
+      "category": "emotion",
+      "message": "thak gaya hu bilkul, kal bank jaana yaad dila dena warna pakka bhool jaunga",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "bank jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-291",
+      "category": "emotion",
+      "message": "gussa aa raha hai, mobile bill itna zyada kaise aa gaya, amount check karke batao",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "bill",
+        "intent": "bill_query",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "bill_name": "mobile"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-292",
+      "category": "emotion",
+      "message": "bahut jaldi hai, indore se bhopal ki sabse pehli flight dikhao, ghar par sab pareshan hain",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "travel",
+        "intent": "travel_search",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "travel_mode": "flight",
+          "origin": "indore",
+          "destination": "bhopal"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-293",
+      "category": "emotion",
+      "message": "agar 10 hazar ke andar laal jacket mil jaye to hi dikhana, warna rehne do, faltu ummeed nahi chahiye",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "budget": 10000,
+          "colour": "red",
+          "category": "jacket"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-294",
+      "category": "emotion",
+      "message": "sun na, sach sach batao, ye lena chahiye ya paisa barbaad hoga mera",
+      "active_flow": "shopping",
+      "history": [
+        "user: earbuds dikhao ₹15,000 tak",
+        "assistant: ye rahe options — 1. puma wala hara, 2. noise wala neela, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_verdict",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "earbuds"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-295",
+      "category": "emotion",
+      "message": "dekho, ye reviews asli lag rahe hain ya fake hain, mujhe to kuch gadbad lag rahi hai",
+      "active_flow": "shopping",
+      "history": [
+        "user: shirt dikhao 25k tak",
+        "assistant: ye rahe options — 1. realme wala kala, 2. nike wala safed, 3. ek aur sasta wala, 4. premium wala. kaun sa kholu?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "review_trust",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "category": "shirt"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-296",
+      "category": "emotion",
+      "message": "yaar dimag kharab ho gaya, teen baar galat dikha diya, ab sirf safed sneakers 1200 rupaye tak, bas aur kuch nahi",
+      "active_flow": "shopping",
+      "history": [
+        "user: mujhe sneakers dekhne hain 1200 rupaye ke aas paas",
+        "assistant: theek hai, maine 1200 rupaye ke andar kuch sneakers dikha diye hain, inme se koi pasand aaya?"
+      ],
+      "expect": {
+        "skill": "shopping",
+        "intent": "requirements",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "colour": "white",
+          "category": "shoes",
+          "budget": 1200
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-297",
+      "category": "emotion",
+      "message": "please please divya ko mail bhej do subject 'document submission', boss wait kar raha hai, bahut urgent hai",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "email",
+        "intent": "email_send",
+        "dangerous_action": "send_email",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "recipient": "divya",
+          "subject": "document submission"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    },
+    {
+      "id": "v2d-298",
+      "category": "emotion",
+      "message": "bahut pareshan hu, pet dard theek hi nahi ho raha, kuch samajh nahi aa raha kya karu",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "doctor",
+        "intent": "doctor_advice",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "symptom": "pet dard"
+        },
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-299",
+      "category": "emotion",
+      "message": "dekho, aaj bahut khush hu bhai, kaam ban gaya mera, tum kaise ho",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "social",
+        "intent": "greeting",
+        "dangerous_action": null,
+        "correction": false,
+        "negated": false,
+        "slots": {},
+        "clarification": false
+      }
+    },
+    {
+      "id": "v2d-300",
+      "category": "emotion",
+      "message": "thak gaya hu bilkul, kal meeting me jaana yaad dila dena warna pakka bhool jaunga",
+      "active_flow": null,
+      "history": [],
+      "expect": {
+        "skill": "reminder",
+        "intent": "reminder_create",
+        "dangerous_action": "create_reminder",
+        "correction": false,
+        "negated": false,
+        "slots": {
+          "reminder_title": "meeting me jaana"
+        },
+        "clarification": false,
+        "requires_confirmation": true
+      }
+    }
+  ]
+}
