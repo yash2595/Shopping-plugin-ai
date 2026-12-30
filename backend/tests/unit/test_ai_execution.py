@@ -578,7 +578,7 @@ def test_local_social_failure_never_uses_cloud_or_changes_product_context():
             pytest.fail("Social fallback must remain local")
     route = LocalFirstProvider(Local(), Cloud(), Cloud(), Cloud(), timeout=1, fallback_kind="cloud")
     reply = asyncio.run(route.converse("main theek hoon", "hi-Latn", ()))
-    assert "अच्छा लगा" in reply.text
+    assert "accha laga" in reply.text
 
 
 @pytest.mark.parametrize("case", ["missing", "ambiguous", "redirect", "invalid_audio"])
