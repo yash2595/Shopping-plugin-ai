@@ -5,7 +5,7 @@ export interface ShoppingListingDetails {
   document_id: string; specs: Record<string, string>; review_snippets: string[]; offer_terms: string[];
   list_price: string | null; in_stock: boolean | null;
 }
-export interface ShoppingListing { url: string; title: string; price: string; currency: string; observed_at: string; details?: ShoppingListingDetails | null }
+export interface ShoppingListing { url: string; title: string; price: string; currency: string; observed_at: string; rating?: number | null; rating_count?: number | null; details?: ShoppingListingDetails | null }
 
 /** Trusted public shopping routes, shared by native/MV3 navigation and extraction. */
 export function retailerProfile(address: string): RetailerProfile | null {
@@ -41,14 +41,14 @@ export function retailerProfile(address: string): RetailerProfile | null {
 
 /** Reversible display filter over loaded review cards; never clicks retailer controls. */
 export function filterRenderedReviews(rating: number): { success: boolean; message: string } {
-  if (!Number.isInteger(rating) || rating < 0 || rating > 5) return { success: false, message: 'Choose a review rating from 1 to 5, or clear the filter.' }
+  if (!Number.isInteger(rating) || rating < 0 || rating > 5) return { success: false, message: '1 se 5 ke beech ka star chuno, ya chhantna hata do.' }
   const marker = 'data-saarthi-review-display'
   const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-hook="review"], ._27M-vq')).slice(0, 30)
     .filter((node) => node.hasAttribute(marker) || node.getClientRects().length > 0)
-  if (!rows.length) return { success: false, message: 'No loaded review cards could be verified. Open the reviews section first.' }
+  if (!rows.length) return { success: false, message: 'Load hue reviews nahi mile. Pehle reviews wala hissa kholo, phir chhantungi.' }
   if (rating === 0) {
     for (const row of rows) if (row.hasAttribute(marker)) { row.style.display = row.getAttribute(marker) || ''; row.removeAttribute(marker) }
-    return { success: true, message: 'Local review filter cleared. Only already-loaded reviews are shown.' }
+    return { success: true, message: 'Reviews chhantna hata diya. Load hue saare reviews dikh rahe hain.' }
   }
   const observed = rows.map((row) => {
     const stars = row.querySelector('[data-hook="review-star-rating"], [data-hook="cmps-review-star-rating"], .XQDdHH')
@@ -268,7 +268,25 @@ export function extractShoppingListings(doc: Pick<Document, 'querySelectorAll'> 
               const variant = [...url.searchParams].filter(([key, val]) => /^(?:size|swatch|color|colour|skuId|variant|pid)$/i.test(key) && /^[\w.-]{1,100}$/.test(val))
               url.search = ''; url.hash = ''
               for (const [key, val] of variant) url.searchParams.append(key, val)
-              if (!seen.has(url.href)) { seen.add(url.href); items.push({ url: url.href, title, price, currency }) }
+              if (!seen.has(url.href)) {
+                seen.add(url.href)
+                // Rating sirf page ke JSON-LD aggregateRating se; na ho
+                // ya seema se bahar ho to null — invent kabhi nahi.
+                const agg = product.aggregateRating && typeof product.aggregateRating === 'object'
+                  ? product.aggregateRating as Record<string, unknown> : null
+                const rawRating = agg?.ratingValue
+                const ratingValue = typeof rawRating === 'number' || typeof rawRating === 'string' && /^\d(?:\.\d)?$/.test(rawRating)
+                  ? Number(rawRating) : NaN
+                const rawCount = agg?.reviewCount ?? agg?.ratingCount
+                const countValue = typeof rawCount === 'number' || typeof rawCount === 'string' && /^\d+$/.test(rawCount)
+                  ? Number(rawCount) : NaN
+                items.push({
+                  url: url.href, title, price, currency,
+                  rating: Number.isFinite(ratingValue) && ratingValue > 0 && ratingValue <= 5
+                    ? Math.round(ratingValue * 10) / 10 : null,
+                  rating_count: Number.isSafeInteger(countValue) && countValue >= 0 ? countValue : null,
+                })
+              }
             }
           } catch { /* A malformed listing is not evidence. */ }
         }
@@ -400,7 +418,7 @@ export function captureShoppingBenefits(doc: Pick<Document, 'querySelectorAll'> 
 export function captureStructuredProduct(doc: Pick<Document, 'querySelectorAll'> | null = document, address: string | null = location.href, profile?: RetailerProfile | null) {
   doc ||= document; address ||= location.href
   const source = new URL(address)
-  const failed = { success: false as const, error: 'No unambiguous structured product evidence was found.' }
+  const failed = { success: false as const, error: 'Product ki pakki jaankari page se nahi mili.' }
   if (!profile || profile.search || profile.origin !== source.origin || source.username || source.password || source.port || !new RegExp(profile.productPattern, 'i').test(source.pathname)) return failed
   const variantKey = /^(?:size|swatch|color|colour|skuId|variant|pid)$/i
   const trackingKey = /^(?:utm_[\w-]+|gad_[\w-]+|gclid|gclsrc|fbclid|msclkid|yclid|ttclid|ref(?:_[\w-]+)?|_pos|_sid|_ss|source|tag|token|email|session|tracking)$/i
