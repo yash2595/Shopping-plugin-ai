@@ -25,11 +25,15 @@ def privacy_notice(response: Response):
         "operator_setup_complete": bool(
             config.PRIVACY_OPERATOR_NAME and config.PRIVACY_CONTACT_EMAIL
         ),
-        "purpose": "Voice shopping assistance, user-requested browser navigation and product comparisons",
+        "purpose": "Vaani, a universal Hinglish voice companion for roz ke kaam: user-requested browser navigation, shopping and product comparisons, forms, reminders and bills, email drafts, travel plans and saved shortcuts",
         "collected": [
             "spoken request transcripts",
             "selected product URLs and facts",
             "shopping preferences",
+            "consent-gated memory you ask Vaani to keep",
+            "reminders, bills, travel plans and email drafts you create",
+            "saved shortcuts, scheduled tasks and site permission rules",
+            "form and study session answers you confirm",
             "anonymous or signed-in identity",
             "usage counters",
         ],
@@ -39,8 +43,14 @@ def privacy_notice(response: Response):
             "payment fields",
             "camera video",
         ],
+        "voice_stt_provider": config.AI_STT_PROVIDER,
         "voice_output_provider": config.AI_VOICE_OUTPUT_PROVIDER,
+        "inworld_receives_audio": config.AI_STT_PROVIDER == "inworld",
         "inworld_receives_reply_text": config.AI_VOICE_OUTPUT_PROVIDER == "inworld",
+        "gemini_receives_audio": config.AI_STT_PROVIDER == "gemini",
+        "gemini_receives_reply_text": config.AI_VOICE_OUTPUT_PROVIDER == "gemini",
+        "elevenlabs_receives_audio": config.AI_STT_PROVIDER == "elevenlabs",
+        "elevenlabs_receives_reply_text": config.AI_VOICE_OUTPUT_PROVIDER == "elevenlabs",
         "analysis_provider": config.AI_RUNTIME_PROVIDER,
         "legacy_analysis_provider": config.AI_PROVIDER,
         "cloud_fallback_enabled": config.AI_RUNTIME_PROVIDER == "local"
@@ -56,8 +66,12 @@ def privacy_notice(response: Response):
         "retention_cleanup": "configured_worker_schedule"
         if config.RETENTION_CLEANUP_INTERVAL_SECONDS
         else "external_scheduler_required",
-        "deletion": "Authenticated DELETE /v1/auth/data with explicit confirmation removes active shopping records. Identity and quota counters remain; backups and external providers have separate retention.",
-        "audio_storage": "Local speech routes process audio in memory without saving recordings",
+        "deletion": "Authenticated DELETE /v1/auth/data with explicit confirmation removes your shopping records, memory and feedback, workflows, form/study sessions, reminders, bills, travel plans, email drafts, appointment requests, knowledge embeddings, saved shortcuts, scheduled tasks, site permission rules and consent history. Identity and quota counters remain; backups and external providers have separate retention.",
+        "account_deletion": "Authenticated DELETE /v1/privacy/account with confirmation DELETE_MY_ACCOUNT deletes the Vaani account itself: identity, auth tokens, external identity link, usage counters, consent and consent history, memory, feedback, workflows, sessions, snapshots, alerts, notifications, context, review summaries, reminders, bills, travel plans, email drafts, appointment requests, knowledge embeddings, saved shortcuts, scheduled tasks, site permission rules and form/study sessions. Shared catalogue listings and other users are not deleted. This does not delete your account at an external identity provider; signing in again with the same external identity may create a fresh, empty Vaani account.",
+        "data_export": "Authenticated GET /v1/privacy/export downloads your own account data as JSON, with per-section caps and truncated flags when a cap is hit. Token hashes and internal secrets are never exported.",
+        "consent_history": "Memory consent grants and revocations are kept as an append-only record you can read at GET /v1/privacy/consent-events. Turning memory consent off stops memory use; delete_existing=true also deletes stored memories.",
+        "consent_off_cleanup": "POST /v1/memory/consent with memory_enabled=false stops stored memories from being used; adding delete_existing=true deletes them at the same time.",
+        "audio_storage": "Speech routes process audio in memory without saving recordings; a selected cloud speech provider (Gemini/Inworld/ElevenLabs) receives the audio or reply text only when that provider is configured",
         "payments_enabled": False,
         "compliance_status": "Technical processing notice; operator contacts and deployment-specific legal review remain required",
     }
