@@ -31,7 +31,7 @@ function harness(speakImpl?: VoiceIO['speak']) {
     interrupt: () => { calls.interrupted++ },
     turn: async (text) => { calls.turns.push(text); return `Jawab: ${text}` },
   })
-  return { calls, loop, states, input: () => input, finish: () => finishSpeak() }
+  return { calls, loop, states, input: () => input, finish: () => finishSpeak?.() }
 }
 
 test('transcript dikhta hai, sudhara hua text hi jata hai', async () => {
@@ -73,7 +73,7 @@ test('galat suna to Dobara bolo: kuch aage nahi gaya, phir sunta hai', async () 
 test('Bolna roko: awaaz band, session chalu, phir sunta hai; late done kuch nahi karta', async () => {
   const h = harness()
   try {
-    h.loop.start()
+    h.loop.start(); h.loop.submit('jawab sunao'); await tick()
     assert.equal(h.loop.snapshot().phase, 'speaking')
     h.loop.stopSpeaking()
     assert.equal(h.calls.speakCancelled, 1)
@@ -81,7 +81,7 @@ test('Bolna roko: awaaz band, session chalu, phir sunta hai; late done kuch nahi
     assert.equal(h.loop.snapshot().phase, 'listening')
     assert.equal(h.loop.snapshot().audible, false)
     assert.match(h.loop.snapshot().message, /Bolna rok diya/)
-    assert.equal(h.calls.interrupted, 0)
+    assert.equal(h.calls.interrupted, 1)
     const listened = h.calls.listened
     h.finish(); await settle()
     assert.equal(h.calls.listened, listened)
@@ -92,12 +92,12 @@ test('Bolna roko: awaaz band, session chalu, phir sunta hai; late done kuch nahi
 test('naya jawab aaye to purani awaaz band ho jati hai', async () => {
   const h = harness()
   try {
-    h.loop.start()
+    h.loop.start(); h.loop.submit('purana sawaal'); await tick()
     assert.equal(h.loop.snapshot().phase, 'speaking')
     h.loop.submit('naya sawaal')
     assert.equal(h.calls.speakCancelled, 1)
     await tick()
-    assert.deepEqual(h.calls.turns, ['naya sawaal'])
+    assert.deepEqual(h.calls.turns, ['purana sawaal', 'naya sawaal'])
     assert.equal(h.calls.spoken.at(-1), 'Jawab: naya sawaal')
   } finally { h.loop.stop(false) }
 })
@@ -137,6 +137,7 @@ test('playback taiyaar na ho to nakli bol diya nahi: jawab screen par, wajah saa
   const h = harness((_text, _done, error) => { queueMicrotask(() => error(playbackNotReadyMessage(notReady))); return () => {} })
   try {
     h.loop.start()
+    h.input().final('jawab sunao', 0.95); h.loop.confirmTranscript()
     await tick(); await settle()
     const state = h.loop.snapshot()
     assert.equal(state.enabled, true)

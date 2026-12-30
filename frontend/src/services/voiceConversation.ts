@@ -165,7 +165,12 @@ export class VoiceConversation {
     // Screen par jo greeting dikhi, awaaz me wahi line — pehchan wali
     // greeting backend yaad se aayi ho to wahi, warna aam greeting.
     const line = (greeting || '').trim()
-    this.say(line && line.length <= 600 ? line : SAARTHI_GREETING, this.epoch)
+    const greetingText = line && line.length <= 600 ? line : SAARTHI_GREETING
+    // Greeting TTS mic ko na roke: screen par greeting, mic turant khula.
+    this.lastReply = greetingText
+    this.spokenHistory = [greetingText]
+    this.publish({ reply: greetingText })
+    this.listen(this.epoch, `${greetingText} Sun rahi hoon… 90 second tak bol sakte ho; 4 second chup rahoge to baat bhej dungi.`)
   }
   stop(interrupt = true) {
     const alreadyIdle = !this.state.enabled && this.state.phase === 'idle'
@@ -268,13 +273,19 @@ export class VoiceConversation {
           // amounts, arbitrary destinations and confirmations keep 0.55.
           const floor = shortReadOnlyCommand.test(text.trim()) ? 0.4 : 0.55
           if (confidence !== undefined && (!Number.isFinite(confidence) || confidence < floor || confidence > 1)) {
-            this.publish({ transcript: Array.from(text).slice(0, 2000).join('') })
-            this.unclear(epoch); return
+            // Kam bharosa ho tabhi sudhaar ka mauka sabse zyada chahiye:
+            // confirm card par bhejo, auto-bhejna band (hold).
+            this.awaitConfirm(text, epoch); this.holdTranscript(); return
           }
           this.emptyTurns = 0
           this.awaitConfirm(text, epoch)
         },
-        error: (message) => { if (!settled && this.valid(epoch)) { settled = true; this.fail(message) } }, end: ended,
+        error: (message) => {
+          if (settled || !this.valid(epoch)) return
+          settled = true; this.cancel()
+          if (/izaazat|mic.*nahi mila|busy/i.test(message)) { this.fail(message); return }
+          this.say(`${message} Dobara bolo, sun rahi hoon.`, epoch)
+        }, end: ended,
       })
       if (settled || !this.valid(epoch)) { const stop = this.cancelIO; this.cancelIO = null; stop?.() }
       else this.timer = setTimeout(ended, VOICE_CAPTURE_LIMITS.maxTotalMs + 5000)
@@ -431,7 +442,12 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
   }
   let statusCache: { at: number; value: VoiceStatusInfo } | null = null
   const voiceStatus = async () => {
-    if (statusCache && Date.now() - statusCache.at < 60000) return statusCache.value
+    if (statusCache) {
+      if (Date.now() - statusCache.at >= 60000) {
+        void api.getLocalVoiceStatus().then((value) => { statusCache = { at: Date.now(), value } }).catch(() => {})
+      }
+      return statusCache.value
+    }
     const value = await api.getLocalVoiceStatus(); statusCache = { at: Date.now(), value }; return value
   }
   const failure = (error: unknown) => {
@@ -505,25 +521,32 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       const cleanup = () => { clearInterval(timer); timer = undefined; input?.disconnect(); input = null; analyser?.disconnect(); analyser = null; stream?.getTracks().forEach((track) => track.stop()); stream = null }
       const stop = () => { if (recorder?.state === 'recording') recorder.stop() }
       void (async () => {
-        const status = await voiceStatus()
-        if (cancelled) return
+        // Mic aur status saath-saath: status ki deri me boli gayi baat na khoye.
+        const micPromise = host.navigator.mediaDevices?.getUserMedia
+          ? host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
+          : Promise.reject(new Error('Is browser me mic se sunna uplabdh nahi hai.'))
+        const [statusResult, micResult] = await Promise.allSettled([voiceStatus(), micPromise])
+        if (micResult.status === 'fulfilled') stream = micResult.value
+        if (statusResult.status === 'rejected') throw statusResult.reason
+        const status = statusResult.value
         if (!status.enabled || !status.transcription_ready) throw new Error(transcriptionNotReadyMessage(status))
-        if (!host.navigator.mediaDevices?.getUserMedia) throw new Error('Is browser me mic se sunna uplabdh nahi hai.')
-        stream = await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
+        if (micResult.status === 'rejected') throw micResult.reason
         if (cancelled) { cleanup(); return }
-        callbacks.microphone?.((stream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
+        const micStream = stream
+        if (!micStream) throw new Error('Mic nahi mila.')
+        callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
         const ctx = getContext(); await ctx.resume().catch(() => {})
-        input = ctx.createMediaStreamSource(stream); analyser = ctx.createAnalyser(); analyser.fftSize = 2048; input.connect(analyser)
+        input = ctx.createMediaStreamSource(micStream); analyser = ctx.createAnalyser(); analyser.fftSize = 2048; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
         const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
         if (!mimeType) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
-        recorder = new Recorder(stream, { mimeType, audioBitsPerSecond: 64000 })
+        recorder = new Recorder(micStream, { mimeType, audioBitsPerSecond: 64000 })
         recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > VOICE_CAPTURE_LIMITS.maxAudioBytes) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat 90 second ki seema se lambi ho gayi. Dobara bolo, ya baat do hisso me bolo.'); return }; chunks.push(data) } }
         recorder.onerror = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic ki recording nahi ho payi. Bolke baat dobara shuru karo.') } }
         recorder.onstop = () => {
           cleanup()
           if (cancelled) return
-          if (!speechAt) { callbacks.end(); return }
+          if (!speechAt && !finishRequested) { callbacks.end(); return }
           callbacks.processing?.()
           const clip = new Blob(chunks, { type: mimeType })
           void api.transcribeLocalAudio(clip).then((result) => {

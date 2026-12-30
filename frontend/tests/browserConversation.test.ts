@@ -362,7 +362,7 @@ function voiceHarness() {
   }
   const loop = new VoiceConversation(io, { allowed: () => calls.allowed, changed: () => {},
     interrupt: () => { calls.interrupted++ }, turn: async (text) => { calls.turns.push(text); return new Promise<string | VoiceTurnResult>((resolve) => { deferred = resolve }) } })
-  return { calls, loop, input: () => input, finish: () => finished(), resolve: (text: string | VoiceTurnResult) => deferred!(text) }
+  return { calls, loop, input: () => input, finish: () => finished?.(), resolve: (text: string | VoiceTurnResult) => deferred!(text) }
 }
 const settle = () => new Promise((resolve) => setTimeout(resolve, 390))
 test('asking Vaani to repeat speaks its last reply without executing the shopping request again', async () => {
@@ -419,9 +419,8 @@ test('local speech adapter ignores remote voices and cleans speaking state and v
 test('voice session speaks, listens, transcript confirm ke baad hi bhejta hai, speaks the reply, then listens again without echo', async () => {
   const h = voiceHarness()
   try {
-    h.loop.start(); assert.equal(h.loop.snapshot().phase, 'speaking'); assert.equal(h.calls.listened, 0)
-    assert.equal(h.loop.snapshot().reply, h.calls.spoken[0])
-    h.finish(); await settle(); assert.equal(h.loop.snapshot().phase, 'listening')
+    h.loop.start(); assert.equal(h.loop.snapshot().phase, 'listening'); assert.equal(h.calls.listened, 1)
+    assert.ok(h.loop.snapshot().reply)
     const oldInput = h.input()
     oldInput.partial('headphones'); assert.deepEqual(h.calls.turns, [])
     oldInput.final('Flipkart par headphones search karo', 0.95)
@@ -432,7 +431,7 @@ test('voice session speaks, listens, transcript confirm ke baad hi bhejta hai, s
     assert.match(h.loop.snapshot().message, /Maine ye suna/)
     h.loop.confirmTranscript()
     assert.deepEqual(h.calls.turns, ['Flipkart par headphones search karo'])
-    assert.equal(h.loop.snapshot().phase, 'thinking'); assert.ok(h.calls.stopped >= 2)
+    assert.equal(h.loop.snapshot().phase, 'thinking'); assert.ok(h.calls.stopped >= 1)
     h.resolve('Results aa gaye. Pehla kholun?'); await new Promise((resolve) => setImmediate(resolve))
     assert.equal(h.loop.snapshot().phase, 'speaking'); assert.equal(h.calls.listened, 1)
     oldInput.final('echo from speaker', 1); assert.equal(h.calls.turns.length, 1)
@@ -448,7 +447,7 @@ test('interrupt fences late task replies, old recognition callbacks and speech c
     const old = h.input(); old.final('open first result', 0.9); h.loop.confirmTranscript()
     h.loop.interrupt(); assert.equal(h.loop.snapshot().phase, 'listening')
     h.resolve('obsolete answer'); await new Promise((resolve) => setImmediate(resolve))
-    assert.equal(h.calls.spoken.length, 1)
+    assert.equal(h.calls.spoken.length, 0)
     old.final('open another', 1); assert.equal(h.calls.turns.length, 1)
     h.loop.stop(); h.input().final('late transcript', 1); assert.equal(h.calls.turns.length, 1)
   } finally { h.loop.stop(false) }
@@ -458,9 +457,8 @@ test('no consent, unclear speech, provider errors and withdrawn permission never
   try {
     h.calls.allowed = false; h.loop.start(); assert.equal(h.calls.spoken.length, 0); assert.equal(h.calls.listened, 0)
     h.calls.allowed = true; h.loop.start(); h.finish(); await settle()
-    h.input().final('open first result', 0.2); assert.deepEqual(h.calls.turns, []); assert.equal(h.loop.snapshot().phase, 'speaking')
-    h.finish(); await settle(); h.input().error('provider unavailable'); assert.equal(h.loop.snapshot().enabled, false)
-    assert.equal(h.loop.snapshot().phase, 'error')
+    h.input().final('open first result', 0.2); assert.deepEqual(h.calls.turns, []); assert.equal(h.loop.snapshot().phase, 'confirming')
+    h.loop.rejectTranscript(); h.input().error('provider unavailable'); await settle(); assert.equal(h.loop.snapshot().enabled, true)
     h.loop.start(); h.finish(); await settle(); h.calls.allowed = false; h.input().final('open amazon', 0.99)
     assert.deepEqual(h.calls.turns, [])
     assert.equal(h.loop.snapshot().enabled, false)
@@ -471,12 +469,10 @@ test('two unclear recordings pause once without an endless repeat or a browser c
   try {
     h.loop.start(); h.finish(); await settle()
     h.input().final('unreliable command', 0.2)
-    h.finish(); await settle()
+    assert.equal(h.loop.snapshot().phase, 'confirming'); h.loop.rejectTranscript()
     h.input().final('another unreliable command', 0.1)
-    const listened = h.calls.listened
-    h.finish(); await settle()
-    assert.equal(h.loop.snapshot().enabled, false)
-    assert.equal(h.calls.listened, listened)
+    assert.equal(h.loop.snapshot().phase, 'confirming'); h.loop.rejectTranscript()
+    assert.equal(h.loop.snapshot().enabled, true)
     assert.deepEqual(h.calls.turns, [])
     h.loop.start(); h.finish(); await settle()
     h.input().final('open Flipkart', 0.95); h.loop.confirmTranscript()
@@ -499,7 +495,7 @@ test('short read-only controls accept a bounded score while prices and destinati
 test('an echoed assistant greeting never becomes a user command or a repeated conversation loop', async () => {
   const h = voiceHarness()
   try {
-    h.loop.start(); const greeting = h.calls.spoken[0]; h.finish(); await settle()
+    h.loop.start(); const greeting = h.loop.snapshot().reply || ''; await settle()
     h.input().final(greeting, 0.95); h.finish(); await settle()
     h.input().final(greeting, 0.95); h.finish(); await settle()
     assert.deepEqual(h.calls.turns, [])
