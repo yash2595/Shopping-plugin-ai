@@ -106,7 +106,7 @@ def test_local_voice_uses_owned_quota_and_strict_bounded_transport(api, monkeypa
     assert not calls
     assert api.client.post("/v1/ai/voice/synthesize", headers=api.headers, json={"text": "Namaste"}).status_code == 200
     audio = {"audio_base64": "aGVsbG8=", "content_type": "audio/webm"}
-    for extra in [{**audio, "content_type": "video/webm"}, {**audio, "audio_base64": "x" * 320001}, {**audio, "execute": "buy"}]:
+    for extra in [{**audio, "content_type": "video/webm"}, {**audio, "audio_base64": "x" * 1280001}, {**audio, "execute": "buy"}]:
         assert api.client.post("/v1/ai/voice/transcribe", headers=api.headers, json=extra).status_code == 422
     result = api.client.post("/v1/ai/voice/transcribe", headers=api.headers, json=audio)
     assert result.status_code == 200 and result.json()["text"] == "open flipkart"

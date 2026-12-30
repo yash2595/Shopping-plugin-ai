@@ -6,6 +6,12 @@ from shopping_ai.brain import (
     BrainResult,
     brain_reply_text,
 )
+from shopping_ai.browser_agent_policy import (
+    PolicyDecision,
+    SitePermissions,
+    decide_site_access,
+    screen_page_text,
+)
 from shopping_ai.config import AIConfig
 from shopping_ai.conversation import (
     Conversation,
@@ -85,6 +91,10 @@ __all__ = [
     "ReviewTrust",
     "TrustSignal",
     "analyze_review_trust",
+    "screen_page_text",
+    "decide_site_access",
+    "SitePermissions",
+    "PolicyDecision",
     "PricePoint",
     "PriceGuardian",
     "DiscountSignal",

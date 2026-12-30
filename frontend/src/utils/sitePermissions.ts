@@ -145,3 +145,19 @@ export function siteBlockForUrl(
     ? { blocked: true, host, reason: decision.reason }
     : { blocked: false, host, reason: '' }
 }
+
+/**
+ * Native hisse (Electron/extension worker) ke liye wahi band-list
+ * check: destination URL aur band host list do, faisla lo.
+ * open_result/back/forward ka destination wahi jaanta hai, isliye
+ * check bhi wahi hota hai — kholne se pehle.
+ */
+export function blockedDestination(
+  blockedHosts: readonly string[] | undefined,
+  rawUrl: string,
+): { blocked: boolean; host: string | null; reason: string } {
+  const rules = (blockedHosts || []).slice(0, 100)
+    .map((host) => ({ host, mode: 'block' as const }))
+  if (!rules.length) return { blocked: false, host: null, reason: '' }
+  return siteBlockForUrl(rules, rawUrl)
+}

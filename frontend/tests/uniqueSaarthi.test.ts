@@ -198,9 +198,12 @@ test('mock backend teeno flow: review, guardian+alert, form exact phrase', async
     }
     if (url.endsWith('/v1/form-saathi/sessions')) {
       const payload = JSON.parse(body || '{}')
-      assert.equal(payload.template, 'page')
+      // Backend roop: template_id nahi, fields + field_type.
+      assert.equal(payload.template, undefined)
+      assert.equal(payload.template_id, undefined)
       assert.equal(payload.fields[0].label, 'First Name')
-      return Response.json({ id: 'sess-1', template: 'page', status: 'in_progress', summary: [] })
+      assert.equal(payload.fields[0].field_type, 'text')
+      return Response.json({ id: 'sess-1', template_id: 'custom', status: 'in_progress', summary: [] })
     }
     if (url.endsWith('/confirm-submit')) {
       const payload = JSON.parse(body || '{}')

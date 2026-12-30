@@ -150,14 +150,18 @@ class SnapshotService:
             else 0.0
         )
 
+        # Stats jahan data hai wahan hamesha sahi hisaab se aayenge
+        # (count>0 par min/max/average null nahi); verdict alag se
+        # imaandaar insufficient_data rahega jab tak count/span
+        # kaafi na ho — stats dikhana deal ka daava nahi hai.
         if count < 3:
             price_summary = PriceSummary(
                 verdict="insufficient_data",
                 reason="not_enough_observations",
                 tracking_since=first_ts,
-                lowest_price=None,
-                highest_price=None,
-                average_price=None,
+                lowest_price=stats["min_price"],
+                highest_price=stats["max_price"],
+                average_price=stats["average_price"],
                 observation_count=count,
             )
         elif span_days < float(settings.MIN_HISTORY_SPAN_DAYS):
@@ -165,9 +169,9 @@ class SnapshotService:
                 verdict="insufficient_data",
                 reason="history_too_short",
                 tracking_since=first_ts,
-                lowest_price=None,
-                highest_price=None,
-                average_price=None,
+                lowest_price=stats["min_price"],
+                highest_price=stats["max_price"],
+                average_price=stats["average_price"],
                 observation_count=count,
             )
         else:
@@ -263,9 +267,9 @@ class SnapshotService:
                 days=days,
                 observations=obs_items,
                 count=count,
-                min=None,
-                max=None,
-                average=None,
+                min=stats["min_price"],
+                max=stats["max_price"],
+                average=stats["average_price"],
                 first_seen=first_seen_val,
                 verdict="insufficient_data",
                 reason="not_enough_observations",
@@ -278,9 +282,9 @@ class SnapshotService:
                 days=days,
                 observations=obs_items,
                 count=count,
-                min=None,
-                max=None,
-                average=None,
+                min=stats["min_price"],
+                max=stats["max_price"],
+                average=stats["average_price"],
                 first_seen=first_seen_val,
                 verdict="insufficient_data",
                 reason="history_too_short",

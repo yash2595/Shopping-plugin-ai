@@ -40,7 +40,7 @@ export interface OrbOverlayBounds {
 export interface ElectronAPI {
   restoreBrowserTabs?: () => Promise<{ activeTabId: string; tabs: import('./browser').BrowserTab[] }>
   getNavigationContext: () => Promise<{ tabId: string; url: string; target: { tab_id: number; document_id: string; active: boolean; window_focused: boolean } }>
-  conversationNavigation: (data: { kind: 'navigate' | 'back' | 'forward' | 'reload' | 'stop' | 'switch' | 'scroll_down' | 'scroll_up' | 'open_result'; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string }) => Promise<{ success: boolean; message: string }>
+  conversationNavigation: (data: { kind: 'navigate' | 'back' | 'forward' | 'reload' | 'stop' | 'switch' | 'scroll_down' | 'scroll_up' | 'open_result'; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string; blockedHosts?: string[] }) => Promise<{ success: boolean; message: string }>
   navigate: (url: string, tabId?: string) => void
   goBack: (tabId?: string) => void
   goForward: (tabId?: string) => void
@@ -102,6 +102,7 @@ export interface ElectronAPI {
     error?: string
   }>
     requestBackend: (data: { url: string; method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; headers: Record<string, string>; body: string }>
+    setBackendUrl?: (url: string) => Promise<{ ok: boolean; url?: string; message?: string }>
     showAnalysisEvidence: (data: { skill: string; document_id: string; source_url: string;
       spec_key?: string | null; review_id?: string | null; expected_text: string; rating?: number }) => Promise<{ success: boolean; error?: string; message?: string }>
   pageAction?: (data: import('../utils/pageActions').PageActionRequest) => Promise<import('../utils/pageActions').PageActionResult>

@@ -192,7 +192,8 @@ def _emergency_result(message: str, active_flow: Optional[str]) -> dict:
         message,
         "emergency",
         "emergency",
-        "Ye emergency lagti hai. Turant 112 par call karo.",
+        "Ye emergency lagti hai. Turant 112 par call karo; "
+        "ambulance ke liye 108 par bhi call kar sakte ho.",
         reason,
         0.95,
         "backend_rules",

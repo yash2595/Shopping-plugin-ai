@@ -43,7 +43,7 @@ const electronAPI = {
   restoreBrowserTabs: () => ipcRenderer.invoke('browser:restore-tabs'),
   getNavigationContext: () => ipcRenderer.invoke('browser:navigation-context'),
   extractSearchOffers: (tabId: string) => ipcRenderer.invoke('browser:extract-offers', tabId),
-  conversationNavigation: (data: { kind: 'navigate' | 'back' | 'forward' | 'reload' | 'stop' | 'switch' | 'scroll_down' | 'scroll_up' | 'open_result'; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string }) => ipcRenderer.invoke('browser:conversation-navigation', data),
+  conversationNavigation: (data: { kind: 'navigate' | 'back' | 'forward' | 'reload' | 'stop' | 'switch' | 'scroll_down' | 'scroll_up' | 'open_result'; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string; blockedHosts?: string[] }) => ipcRenderer.invoke('browser:conversation-navigation', data),
   navigate: (url: string, tabId?: string) => {
     ipcRenderer.send('browser:navigate', { url, tabId })
   },
@@ -150,6 +150,7 @@ const electronAPI = {
   clearAuthToken: () => ipcRenderer.invoke('auth:clear-token'),
   extractPageSnapshot: (tabId?: string) => ipcRenderer.invoke('browser:extract-snapshot', tabId),
   requestBackend: (data: { url: string; method: string; headers: Record<string, string>; body?: string }) => ipcRenderer.invoke('backend:request', data),
+  setBackendUrl: (url: string) => ipcRenderer.invoke('backend:set-url', url),
   showAnalysisEvidence: (data: { skill: string; document_id: string; source_url: string;
     spec_key?: string | null; review_id?: string | null; expected_text: string }) => ipcRenderer.invoke('browser:analysis-skill', data),
   pageAction: (data: { kind: string; tabId: string; expectedUrl: string; expectedDocumentId: string }) => ipcRenderer.invoke('browser:page-action', data),

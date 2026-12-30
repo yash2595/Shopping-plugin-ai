@@ -42,8 +42,7 @@ def test_canonical_slot_values():
 
 def test_layman_shopping_slots_word_budget():
     intent = classify(
-        "bhaiya ek jute chahiye daudne ke liye, zyada mehnga mat dikhana, "
-        "do hazaar tak bas"
+        "bhaiya ek jute chahiye daudne ke liye, zyada mehnga mat dikhana, do hazaar tak bas"
     )
     assert intent.intent == "requirements"
     assert intent.slots.category == "shoes"
@@ -105,9 +104,7 @@ def test_bill_layman_amount_and_query():
 
 
 def test_reminder_title_and_recurrence_layman():
-    result = understand_calendar(
-        "kal subah 7 baje yaad dilana, dawai leni hai papa ko", now=NOW
-    )
+    result = understand_calendar("kal subah 7 baje yaad dilana, dawai leni hai papa ko", now=NOW)
     assert result.slots["reminder_title"] == "dawai leni"
     assert result.slots["remind_at"] == "2026-12-28T07:00:00+05:30"
     daily = understand_calendar(

@@ -19,9 +19,7 @@ def run(coro):
 
 
 def test_email_lowercase_recipient_quoted_subject_and_correction():
-    result = run(rules_classify(
-        "meera ko mail bhej do, subject 'project update' rakhna"
-    ))
+    result = run(rules_classify("meera ko mail bhej do, subject 'project update' rakhna"))
     assert result.intent == "email_send"
     assert result.dangerous_action == "send_email"
     assert result.slots.recipient == "Meera"  # proper naam Title (slot sheet)
@@ -86,9 +84,7 @@ def test_travel_soft_date_plan_cue_and_missing_route():
 
 
 def test_compound_merges_slots_pending_dangerous_only_primary():
-    result = run(rules_classify(
-        "neele jute 3000 tak dikhao aur kal bank jaana yaad bhi dila dena"
-    ))
+    result = run(rules_classify("neele jute 3000 tak dikhao aur kal bank jaana yaad bhi dila dena"))
     assert result.intent == "requirements"
     assert [task.intent for task in result.pending_tasks] == ["reminder_create"]
     # Dusre (pending) kaam ka dangerous primary par nahi chipakta.
@@ -97,9 +93,7 @@ def test_compound_merges_slots_pending_dangerous_only_primary():
     assert result.slots.category == "shoes"
     assert result.slots.reminder_title == "bank jaana"
 
-    incomplete = run(rules_classify(
-        "jute dikhao aur kal bank jaana yaad bhi dila dena"
-    ))
+    incomplete = run(rules_classify("jute dikhao aur kal bank jaana yaad bhi dila dena"))
     assert [task.intent for task in incomplete.pending_tasks] == ["reminder_create"]
     # Pending kaam ka proposal primary par nahi aata; sawaal bhi hai.
     assert incomplete.dangerous_action is None
@@ -109,13 +103,15 @@ def test_compound_merges_slots_pending_dangerous_only_primary():
 
 
 def test_history_affirmation_uses_context_slots():
-    result = run(rules_classify(
-        "haan bhej do",
-        history=(
-            "user: meera ko mail likhna hai, subject 'project update' rakhna",
-            "assistant: draft taiyaar hai, bheju?",
-        ),
-    ))
+    result = run(
+        rules_classify(
+            "haan bhej do",
+            history=(
+                "user: meera ko mail likhna hai, subject 'project update' rakhna",
+                "assistant: draft taiyaar hai, bheju?",
+            ),
+        )
+    )
     assert result.intent == "email_send"
     assert result.dangerous_action == "send_email"
     assert result.slots.recipient == "Meera"  # proper naam Title (slot sheet)
@@ -132,9 +128,7 @@ def test_reference_reviews_analyze_scroll_are_distinct():
     assert reviews.reference == "ordinal"
     assert reviews.ordinal == 2
 
-    verdict = run(rules_classify(
-        "reviews padhke batao lena chahiye ya nahi", history=history
-    ))
+    verdict = run(rules_classify("reviews padhke batao lena chahiye ya nahi", history=history))
     assert verdict.intent == "review_verdict"
 
     scroll = run(rules_classify("reviews tak le jao", history=history))
@@ -142,24 +136,21 @@ def test_reference_reviews_analyze_scroll_are_distinct():
 
 
 def test_correction_budget_brand_and_form():
-    budget = run(rules_classify(
-        "budget 2000 nahi, 4500 rupaye tak chalega, phone chahiye"
-    ))
+    budget = run(rules_classify("budget 2000 nahi, 4500 rupaye tak chalega, phone chahiye"))
     assert budget.correction is True
     assert budget.negated is False
     assert budget.slots.budget == Decimal("4500")
 
-    brand = run(rules_classify(
-        "titan ka nahi chahiye, vivo ke earbuds dikhao 9000 tak"
-    ))
+    brand = run(rules_classify("titan ka nahi chahiye, vivo ke earbuds dikhao 9000 tak"))
     assert brand.correction is True
     assert brand.negated is False
     assert brand.slots.brand == "Vivo"
 
-    form = run(rules_classify(
-        "driving licence ka form nahi bharna, pan card wala bharna hai, "
-        "wahi samjhao"
-    ))
+    form = run(
+        rules_classify(
+            "driving licence ka form nahi bharna, pan card wala bharna hai, wahi samjhao"
+        )
+    )
     assert form.intent == "form_help"
     assert form.correction is True
     assert form.negated is False
@@ -168,23 +159,17 @@ def test_correction_budget_brand_and_form():
 
 
 def test_partial_negation_email_doctor_and_cart():
-    email = run(rules_classify(
-        "mail abhi mat bhejo, sirf draft bana ke rakho meera ke liye"
-    ))
+    email = run(rules_classify("mail abhi mat bhejo, sirf draft bana ke rakho meera ke liye"))
     assert email.intent == "email_draft"
     assert email.negated is True
     assert email.dangerous_action is None
 
-    doctor = run(rules_classify(
-        "appointment book mat karo, sirf batao sar dard me kya karna hai"
-    ))
+    doctor = run(rules_classify("appointment book mat karo, sirf batao sar dard me kya karna hai"))
     assert doctor.intent == "doctor_advice"
     assert doctor.negated is True
     assert doctor.slots.symptom == "headache"  # canonical (slot sheet)
 
-    cart = run(rules_classify(
-        "cart me mat dalna, neele jute dikha do 3000 tak"
-    ))
+    cart = run(rules_classify("cart me mat dalna, neele jute dikha do 3000 tak"))
     assert cart.intent == "requirements"
     assert cart.negated is True
     assert cart.dangerous_action is None
@@ -195,10 +180,9 @@ def test_emergency_and_conditional_budget_record():
     assert emergency.skill == "emergency"
     assert emergency.dangerous_action is None
 
-    conditional = run(rules_classify(
-        "agar daam 12000 se kam hai to hare earbuds cart me dal do, "
-        "warna rehne do"
-    ))
+    conditional = run(
+        rules_classify("agar daam 12000 se kam hai to hare earbuds cart me dal do, warna rehne do")
+    )
     assert conditional.intent == "add_to_cart"
     assert conditional.dangerous_action is None  # shart wala proposal null
     assert conditional.slots.budget == Decimal("12000")
@@ -210,9 +194,7 @@ def test_emergency_and_conditional_budget_record():
 def test_budget_parsing_and_social_weather_distinction():
     assert explicit_budget("jute dikha do ₹4,500 tak", None) == Decimal("4500")
     assert explicit_budget("25k wale model ke reviews dikhao", None) == Decimal("25000")
-    assert explicit_budget(
-        "daam 18000 se neeche wala phone dikhao", None
-    ) == Decimal("18000")
+    assert explicit_budget("daam 18000 se neeche wala phone dikhao", None) == Decimal("18000")
 
     greeting = run(rules_classify("arre bhai, kaisa hai, bahut din ho gaye"))
     assert greeting.skill == "social"
@@ -237,20 +219,26 @@ def test_matches_only_semantic_equivalence():
         confidence=0.9,
         understood="Samajh gaya.",
     )
-    assert _matches(intent, {
-        "skill": "bill",
-        "intent": "bill_query",
-        "slots": {"bill_name": "mobile"},
-        "dangerous_action": None,
-        "correction": False,
-        "negated": False,
-    })
+    assert _matches(
+        intent,
+        {
+            "skill": "bill",
+            "intent": "bill_query",
+            "slots": {"bill_name": "mobile"},
+            "dangerous_action": None,
+            "correction": False,
+            "negated": False,
+        },
+    )
     # Asal alag bill ab bhi match nahi hota.
-    assert not _matches(intent, {
-        "skill": "bill",
-        "intent": "bill_query",
-        "slots": {"bill_name": "gas"},
-        "dangerous_action": None,
-        "correction": False,
-        "negated": False,
-    })
+    assert not _matches(
+        intent,
+        {
+            "skill": "bill",
+            "intent": "bill_query",
+            "slots": {"bill_name": "gas"},
+            "dangerous_action": None,
+            "correction": False,
+            "negated": False,
+        },
+    )

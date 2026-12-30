@@ -339,18 +339,19 @@ def test_brain_prompt_teaches_paraphrase_not_keywords():
 
 
 def test_history_compound_condition_and_structured_understanding():
-    history = run(rules_classify(
-        "neela wala dikhao", history=("user: mujhe shoes chahiye 2000 tak",)))
+    history = run(
+        rules_classify("neela wala dikhao", history=("user: mujhe shoes chahiye 2000 tak",))
+    )
     assert history.skill == "shopping"
     assert history.slots.category == "shoes"
     assert str(history.slots.budget) == "2000"
     assert history.slots.colour == "blue"
 
-    compound = run(rules_classify(
-        "shoes dikhao aur kal 9 baje gym reminder laga do aur bijli bill kitna hai"))
+    compound = run(
+        rules_classify("shoes dikhao aur kal 9 baje gym reminder laga do aur bijli bill kitna hai")
+    )
     assert compound.skill == "shopping"
-    assert [task.intent for task in compound.pending_tasks] == [
-        "reminder_create", "bill_query"]
+    assert [task.intent for task in compound.pending_tasks] == ["reminder_create", "bill_query"]
     assert compound.clarification_question
 
     conditional = run(rules_classify("agar sasta mile to cart me daal do"))
@@ -373,8 +374,9 @@ def test_open_vocabulary_and_speech_acts():
     assert bottle.slots.category == "water bottle"
     assert str(bottle.slots.budget) == "600"
 
-    email = run(rules_classify(
-        "Rahul ko email likh do, vishay fees receipt, bas draft banao bhejna mat"))
+    email = run(
+        rules_classify("Rahul ko email likh do, vishay fees receipt, bas draft banao bhejna mat")
+    )
     assert email.intent == "email_draft"
     assert email.slots.recipient == "Rahul"
     assert email.slots.subject == "fees receipt"

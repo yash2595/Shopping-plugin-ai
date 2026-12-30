@@ -41,8 +41,10 @@ def test_create_snapshot_returns_201_and_insufficient_data(
     assert "listing_id" in data
     assert data["price_recorded"] is True
     assert data["price_summary"]["verdict"] == "insufficient_data"
-    assert data["price_summary"]["lowest_price"] is None
-    assert data["price_summary"]["highest_price"] is None
+    # Ek observation ka data hai: stats wahi keemat, null nahi.
+    assert data["price_summary"]["lowest_price"] == "348.00"
+    assert data["price_summary"]["highest_price"] == "348.00"
+    assert data["price_summary"]["average_price"] == "348.00"
 
 
 def test_identical_observation_within_6h_returns_recorded_false(

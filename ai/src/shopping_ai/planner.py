@@ -134,9 +134,9 @@ def build_plan(intent: BrainIntent, *, goal: str, max_steps: int = 8) -> Plan:
         steps = (
             PlanStep(
                 step_id="emergency_help",
-                title="112 par call karne ko kehna",
+                title="112 (ambulance 108) par call karne ko kehna",
                 kind="propose",
-                verification="User ko 112 ka number saaf dikha/suna",
+                verification="User ko 112 aur ambulance 108 ka number saaf dikha/suna",
             ),
         )
         return Plan(goal=goal, skill="emergency", steps=steps)

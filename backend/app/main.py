@@ -22,6 +22,7 @@ from app.routers import (
     alerts,
     bills,
     brain,
+    buyer_guide,
     feedback,
     integrations,
     memory,
@@ -325,6 +326,7 @@ def create_app() -> FastAPI:
                 "provider, not a real model (ENV=%s)",
                 settings.ENV,
             )
+        worker_handle = None
         try:
             async with AsyncExitStack() as stack:
                 if get_settings().AI_RUNTIME_ENABLED:
@@ -333,8 +335,25 @@ def create_app() -> FastAPI:
 
                     runtime = await stack.enter_async_context(configured_runtime(get_settings()))
                     app.state.runtime_service = RuntimeService(runtime, get_settings())
+                # Render par alag worker nahi hai: due scheduled/
+                # reminder/bill web process ke andar ke loop se
+                # chalta hai (env INTERNAL_WORKER_ENABLED=false se
+                # band; test me default band). Claim atomic hai,
+                # isliye alag worker ke saath bhi duplicate nahi.
+                from app.services.internal_worker import (
+                    start_internal_worker,
+                )
+
+                worker_handle = start_internal_worker(get_settings())
+                app.state.internal_worker = worker_handle
                 yield
         finally:
+            if worker_handle is not None:
+                from app.services.internal_worker import (
+                    stop_internal_worker,
+                )
+
+                await stop_internal_worker(worker_handle)
             close = getattr(provider, "close", None)
             if close is not None:
                 close()
@@ -481,6 +500,7 @@ def create_app() -> FastAPI:
     app.include_router(memory.router)
     app.include_router(feedback.router)
     app.include_router(brain.router)
+    app.include_router(buyer_guide.router)
     app.include_router(workflows.router)
     app.include_router(integrations.router)
     app.include_router(unique.router)

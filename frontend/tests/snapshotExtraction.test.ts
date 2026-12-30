@@ -347,10 +347,10 @@ describe('Browser Product Snapshot Extraction Unit Tests', () => {
       calls.push({ url: String(url), options })
       return responseSize ? new Response('x'.repeat(responseSize)) : Response.json({ status: 'ok' })
     }
-    new Function('ipcMain', 'assertTrustedUi', 'secureAuthToken', 'process', 'fetch', 'Buffer', code)(
+    new Function('ipcMain', 'assertTrustedUi', 'secureAuthToken', 'process', 'fetch', 'Buffer', 'configuredBackendOrigin', code)(
       { handle: (_name: string, handler: typeof bridge) => { bridge = handler } },
       (event: string) => { if (event !== 'trusted') throw new Error('Untrusted frame') },
-      'native-vault-token', { env: {} }, nativeFetch, Buffer,
+      'native-vault-token', { env: {} }, nativeFetch, Buffer, 'https://vaani-ai-tddf.onrender.com',
     )
     const input = { url: 'http://localhost:8000/v1/ai/analysis', method: 'POST', headers: {}, body: '{}' }
     await assert.rejects(() => bridge!('foreign', input), /Untrusted frame/)

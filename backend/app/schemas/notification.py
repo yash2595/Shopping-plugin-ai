@@ -17,7 +17,9 @@ class NotificationRead(BaseSchema):
     alert_id: Optional[uuid.UUID] = None
     user_id: uuid.UUID
     arm_count: Optional[int] = None
-    kind: Literal["price_alert", "reminder", "bill_due"] = "price_alert"
+    kind: Literal[
+        "price_alert", "reminder", "bill_due", "scheduled_task"
+    ] = "price_alert"
     title: Optional[str] = None
     body: Optional[str] = None
     source_id: Optional[uuid.UUID] = None

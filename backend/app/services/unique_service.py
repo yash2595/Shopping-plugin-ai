@@ -1646,7 +1646,18 @@ class UniqueService:
                 user,
                 MemoryCreate(
                     kind="conversation_summary",
-                    key=f"study_{study.id.hex[:32]}",
+                    # Key me lagatar 10+ digit aa jayein to contains_pii use
+                    # phone/long-number samajhkar rok deta tha aur
+                    # memory_linked random UUID par kabhi True kabhi
+                    # False hota tha (flaky). Underscore se tukde
+                    # karke digit-run 8 se upar ja hi nahi sakta.
+                    key=(
+                        "study_"
+                        + "_".join(
+                            study.id.hex[i : i + 8]
+                            for i in range(0, 32, 8)
+                        )
+                    ),
                     value=value,
                     source="assistant",
                 ),

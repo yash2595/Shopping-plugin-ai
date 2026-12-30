@@ -75,7 +75,8 @@ class GeminiProvider(AIProvider):
             "(Roman script, never Devanagari, never formal/bookish Hindi). "
             "EMERGENCY FIRST: chest pain, breathing trouble, unconscious, "
             "bleeding, accident, fire or self-harm talk means answer telling "
-            "the user to call 112 immediately, whatever the shopping context. "
+            "the user to call 112 immediately (108 for an ambulance), "
+            "whatever the shopping context. "
             "You help shoppers make decisions using verified product facts. "
             "Respond in JSON matching one of these shapes:\n"
             '1. {"text": "factual answer..."}\n'

@@ -442,18 +442,24 @@ def analyze_review_trust(reviews) -> ReviewTrust:
             spoken_text=spoken[:1500],
         )
 
+    # Calibration (fix round): pehle exact-duplicate cap 35 tha, isliye
+    # 88.9% duplicate (high) par bhi score 65 "darmiyana" rehta tha —
+    # itna dohraaya text kam bharosa hai, darmiyana nahi. Cap share ke
+    # saath badhta hai (neeche formula, 50% par rukta nahi), isliye
+    # zyada duplicate = aur kam score: ~17% par ~76, 33% par ~50,
+    # 50% par ~34, 88.9% par ~25 (kam bharosa).
     deductions = {
-        "exact_duplicate_text": 35,
-        "near_duplicate_text": 25,
-        "same_day_burst": 20,
-        "rating_text_mismatch": 20,
-        "mostly_unverified": 10,
+        "exact_duplicate_text": 65,
+        "near_duplicate_text": 45,
+        "same_day_burst": 30,
+        "rating_text_mismatch": 25,
+        "mostly_unverified": 15,
     }
     score = 100
     for signal in signals:
         cap = deductions.get(signal.code, 10)
         weight = {"low": 0.4, "medium": 0.7, "high": 1.0}[signal.severity]
-        score -= round(cap * weight * min(1.0, signal.share_percent / 50 + 0.3))
+        score -= round(cap * weight * min(1.15, signal.share_percent / 70 + 0.3))
     score = max(5, min(100, score))
     level: TrustLevel = (
         "accha_bharosa" if score >= 75 else "darmiyana_bharosa" if score >= 50 else "kam_bharosa"

@@ -40,9 +40,7 @@ def test_correction_new_value_wins():
     assert intent.slots.colour == "black"
     intent = run(rules_classify("sar dard nahi, kamar dard hai do din se, kya karu"))
     assert intent.slots.symptom == "back pain"
-    intent = run(
-        rules_classify("gas bill nahi broadband bill bhar diya hai, paid mark kar do")
-    )
+    intent = run(rules_classify("gas bill nahi broadband bill bhar diya hai, paid mark kar do"))
     assert intent.intent == "bill_mark_paid"
     assert intent.dangerous_action == "mark_bill_paid"
     assert "broadband" in (intent.slots.bill_name or "")
@@ -85,9 +83,7 @@ def test_multi_turn_slot_carry_and_completion():
         "user: bijli ka bill aaya hai",
         "assistant: amount kitna hai, add karu?",
     )
-    intent = run(
-        rules_classify("850 wala hi hai, add kar do", active_flow="bill", history=history)
-    )
+    intent = run(rules_classify("850 wala hi hai, add kar do", active_flow="bill", history=history))
     assert intent.intent == "bill_create"
     assert intent.dangerous_action == "create_bill"
     assert str(intent.slots.amount_inr) == "850"

@@ -451,7 +451,12 @@ export function seedRefinementFromSlots(
   if (!slots) return current
   const next: ShoppingRefinement = { ...current, history: [...current.history] }
   const category = cleanText(slots.category, 80)
-  if (category) next.query = category.toLowerCase()
+  if (category) {
+    next.query = category.toLowerCase()
+    // Category chip alag dikhe jab product se alag ho; barabar ho
+    // to refinementChips duplicate chip nahi banata.
+    next.category = category.toLowerCase()
+  }
   const budget = budgetFromSlot(slots.budget)
   if (budget) next.budget = budget
   const brand = cleanText(slots.brand, 60)

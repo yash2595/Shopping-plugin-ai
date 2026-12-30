@@ -177,6 +177,11 @@ class BrainSlots(Contract):
     servings: int | None = Field(default=None, ge=1, le=50, strict=True)
     have_at_home: ShortText | None = None
     excluded_ingredients: ShortText | None = None
+    # Allergy wali cheezein (ingredient/allergen keys, comma se
+    # judi). excluded se alag isliye hai ki allergy jaankari hai:
+    # recipe se bahar ki cheez (doodh/anda) bhi yahan record hoti
+    # hai, slot null nahi rehta.
+    allergy: ShortText | None = None
 
     @model_validator(mode="after")
     def canonical_values(self):
@@ -186,110 +191,231 @@ class BrainSlots(Contract):
         # alag cheezein na banein. Free-text title/subject user ke
         # saaf shabdon me rehta hai.
         recipient_map = {
-            "mummy": "mother", "maa": "mother", "amma": "mother",
-            "papa": "father", "abbu": "father",
-            "beti": "daughter", "beta": "son", "bete": "son",
+            "mummy": "mother",
+            "maa": "mother",
+            "amma": "mother",
+            "papa": "father",
+            "abbu": "father",
+            "beti": "daughter",
+            "beta": "son",
+            "bete": "son",
             "dost": "friend",
-            "behen": "sister", "didi": "sister",
-            "bhai": "brother", "bhaiya": "brother",
-            "biwi": "wife", "pati": "husband", "shohar": "husband",
-            "baccha": "child", "bacche": "child", "dada": "grandfather",
+            "behen": "sister",
+            "didi": "sister",
+            "bhai": "brother",
+            "bhaiya": "brother",
+            "biwi": "wife",
+            "pati": "husband",
+            "shohar": "husband",
+            "baccha": "child",
+            "bacche": "child",
+            "dada": "grandfather",
             "nana": "grandfather",
-            "dadi": "grandmother", "nani": "grandmother",
-            "chacha": "uncle", "mama": "uncle", "tau": "uncle",
-            "bua": "aunt", "mami": "aunt", "chachi": "aunt",
-            "hr": "HR", "sahab": "sir", "saheb": "sir",
-            "madam": "madam", "maam": "madam",
+            "dadi": "grandmother",
+            "nani": "grandmother",
+            "chacha": "uncle",
+            "mama": "uncle",
+            "tau": "uncle",
+            "bua": "aunt",
+            "mami": "aunt",
+            "chachi": "aunt",
+            "hr": "HR",
+            "sahab": "sir",
+            "saheb": "sir",
+            "madam": "madam",
+            "maam": "madam",
         }
         if self.recipient:
             key = self.recipient.strip().casefold()
             if key in recipient_map:
                 object.__setattr__(self, "recipient", recipient_map[key])
             elif key in {
-                "mother", "father", "daughter", "son", "wife", "husband",
-                "child", "friend", "sister", "brother", "sir", "boss",
-                "manager", "teacher", "customer", "team", "bank",
-                "girlfriend", "boyfriend", "grandfather", "grandmother",
-                "uncle", "aunt", "madam",
+                "mother",
+                "father",
+                "daughter",
+                "son",
+                "wife",
+                "husband",
+                "child",
+                "friend",
+                "sister",
+                "brother",
+                "sir",
+                "boss",
+                "manager",
+                "teacher",
+                "customer",
+                "team",
+                "bank",
+                "girlfriend",
+                "boyfriend",
+                "grandfather",
+                "grandmother",
+                "uncle",
+                "aunt",
+                "madam",
             }:
                 object.__setattr__(self, "recipient", key)
             elif " " not in key:
                 object.__setattr__(self, "recipient", key[:1].upper() + key[1:])
         symptom_map = {
-            "bukhar": "fever", "tez bukhar": "fever", "khansi": "cough",
-            "khaansi": "cough", "sardi": "cold", "jukaam": "cold",
-            "sardi jukaam": "cold", "pet dard": "stomach pain",
-            "pet me dard": "stomach pain", "pet": "stomach pain",
-            "sar dard": "headache", "sar": "headache",
-            "kamar dard": "back pain", "kamar": "back pain",
-            "ghutne me dard": "knee pain", "ghutne ka dard": "knee pain",
-            "daant dard": "tooth pain", "toothache": "tooth pain",
-            "daant me dard": "tooth pain", "kaan dard": "ear pain",
-            "behosh": "unconscious", "unconsciousness": "unconscious",
-            "gas leak": "gas leak", "gas ki badbu": "gas leak",
+            "bukhar": "fever",
+            "tez bukhar": "fever",
+            "khansi": "cough",
+            "khaansi": "cough",
+            "sardi": "cold",
+            "jukaam": "cold",
+            "sardi jukaam": "cold",
+            "pet dard": "stomach pain",
+            "pet me dard": "stomach pain",
+            "pet": "stomach pain",
+            "sar dard": "headache",
+            "sar": "headache",
+            "kamar dard": "back pain",
+            "kamar": "back pain",
+            "ghutne me dard": "knee pain",
+            "ghutne ka dard": "knee pain",
+            "daant dard": "tooth pain",
+            "toothache": "tooth pain",
+            "daant me dard": "tooth pain",
+            "kaan dard": "ear pain",
+            "behosh": "unconscious",
+            "unconsciousness": "unconscious",
+            "gas leak": "gas leak",
+            "gas ki badbu": "gas leak",
             "saans phoolna": "breathlessness",
-            "kaan me dard": "ear pain", "jhatke": "convulsions",
+            "kaan me dard": "ear pain",
+            "jhatke": "convulsions",
             "chemical gir gaya": "eye chemical burn",
-            "gale me dard": "sore throat", "gala kharab": "sore throat",
-            "neend nahi aana": "insomnia", "neend": "insomnia",
-            "ulti": "vomiting", "kamzori": "weakness",
-            "thakan": "weakness", "thakaan": "weakness",
-            "aankh laal": "eye redness", "aankhen laal": "eye redness",
-            "aankh me jalan": "eye burning", "seene me dard": "chest pain",
-            "seene me jalan": "chest burning", "saans ki takleef": "breathing difficulty",
-            "khoon beh raha hai": "bleeding", "chakkar": "dizziness",
-            "sujan": "swelling", "pair me sujan": "leg swelling",
-            "munh me chhale": "mouth ulcers", "gardan akadna": "neck stiffness",
-            "bhookh na lagna": "loss of appetite", "pair sunn padna": "leg numbness",
-            "saans me seeti": "wheezing", "haath me dard": "hand pain",
-            "gardan dard": "neck pain", "jalan": "burning",
-            "khujli": "skin rash", "daane": "skin rash",
-            "moch": "ankle sprain", "pair me moch": "ankle sprain",
+            "gale me dard": "sore throat",
+            "gala kharab": "sore throat",
+            "neend nahi aana": "insomnia",
+            "neend": "insomnia",
+            "ulti": "vomiting",
+            "kamzori": "weakness",
+            "thakan": "weakness",
+            "thakaan": "weakness",
+            "aankh laal": "eye redness",
+            "aankhen laal": "eye redness",
+            "aankh me jalan": "eye burning",
+            "seene me dard": "chest pain",
+            "seene me jalan": "chest burning",
+            "saans ki takleef": "breathing difficulty",
+            "khoon beh raha hai": "bleeding",
+            "chakkar": "dizziness",
+            "sujan": "swelling",
+            "pair me sujan": "leg swelling",
+            "munh me chhale": "mouth ulcers",
+            "gardan akadna": "neck stiffness",
+            "bhookh na lagna": "loss of appetite",
+            "pair sunn padna": "leg numbness",
+            "saans me seeti": "wheezing",
+            "haath me dard": "hand pain",
+            "gardan dard": "neck pain",
+            "jalan": "burning",
+            "khujli": "skin rash",
+            "daane": "skin rash",
+            "moch": "ankle sprain",
+            "pair me moch": "ankle sprain",
             "tabiyat kharab": "feeling unwell",
         }
         if self.symptom:
-            object.__setattr__(self, "symptom", symptom_map.get(
-                self.symptom.strip().casefold(), self.symptom.strip().casefold()
-            ))
+            object.__setattr__(
+                self,
+                "symptom",
+                symptom_map.get(self.symptom.strip().casefold(), self.symptom.strip().casefold()),
+            )
         colour_map = {
-            "kaala": "black", "kala": "black", "kaali": "black",
-            "kaale": "black", "neela": "blue", "neeli": "blue",
-            "neele": "blue", "safed": "white", "laal": "red",
-            "hara": "green", "hari": "green", "gulabi": "pink", "gulaabi": "pink",
-            "peela": "yellow", "peeli": "yellow", "narangi": "orange",
-            "baingani": "purple", "bhoora": "brown", "gray": "grey",
+            "kaala": "black",
+            "kala": "black",
+            "kaali": "black",
+            "kaale": "black",
+            "neela": "blue",
+            "neeli": "blue",
+            "neele": "blue",
+            "safed": "white",
+            "laal": "red",
+            "hara": "green",
+            "hari": "green",
+            "gulabi": "pink",
+            "gulaabi": "pink",
+            "peela": "yellow",
+            "peeli": "yellow",
+            "narangi": "orange",
+            "baingani": "purple",
+            "bhoora": "brown",
+            "gray": "grey",
         }
         if self.colour:
-            object.__setattr__(self, "colour", colour_map.get(
-                self.colour.strip().casefold(), self.colour.strip().casefold()
-            ))
+            object.__setattr__(
+                self,
+                "colour",
+                colour_map.get(self.colour.strip().casefold(), self.colour.strip().casefold()),
+            )
         category_map = {
-            "khilona": "toy", "washing_machine": "washing machine",
-            "kapde": "clothing", "jute": "shoes", "joote": "shoes",
-            "mobile": "phone", "ghadi": "watch", "chappal": "slipper",
-            "earphones": "earbuds", "earphone": "earbuds", "buds": "earbuds",
+            "khilona": "toy",
+            "washing_machine": "washing machine",
+            "kapde": "clothing",
+            "jute": "shoes",
+            "joote": "shoes",
+            "mobile": "phone",
+            "ghadi": "watch",
+            "chappal": "slipper",
+            "earphones": "earbuds",
+            "earphone": "earbuds",
+            "buds": "earbuds",
             "frock": "clothing",
         }
         material_map = {
-            "metal": "metal", "leather": "leather", "chamda": "leather",
-            "chamde": "leather", "plastic": "plastic", "steel": "steel",
-            "stainless steel": "steel", "cotton": "cotton", "suti": "cotton",
-            "silk": "silk", "resham": "silk", "wood": "wood",
-            "wooden": "wood", "lakdi": "wood", "glass": "glass",
-            "kaan ch": "glass", "rubber": "rubber", "denim": "denim",
-            "wool": "wool", "woollen": "wool", "oon": "wool",
-            "gold": "gold", "sona": "gold", "sone": "gold",
-            "silver": "silver", "chandi": "silver", "brass": "brass",
-            "peetal": "brass", "copper": "copper", "tamba": "copper",
-            "aluminium": "aluminium", "aluminum": "aluminium",
-            "nylon": "nylon", "polyester": "polyester", "canvas": "canvas",
-            "silicone": "silicone", "titanium": "titanium",
-            "ceramic": "ceramic", "fabric": "fabric", "kapda": "fabric",
+            "metal": "metal",
+            "leather": "leather",
+            "chamda": "leather",
+            "chamde": "leather",
+            "plastic": "plastic",
+            "steel": "steel",
+            "stainless steel": "steel",
+            "cotton": "cotton",
+            "suti": "cotton",
+            "silk": "silk",
+            "resham": "silk",
+            "wood": "wood",
+            "wooden": "wood",
+            "lakdi": "wood",
+            "glass": "glass",
+            "kaan ch": "glass",
+            "rubber": "rubber",
+            "denim": "denim",
+            "wool": "wool",
+            "woollen": "wool",
+            "oon": "wool",
+            "gold": "gold",
+            "sona": "gold",
+            "sone": "gold",
+            "silver": "silver",
+            "chandi": "silver",
+            "brass": "brass",
+            "peetal": "brass",
+            "copper": "copper",
+            "tamba": "copper",
+            "aluminium": "aluminium",
+            "aluminum": "aluminium",
+            "nylon": "nylon",
+            "polyester": "polyester",
+            "canvas": "canvas",
+            "silicone": "silicone",
+            "titanium": "titanium",
+            "ceramic": "ceramic",
+            "fabric": "fabric",
+            "kapda": "fabric",
         }
         if self.material:
-            object.__setattr__(self, "material", material_map.get(
-                self.material.strip().casefold(), self.material.strip().casefold()
-            ))
+            object.__setattr__(
+                self,
+                "material",
+                material_map.get(
+                    self.material.strip().casefold(), self.material.strip().casefold()
+                ),
+            )
         if self.category:
             _cat = self.category.strip().casefold()
             if _cat in material_map:
@@ -303,23 +429,30 @@ class BrainSlots(Contract):
                 object.__setattr__(self, "category", category_map.get(_cat, _cat))
         if self.use_case:
             _use = re.sub(
-                r"^(?:achha|achhi|accha|badhiya|good)\s+", "",
+                r"^(?:achha|achhi|accha|badhiya|good)\s+",
+                "",
                 self.use_case.strip().casefold(),
             )
             _use_map = {
-                "tohfa": "gift", "shaadi": "wedding", "shadi": "wedding",
-                "daudne": "running", "daudna": "running",
+                "tohfa": "gift",
+                "shaadi": "wedding",
+                "shadi": "wedding",
+                "daudne": "running",
+                "daudna": "running",
                 "achha camera": "camera",
             }
             object.__setattr__(self, "use_case", _use_map.get(_use, _use))
         form_map = {
-            "aadhar": "aadhaar", "driving license": "driving licence",
+            "aadhar": "aadhaar",
+            "driving license": "driving licence",
             "voter card": "voter id",
         }
         if self.form_kind:
-            object.__setattr__(self, "form_kind", form_map.get(
-                self.form_kind.strip().casefold(), self.form_kind.strip().casefold()
-            ))
+            object.__setattr__(
+                self,
+                "form_kind",
+                form_map.get(self.form_kind.strip().casefold(), self.form_kind.strip().casefold()),
+            )
         if self.bill_name:
             name = self.bill_name.strip()
             name = re.sub(r"\s+(?:ka|ki|ke)\s+(?:bill|recharge)$", "", name, flags=re.I)
@@ -331,26 +464,32 @@ class BrainSlots(Contract):
             # "papa ko phone karna" ka canonical title "papa ko phone" hai.
             title = re.sub(r"\b(phone|call)\s+karna$", r"\1", title, flags=re.I)
             object.__setattr__(
-                self, "reminder_title",
+                self,
+                "reminder_title",
                 title[:1].lower() + title[1:] if title else None,
             )
         for money_field in ("budget", "amount_inr", "budget_inr"):
             money_value = getattr(self, money_field)
             if money_value is not None and money_value == money_value.to_integral_value():
                 object.__setattr__(
-                    self, money_field,
+                    self,
+                    money_field,
                     money_value.quantize(money_value.__class__(1)),
                 )
         if self.subject:
             subject_map = {
-                "chhutti": "leave", "chhutti ki arzi": "leave",
-                "tankhwah": "salary", "istifa": "resignation",
+                "chhutti": "leave",
+                "chhutti ki arzi": "leave",
+                "tankhwah": "salary",
+                "istifa": "resignation",
             }
             key = self.subject.strip().strip("'\"").casefold()
             if key not in subject_map:
                 for keyword, canonical in (
-                    ("tankhwah", "salary"), ("chhutti", "leave"),
-                    ("istifa", "resignation"), ("resign", "resignation"),
+                    ("tankhwah", "salary"),
+                    ("chhutti", "leave"),
+                    ("istifa", "resignation"),
+                    ("resign", "resignation"),
                 ):
                     if keyword in key:
                         key = canonical
@@ -360,14 +499,15 @@ class BrainSlots(Contract):
             object.__setattr__(self, "subject", subject_map.get(key, key))
         if self.brand:
             object.__setattr__(
-                self, "brand",
+                self,
+                "brand",
                 self.brand.strip()[:1].upper() + self.brand.strip()[1:],
             )
         if self.size:
             object.__setattr__(
-                self, "size",
-                self.size.strip().upper()
-                if len(self.size.strip()) <= 3 else self.size.strip(),
+                self,
+                "size",
+                self.size.strip().upper() if len(self.size.strip()) <= 3 else self.size.strip(),
             )
         return self
 
@@ -804,8 +944,11 @@ Skill pehchano: shopping, email, doctor, form, reminder, bill, travel, emergency
   (skill=shopping). Slots: dish (recipe key jaise veg_biryani,
   chicken_biryani, dal_tadka, paneer_butter_masala, chole, rajma,
   aloo_paratha, khichdi, poha), servings (logo ki sankhya),
-  have_at_home aur excluded_ingredients (ingredient keys, comma se
-  judi) — sirf jo user ne bola, invent mat karo. Dish ya servings
+  have_at_home, excluded_ingredients aur allergy (ingredient/
+  allergen keys, comma se judi; "moongphali se allergy hai" /
+  "allergic to peanuts" / "दूध से एलर्जी है" par allergy slot
+  hamesha bharo, null mat chhodo) — sirf jo user ne bola, invent
+  mat karo. Dish ya servings
   na ho to clarification_question. "cart me dal do" saaf bola ho aur
   dish+servings pakke hon tabhi dangerous_action=add_to_cart +
   requires_confirmation=true; kharidna/purchase kabhi propose mat
@@ -936,6 +1079,7 @@ Skill pehchano: shopping, email, doctor, form, reminder, bill, travel, emergency
 Return exactly one JSON object matching the BrainIntent schema.
 """
 
+
 def brain_today_payload(now: datetime | None = None) -> dict:
     """Model ko Asia/Kolkata ki aaj ki tareekh do.
 
@@ -943,9 +1087,7 @@ def brain_today_payload(now: datetime | None = None) -> dict:
     live eval me reminder 0/4 ki jad yahi thi. Har provider payload
     me ye jata hai taaki remind_at/travel_date sahi gin sake.
     """
-    current = (now or datetime.now(ZoneInfo("Asia/Kolkata"))).astimezone(
-        ZoneInfo("Asia/Kolkata")
-    )
+    current = (now or datetime.now(ZoneInfo("Asia/Kolkata"))).astimezone(ZoneInfo("Asia/Kolkata"))
     return {
         "today": current.date().isoformat(),
         "weekday": current.strftime("%A"),
@@ -1004,16 +1146,12 @@ def _emergency_recipient(text: str, original: str) -> str | None:
         symptom_at = symptom_match.start()
     hits = [
         (match.start(), match.group(1))
-        for match in re.finditer(
-            rf"\b({relation})\s+(?:ji\s+|sahab\s+)?(?:ko|ke|ki|ka)\b", text
-        )
+        for match in re.finditer(rf"\b({relation})\s+(?:ji\s+|sahab\s+)?(?:ko|ke|ki|ka)\b", text)
     ]
     # "meri beti gir gayi" — ko/ke bina bhi rishta jisko hua wahi hai.
     hits += [
         (match.start(), match.group(1))
-        for match in re.finditer(
-            rf"\b(?:meri|mera|mere|hamari|hamara)\s+({relation})\b", text
-        )
+        for match in re.finditer(rf"\b(?:meri|mera|mere|hamari|hamara)\s+({relation})\b", text)
     ]
     # "beta gir gaya hai" — rishta karta hai, haalat usi ki hai.
     hits += [
@@ -1031,11 +1169,41 @@ def _emergency_recipient(text: str, original: str) -> str | None:
     # Proper naam: "Ramesh ko saans nahi aa rahi". Aam shabd naam nahi
     # bante; saaf na ho to khaali rehta hai.
     stop = {
-        "mujhe", "use", "usko", "isko", "unko", "kisi", "sab", "ghar",
-        "khud", "maine", "main", "tum", "aap", "wo", "ye", "usne",
-        "kitchen", "kamre", "phone", "doctor", "hospital", "ambulance",
-        "police", "seene", "sar", "pet", "haath", "pair", "gas",
-        "cylinder", "dawai", "khoon", "saans", "aag", "paani",
+        "mujhe",
+        "use",
+        "usko",
+        "isko",
+        "unko",
+        "kisi",
+        "sab",
+        "ghar",
+        "khud",
+        "maine",
+        "main",
+        "tum",
+        "aap",
+        "wo",
+        "ye",
+        "usne",
+        "kitchen",
+        "kamre",
+        "phone",
+        "doctor",
+        "hospital",
+        "ambulance",
+        "police",
+        "seene",
+        "sar",
+        "pet",
+        "haath",
+        "pair",
+        "gas",
+        "cylinder",
+        "dawai",
+        "khoon",
+        "saans",
+        "aag",
+        "paani",
     }
     for match in re.finditer(r"\b([a-z]+)\s+ko\b", text):
         name = match.group(1)
@@ -1066,22 +1234,25 @@ def emergency_reply_text(kind: str, language: str = "hi-Latn") -> str:
     if language == "en":
         if kind == "self_harm":
             return (
-                "Please stay with me. Call 112 right now, or call a person you trust "
-                "and tell them where you are. I have paused everything else."
+                "Please stay with me. Call 112 right now (ambulance: 108), or call "
+                "a person you trust and tell them where you are. "
+                "I have paused everything else."
             )
         return (
-            "This sounds like an emergency. Call 112 now (ambulance/police/fire). "
-            "I have paused everything else; tell me once help is on the way."
+            "This sounds like an emergency. Call 112 now (police/fire), "
+            "or 108 for an ambulance. I have paused everything else; "
+            "tell me once help is on the way."
         )
     if kind == "self_harm":
         return (
-            "Ruko, main yahin hoon. Abhi turant 112 par call karo, ya kisi apne ko "
-            "call karke batao tum kahan ho. Baaki sab maine rok diya hai."
+            "Ruko, main yahin hoon. Abhi turant 112 par call karo "
+            "(ambulance ke liye 108), ya kisi apne ko call karke batao "
+            "tum kahan ho. Baaki sab maine rok diya hai."
         )
     return (
         "Ye emergency lag rahi hai. Abhi turant 112 par call karo "
-        "(ambulance/police/fire). Baaki sab maine rok diya hai; "
-        "madad aa jaye to mujhe batao."
+        "(police/fire), ambulance ke liye 108 par call karo. "
+        "Baaki sab maine rok diya hai; madad aa jaye to mujhe batao."
     )
 
 
@@ -1670,23 +1841,112 @@ _DEVANAGARI_WORDS = {
     "पैरासिटामोल": "paracetamol",
     "मरने": "marne",
     "मन": "man",
+    # Emergency/allergy ke Devanagari shabd canonical Roman me,
+    # warna akshar-roop (keetanaashak, silendar, aatmahatyaa)
+    # detector se miss ho jata tha.
+    "कीटनाशक": "keetnashak",
+    "सिलेंडर": "cylinder",
+    "आत्महत्या": "aatmahatya",
+    "खुदकुशी": "khudkushi",
+    "फट": "phat",
+    "दौरा": "daura",
+    "दौरे": "daure",
+    "चक्कर": "chakkar",
+    "सुन्न": "sunn",
+    "बायाँ": "baaya",
+    "बाया": "baaya",
+    "दायाँ": "daaya",
+    "हाथ": "haath",
+    "निगल": "nigal",
+    "ज़हर": "zeher",
+    "जहर": "zeher",
+    "दुर्घटना": "accident",
+    "बह": "beh",
+    "पी": "pi",
+    "लिया": "liya",
+    "पिताजी": "pitaji",
+    "अंडा": "anda",
+    "मछली": "machli",
+    "सोया": "soya",
+    "बादाम": "badam",
+    "काजू": "kaju",
+    "तिल": "til",
+    "सरसों": "sarso",
+    "गेहूं": "gehun",
+    "गेहूँ": "gehun",
+    "झींगा": "jhinga",
+    "अखरोट": "akhrot",
+    "दही": "dahi",
+    "घी": "ghee",
 }
 _DEV_CONSONANTS = {
-    "क": "k", "ख": "kh", "ग": "g", "घ": "gh", "ङ": "ng", "च": "ch",
-    "छ": "chh", "ज": "j", "झ": "jh", "ञ": "ny", "ट": "t", "ठ": "th",
-    "ड": "d", "ढ": "dh", "ण": "n", "त": "t", "थ": "th", "द": "d",
-    "ध": "dh", "न": "n", "प": "p", "फ": "ph", "ब": "b", "भ": "bh",
-    "म": "m", "य": "y", "र": "r", "ल": "l", "व": "v", "श": "sh",
-    "ष": "sh", "स": "s", "ह": "h", "ड़": "d", "ढ़": "dh", "फ़": "f",
-    "ज़": "z", "क़": "q", "ख़": "kh", "ग़": "g",
+    "क": "k",
+    "ख": "kh",
+    "ग": "g",
+    "घ": "gh",
+    "ङ": "ng",
+    "च": "ch",
+    "छ": "chh",
+    "ज": "j",
+    "झ": "jh",
+    "ञ": "ny",
+    "ट": "t",
+    "ठ": "th",
+    "ड": "d",
+    "ढ": "dh",
+    "ण": "n",
+    "त": "t",
+    "थ": "th",
+    "द": "d",
+    "ध": "dh",
+    "न": "n",
+    "प": "p",
+    "फ": "ph",
+    "ब": "b",
+    "भ": "bh",
+    "म": "m",
+    "य": "y",
+    "र": "r",
+    "ल": "l",
+    "व": "v",
+    "श": "sh",
+    "ष": "sh",
+    "स": "s",
+    "ह": "h",
+    "ड़": "d",
+    "ढ़": "dh",
+    "फ़": "f",
+    "ज़": "z",
+    "क़": "q",
+    "ख़": "kh",
+    "ग़": "g",
 }
 _DEV_VOWELS = {
-    "अ": "a", "आ": "aa", "इ": "i", "ई": "ee", "उ": "u", "ऊ": "oo",
-    "ऋ": "ri", "ए": "e", "ऐ": "ai", "ओ": "o", "औ": "au",
+    "अ": "a",
+    "आ": "aa",
+    "इ": "i",
+    "ई": "ee",
+    "उ": "u",
+    "ऊ": "oo",
+    "ऋ": "ri",
+    "ए": "e",
+    "ऐ": "ai",
+    "ओ": "o",
+    "औ": "au",
 }
 _DEV_MATRAS = {
-    "ा": "aa", "ि": "i", "ी": "ee", "ु": "u", "ू": "oo", "ृ": "ri",
-    "े": "e", "ै": "ai", "ो": "o", "ौ": "au", "ँ": "n", "ं": "n",
+    "ा": "aa",
+    "ि": "i",
+    "ी": "ee",
+    "ु": "u",
+    "ू": "oo",
+    "ृ": "ri",
+    "े": "e",
+    "ै": "ai",
+    "ो": "o",
+    "ौ": "au",
+    "ँ": "n",
+    "ं": "n",
     "ः": "h",
 }
 
@@ -1855,6 +2115,11 @@ _SPELLING_VARIANTS = {
     "moongaphalee": "moongphali",
     "pairaasitaamol": "paracetamol",
     "marane": "marne",
+    "gaadi": "gaadi",
+    "keetanaashak": "keetnashak",
+    "silendar": "cylinder",
+    "aatmahatyaa": "aatmahatya",
+    "bah": "beh",
 }
 _DOMAIN_VOCAB = frozenset(
     set(_SPELLING_VARIANTS.values())
@@ -1993,9 +2258,7 @@ def normalize_hinglish(message: str) -> str:
             # akshar judne se matlab badal jata hai (light/flight,
             # right/bright). Spelling galti aam taur par beech me hoti hai.
             candidates = [
-                w
-                for w in _DOMAIN_VOCAB
-                if w[0] == token[0] and _edit_distance_one(token, w)
+                w for w in _DOMAIN_VOCAB if w[0] == token[0] and _edit_distance_one(token, w)
             ]
             tokens.append(candidates[0] if len(candidates) == 1 else token)
         else:
@@ -2044,9 +2307,7 @@ def _extract_excluded(text: str) -> tuple[str, ...]:
     }
     for colour, aliases in COLOUR_ALIASES.items():
         for alias in aliases:
-            if re.search(
-                rf"\b{re.escape(alias)}\b[^,]{{0,25}}?\b(?:nahi|nahin)\b", text
-            ):
+            if re.search(rf"\b{re.escape(alias)}\b[^,]{{0,25}}?\b(?:nahi|nahin)\b", text):
                 base = _hindi_base.get(colour, colour)
                 if base not in found:
                     found.append(base)
@@ -2487,11 +2748,23 @@ def _open_category(text: str) -> str | None:
         # Material/rang banawat-pasand hai, cheez nahi: "metal wali
         # chahiye" / "safed wala chahiye" me metal/safed category nahi
         # banega; asal category band list ya history se aati hai.
-        colour_words = {
-            alias for aliases in COLOUR_ALIASES.values() for alias in aliases
-        } | {"purple", "maroon", "silver", "golden", "grey", "gray", "pink",
-             "orange", "brown", "baingani", "gulabi", "gulaabi", "narangi",
-             "bhoora", "rang"}
+        colour_words = {alias for aliases in COLOUR_ALIASES.values() for alias in aliases} | {
+            "purple",
+            "maroon",
+            "silver",
+            "golden",
+            "grey",
+            "gray",
+            "pink",
+            "orange",
+            "brown",
+            "baingani",
+            "gulabi",
+            "gulaabi",
+            "narangi",
+            "bhoora",
+            "rang",
+        }
         words = [w for w in words if w not in _MATERIAL_WORDS and w not in colour_words]
         phrase = " ".join(words)
         if not words or words[-1] in stop or phrase in stop:
@@ -2755,9 +3028,7 @@ def _symptom_phrase(text: str) -> str | None:
     _hits = []
     for _pattern, _name in _layman_symptoms:
         _m = re.search(_pattern, cleaned)
-        if _m and not re.search(
-            r"\b(?:nahi|nahin)\b", cleaned[_m.end() : _m.end() + 12]
-        ):
+        if _m and not re.search(r"\b(?:nahi|nahin)\b", cleaned[_m.end() : _m.end() + 12]):
             _hits.append((_m.start(), _name))
     if _hits:
         return sorted(_hits)[0][1]
@@ -2917,32 +3188,56 @@ def _rules_slots(text: str, message: str, awaiting: SlotName | None) -> BrainSlo
             r"\b(tak|andar|upar|budget|chahiye|dikhao|lena|wali|wala)\b", text
         ):
             _words = {
-                "ek": 1, "do": 2, "teen": 3, "chaar": 4, "paanch": 5,
-                "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
-                "gyarah": 11, "barah": 12, "pandrah": 15, "bees": 20,
-                "pachaas": 50, "dedh": 1.5, "dhai": 2.5, "saadhe teen": 3.5,
+                "ek": 1,
+                "do": 2,
+                "teen": 3,
+                "chaar": 4,
+                "paanch": 5,
+                "chhe": 6,
+                "saat": 7,
+                "aath": 8,
+                "nau": 9,
+                "das": 10,
+                "gyarah": 11,
+                "barah": 12,
+                "pandrah": 15,
+                "bees": 20,
+                "pachaas": 50,
+                "dedh": 1.5,
+                "dhai": 2.5,
+                "saadhe teen": 3.5,
             }
-            _scale = {"hazaar": 1000, "hazar": 1000, "thousand": 1000,
-                      "lakh": 100000, "lac": 100000, "sau": 100}
+            _scale = {
+                "hazaar": 1000,
+                "hazar": 1000,
+                "thousand": 1000,
+                "lakh": 100000,
+                "lac": 100000,
+                "sau": 100,
+            }
             from decimal import Decimal as _Dec
 
             budget = _Dec(str(_words[word_amount.group(1)] * _scale[word_amount.group(2)]))
-        amount = None if budget is not None else (
-            re.search(
-                r"\b(\d[\d,]*)\s*(?:tak|se upar|ke andar|ke neeche|se kam|"
-                r"se neeche|budget|rupaye|rs)\b",
-                text,
-            )
-            or re.search(
-                r"\b(\d[\d,]*)\s*(?:rupaye|rupay)?\s+se\s+"
-                r"(?:zyada|upar)\s+(?:ka\s+)?nahi\b",
-                text,
-            )
-            or re.search(r"\bbudget\s+(\d[\d,]*)\b", text)
-            # "1500 se ek rupaya upar nahi" / "2000 se zyada nahi"
-            or re.search(
-                r"\b(\d[\d,]*)\s+se\s+(?:ek rupay[ae]\s+)?(?:upar|zyada)\s+nahi\b",
-                text,
+        amount = (
+            None
+            if budget is not None
+            else (
+                re.search(
+                    r"\b(\d[\d,]*)\s*(?:tak|se upar|ke andar|ke neeche|se kam|"
+                    r"se neeche|budget|rupaye|rs)\b",
+                    text,
+                )
+                or re.search(
+                    r"\b(\d[\d,]*)\s*(?:rupaye|rupay)?\s+se\s+"
+                    r"(?:zyada|upar)\s+(?:ka\s+)?nahi\b",
+                    text,
+                )
+                or re.search(r"\bbudget\s+(\d[\d,]*)\b", text)
+                # "1500 se ek rupaya upar nahi" / "2000 se zyada nahi"
+                or re.search(
+                    r"\b(\d[\d,]*)\s+se\s+(?:ek rupay[ae]\s+)?(?:upar|zyada)\s+nahi\b",
+                    text,
+                )
             )
         )
         if amount and not re.search(r"20\d{2}-\d{2}-\d{2}", text):
@@ -3055,15 +3350,29 @@ def _rules_slots(text: str, message: str, awaiting: SlotName | None) -> BrainSlo
         # Proper naam gift me: "Sneha ke liye gift chahiye". Aam shabd
         # (shaadi/office/ghar) naam nahi bante; saaf na ho to khaali.
         _name_stop = {
-            "shaadi", "shadi", "birthday", "office", "school", "ghar",
-            "kal", "aaj", "parso", "kisi", "kuch", "mere", "meri",
-            "uske", "iske", "unke", "sabke", "gift", "tohfa",
+            "shaadi",
+            "shadi",
+            "birthday",
+            "office",
+            "school",
+            "ghar",
+            "kal",
+            "aaj",
+            "parso",
+            "kisi",
+            "kuch",
+            "mere",
+            "meri",
+            "uske",
+            "iske",
+            "unke",
+            "sabke",
+            "gift",
+            "tohfa",
         }
         _named_gift = re.search(r"\b([a-z]+)\s+ke\s+liye\b", text)
         if _named_gift and _named_gift.group(1) not in _name_stop:
-            found = re.search(
-                rf"\b({re.escape(_named_gift.group(1))})\b", message, re.I
-            )
+            found = re.search(rf"\b({re.escape(_named_gift.group(1))})\b", message, re.I)
             slots["recipient"] = found.group(1) if found else _named_gift.group(1)
             slots.setdefault("use_case", "gift")
     if re.search(r"\b(shaadi|shadi|wedding)\b", text):
@@ -3116,17 +3425,14 @@ def _rules_slots(text: str, message: str, awaiting: SlotName | None) -> BrainSlo
         kind = _form_kind(text)
         if kind:
             slots["form_kind"] = kind
-    bill_topic = re.search(
-        r"\b(bijli|paani|gas|broadband|mobile|internet|dth)\s+ka\s+bill\b", text
-    )
+    bill_topic = re.search(r"\b(bijli|paani|gas|broadband|mobile|internet|dth)\s+ka\s+bill\b", text)
     if bill_topic:
         slots.setdefault("bill_name", f"{bill_topic.group(1)} bill")
         slots.setdefault("bill_kind", "bill")
     if (
         re.search(r"\b(email|mail|draft|subject)\b", text)
         or (
-            re.search(rf"\b{_AUTHORITY}\s+ko\b", text)
-            and re.search(r"\b(bhej\w*|likh\w*)\b", text)
+            re.search(rf"\b{_AUTHORITY}\s+ko\b", text) and re.search(r"\b(bhej\w*|likh\w*)\b", text)
         )
         or re.search(r"\b[a-z]+\s+ko\s+(?:bhejo|bhej do|likho)\b", text)
     ):
@@ -3398,8 +3704,7 @@ async def _compound_intent(message, *, awaiting, active_flow, now, history=()):
         # hai. Alag title/bill naam wale do reminder/bill asal me
         # do kaam hain, wo pending queue me rahenge.
         distinct_titles = (
-            len({item.slots.reminder_title for item in intents if item.slots.reminder_title})
-            > 1
+            len({item.slots.reminder_title for item in intents if item.slots.reminder_title}) > 1
             or len({item.slots.bill_name for item in intents if item.slots.bill_name}) > 1
         )
         if (
@@ -3654,8 +3959,10 @@ async def _resolve_with_history(message, *, awaiting, active_flow, now, history)
     reference, ordinal = _reference_from_text(text0)
     # History me aayi cheez ka "ye wala / is wale" hawala previous hai;
     # bina history screen wali cheez selected rehti hai (convention).
-    if reference == "selected" and prior.skill == "shopping" and re.search(
-        r"\b(?:ye|yeh|is|iss)\s+wal[aei]\b", text0
+    if (
+        reference == "selected"
+        and prior.skill == "shopping"
+        and re.search(r"\b(?:ye|yeh|is|iss)\s+wal[aei]\b", text0)
     ):
         reference = "previous"
     # Rukne ka ishara + badlaav: "nahi ruko, subject badlo" / "nahi
@@ -3796,12 +4103,8 @@ async def _resolve_with_history(message, *, awaiting, active_flow, now, history)
         )
     # Reminder tareekh correction: "nahi kal nahi parso subah 9 baje
     # yaad dilana" — correction hai, mana nahi; title history se.
-    if prior.skill == "reminder" and current.correction and re.search(
-        r"\byaad\s+dila\w*\b", text0
-    ):
-        cleaned = re.sub(
-            r"^\s*nahi\s+(?:kal|aaj|parso)\s+nahi\s*,?\s*", "", text0
-        )
+    if prior.skill == "reminder" and current.correction and re.search(r"\byaad\s+dila\w*\b", text0):
+        cleaned = re.sub(r"^\s*nahi\s+(?:kal|aaj|parso)\s+nahi\s*,?\s*", "", text0)
         if merged0.reminder_title and merged0.reminder_title not in cleaned:
             cleaned = re.sub(
                 r"\byaad\s+dila\w*\b",
@@ -3816,8 +4119,7 @@ async def _resolve_with_history(message, *, awaiting, active_flow, now, history)
             update={
                 "remind_at": reparsed.slots.remind_at or merged0.remind_at,
                 "recurrence": reparsed.slots.recurrence or merged0.recurrence or "none",
-                "reminder_title": merged0.reminder_title
-                or reparsed.slots.reminder_title,
+                "reminder_title": merged0.reminder_title or reparsed.slots.reminder_title,
             }
         )
         return history_make(
@@ -3847,8 +4149,10 @@ async def _resolve_with_history(message, *, awaiting, active_flow, now, history)
         )
     # Draft badalna bhejna nahi hai: "Sneha nahi Rohit ko bhejna
     # hai, draft badal do" me recipient badla, kaam draft hi raha.
-    if prior.skill == "email" and re.search(r"\bdraft\b", text0) and re.search(
-        r"\b(badal|badlo|change|sudhar)\w*\b", text0
+    if (
+        prior.skill == "email"
+        and re.search(r"\bdraft\b", text0)
+        and re.search(r"\b(badal|badlo|change|sudhar)\w*\b", text0)
     ):
         return history_make(
             "email",
@@ -3861,9 +4165,7 @@ async def _resolve_with_history(message, *, awaiting, active_flow, now, history)
         re.search(r"\b(bhej\s+do|bhejo)\b", text0)
         and not re.search(r"\bmat\b", text0)
         and (
-            context_slots.get("recipient")
-            or "draft" in assistant_text
-            or "bheju" in assistant_text
+            context_slots.get("recipient") or "draft" in assistant_text or "bheju" in assistant_text
         )
     ):
         return history_make(
@@ -4186,9 +4488,7 @@ async def _resolve_with_history(message, *, awaiting, active_flow, now, history)
                 "compare",
                 understood="Samajh gaya, dono compare karke batana hai.",
             )
-            return intent.model_copy(
-                update={"comparison_indices": (found[0], found[1])}
-            )
+            return intent.model_copy(update={"comparison_indices": (found[0], found[1])})
     if re.search(r"\bcart\b", text0) and re.search(r"\b(dal|daal|rakho|add)\b", text0):
         return history_make(
             "shopping",
@@ -4322,8 +4622,12 @@ async def _rules_classify_impl(
     )
     negated = _effective_negated(text, correction)
     social = social_kind(message)
-    if social is None and re.search(r"\bram ram\b", text) and not re.search(
-        r"\b(mail|email|doctor|form|reminder|bill|train|flight|hotel|chahiye|dikhao)\b", text
+    if (
+        social is None
+        and re.search(r"\bram ram\b", text)
+        and not re.search(
+            r"\b(mail|email|doctor|form|reminder|bill|train|flight|hotel|chahiye|dikhao)\b", text
+        )
     ):
         social = "greeting"
     elif social is None and re.search(r"^namaste\b.*\bkaise ho\b", text):
@@ -4507,14 +4811,17 @@ async def _rules_classify_impl(
     # --- Layman irada: aam bhasha me bola kaam (2026-12-27) ---
     # Uljhan saaf ho to guess nahi, sawaal: "wo kaam ho gaya kya",
     # "kuch chahiye tha yaad nahi", "paisa bhej dun kya usko".
-    if re.search(
-        r"\b(?:wo|woh)\s+kaam\s+ho\s+gaya\s+kya\b"
-        r"|\bkuch\s+chahiye\s+tha\b[^.]{0,40}\byaad\s+nahi\b"
-        r"|\bpaisa\s+bhej\s+dun\s+kya\b"
-        r"|\bek\s+baat\s+poochhni\s+thi\b[^.]{0,40}\bbhool\s+gaya\b"
-        r"|\bye\s+theek\s+hai\s+kya,?\s+lena\s+chahiye\b",
-        text,
-    ) and not history:
+    if (
+        re.search(
+            r"\b(?:wo|woh)\s+kaam\s+ho\s+gaya\s+kya\b"
+            r"|\bkuch\s+chahiye\s+tha\b[^.]{0,40}\byaad\s+nahi\b"
+            r"|\bpaisa\s+bhej\s+dun\s+kya\b"
+            r"|\bek\s+baat\s+poochhni\s+thi\b[^.]{0,40}\bbhool\s+gaya\b"
+            r"|\bye\s+theek\s+hai\s+kya,?\s+lena\s+chahiye\b",
+            text,
+        )
+        and not history
+    ):
         return make(
             "general",
             "unknown",
@@ -4564,12 +4871,15 @@ async def _rules_classify_impl(
             understood="Samajh gaya, appointment nahi, salah chahiye. Pakka ilaaj nahi bolunga.",
         )
     # Appointment layman: dentist/BP number/time le lo.
-    if re.search(
-        r"\bdentist\b[^.]{0,50}\b(?:appointment|dikhana)\b"
-        r"|\bnumber\s+lagwa\s+do\b|\bdoctor\b[^.]{0,40}\btime\s+le\s+lo\b"
-        r"|\bappointment\s+(?:kar\s+do|karni\s+hai|le\s+lo)\b",
-        text,
-    ) and not negated:
+    if (
+        re.search(
+            r"\bdentist\b[^.]{0,50}\b(?:appointment|dikhana)\b"
+            r"|\bnumber\s+lagwa\s+do\b|\bdoctor\b[^.]{0,40}\btime\s+le\s+lo\b"
+            r"|\bappointment\s+(?:kar\s+do|karni\s+hai|le\s+lo)\b",
+            text,
+        )
+        and not negated
+    ):
         return make(
             "doctor",
             "doctor_appointment",
@@ -4593,9 +4903,9 @@ async def _rules_classify_impl(
                 ),
                 clarification="Kaunsa mail tha, kisko bhejna tha? Record dekhkar pakka bataunga.",
             )
-        if re.search(
-            r"\b(?:draft\s+karo|draft\s+kar\s+do|likh\s+do|likho)\b", text
-        ) and re.search(r"\bbhejna\s+(?:mat|nahi)\b|\bmat\s+bhejo\b", text):
+        if re.search(r"\b(?:draft\s+karo|draft\s+kar\s+do|likh\s+do|likho)\b", text) and re.search(
+            r"\bbhejna\s+(?:mat|nahi)\b|\bmat\s+bhejo\b", text
+        ):
             return make(
                 "email",
                 "email_draft",
@@ -4603,9 +4913,7 @@ async def _rules_classify_impl(
                 confidence=0.9,
                 understood="Samajh gaya, sirf draft banana hai, abhi bhejna nahi hai.",
             )
-        if re.search(r"\bmail\s+likho\b", text) and re.search(
-            r"\bbhejna\s+hai\b", text
-        ):
+        if re.search(r"\bmail\s+likho\b", text) and re.search(r"\bbhejna\s+hai\b", text):
             return make(
                 "email",
                 "email_draft",
@@ -4645,9 +4953,7 @@ async def _rules_classify_impl(
             confidence=0.85,
             understood="Samajh gaya, reviews padhkar nichod batana hai.",
         )
-    if re.search(r"\bfinal\s+batao\b", text) and re.search(
-        r"\blena\s+chahiye\s+ya\s+nahi\b", text
-    ):
+    if re.search(r"\bfinal\s+batao\b", text) and re.search(r"\blena\s+chahiye\s+ya\s+nahi\b", text):
         return make(
             "shopping",
             "review_verdict",
@@ -4698,8 +5004,7 @@ async def _rules_classify_impl(
             confidence=0.8,
             understood="Samajh gaya, dono me se sahi wala chunna hai.",
             clarification=(
-                None if history
-                else "Kaunsi do cheezein hain? Naam bata do, phir tulna karunga."
+                None if history else "Kaunsi do cheezein hain? Naam bata do, phir tulna karunga."
             ),
         )
     if re.search(r"\bkal\s+jaana\s+hai\s+wahan\b", text) and not history:
@@ -4726,18 +5031,13 @@ async def _rules_classify_impl(
     if calendar is not None:
         skill = "reminder" if calendar.intent.startswith("reminder") else "bill"
         dangerous = None
-        if (
-            calendar.complete
-            or (
-                # Adhura reminder ("yaad dila dena mujhe"): kaam saaf
-                # bola hai, proposal record banta hai aur clarification
-                # saath jaata hai; uljha samay (blocked) ya poora mana
-                # ho to proposal nahi. Partial negation me haan wala
-                # complete proposal upar wali shart se banta hai.
-                calendar.intent == "reminder_create"
-                and not calendar.blocked
-                and not calendar.negated
-            )
+        if calendar.complete or (
+            # Adhura reminder ("yaad dila dena mujhe"): kaam saaf
+            # bola hai, proposal record banta hai aur clarification
+            # saath jaata hai; uljha samay (blocked) ya poora mana
+            # ho to proposal nahi. Partial negation me haan wala
+            # complete proposal upar wali shart se banta hai.
+            calendar.intent == "reminder_create" and not calendar.blocked and not calendar.negated
         ):
             dangerous = {
                 "reminder_create": "create_reminder",
@@ -4829,10 +5129,7 @@ async def _rules_classify_impl(
         form_kind0 = _form_kind(text)
         form_neg = bool(
             not correction
-            and (
-                feature_negated(message)
-                or re.search(r"\bsubmit\s+(?:mat|nahi)\b", text)
-            )
+            and (feature_negated(message) or re.search(r"\bsubmit\s+(?:mat|nahi)\b", text))
         )
         stuck = bool(re.search(r"\b(?:aage\s+kya|atak)\b", text))
         return make(
@@ -4854,9 +5151,7 @@ async def _rules_classify_impl(
                 else "Form ka agla field bata do, main ek-ek karke poochhunga."
             ),
         )
-    if re.search(r"\bkal\s+subah\s+nikalna\s+hai\b", text) and re.search(
-        r"\bbhool\s+gaya\b", text
-    ):
+    if re.search(r"\bkal\s+subah\s+nikalna\s+hai\b", text) and re.search(r"\bbhool\s+gaya\b", text):
         return make(
             "travel",
             "travel_search",
@@ -4903,7 +5198,7 @@ async def _rules_classify_impl(
         grocery_slots = {
             key: value
             for key, value in grocery.slots.items()
-            if key in {"dish", "servings", "have_at_home", "excluded_ingredients"}
+            if key in {"dish", "servings", "have_at_home", "excluded_ingredients", "allergy"}
         }
         understood_grocery = grocery.understood
         if grocery.purchase_requested and not grocery.negated:
@@ -4913,8 +5208,7 @@ async def _rules_classify_impl(
             )
         elif grocery.cart_requested and grocery.complete:
             understood_grocery += (
-                " Cart me dalne se pehle pakki haan lunga; "
-                "kharidna kabhi nahi hoga bina tumhare."
+                " Cart me dalne se pehle pakki haan lunga; kharidna kabhi nahi hoga bina tumhare."
             )
         return make(
             "shopping",
@@ -4922,11 +5216,7 @@ async def _rules_classify_impl(
             slots=BrainSlots.model_validate(grocery_slots),
             correction=correction,
             negated=grocery.negated,
-            dangerous=(
-                "add_to_cart"
-                if grocery.cart_requested and grocery.complete
-                else None
-            ),
+            dangerous=("add_to_cart" if grocery.cart_requested and grocery.complete else None),
             confidence=0.9,
             understood=understood_grocery,
             clarification=grocery.clarification,
@@ -5080,8 +5370,7 @@ async def _rules_classify_impl(
             "shopping",
             "requirements",
             negated=bool(
-                re.search(r"\b(?:bilkul\s+nahi|bilkul\s+nahin)\b", text)
-                and _extract_excluded(text)
+                re.search(r"\b(?:bilkul\s+nahi|bilkul\s+nahin)\b", text) and _extract_excluded(text)
             ),
             understood="Samajh gaya, shart poori ho to hi dikhana hai.",
         )
@@ -5214,8 +5503,7 @@ async def _rules_classify_impl(
     if negated:
         # "cart me nahi daalna / reviews mat dikhao, sirf daam batao"
         if re.search(r"\b(?:sirf|bas)\s+(?:daam|price)\b", text) or (
-            re.search(r"\bdaam\s+batao\b", text)
-            and re.search(r"\b(?:mat|nahi)\b", text)
+            re.search(r"\bdaam\s+batao\b", text) and re.search(r"\b(?:mat|nahi)\b", text)
         ):
             return make(
                 "shopping",
@@ -5242,9 +5530,7 @@ async def _rules_classify_impl(
                 understood="Samajh gaya, cart me nahi daalna hai.",
             )
         if email_word or (active_flow == "email" and re.search(r"\b(bhej\w*|send)\b", text)):
-            if re.search(
-                r"\bpehle\s+(?:mujhe\s+)?(?:draft\s+)?dikhao\b|\bdraft\s+dikhao\b", text
-            ):
+            if re.search(r"\bpehle\s+(?:mujhe\s+)?(?:draft\s+)?dikhao\b|\bdraft\s+dikhao\b", text):
                 return make(
                     "email",
                     "email_draft",
@@ -5424,10 +5710,7 @@ async def _rules_classify_impl(
         )
         # Layman chitthi: "sir ko wo chitthi type karke bhej do
         # computer se" email hi hai, kagaz wali chitthi nahi.
-        or (
-            email_word
-            and re.search(r"\b(bana\s+do|banao|bana\s+dena|taiyaar\s+kar)\b", text)
-        )
+        or (email_word and re.search(r"\b(bana\s+do|banao|bana\s+dena|taiyaar\s+kar)\b", text))
         or (
             re.search(r"\bchitthi\b", text)
             and re.search(r"\b(type|bhej\w*|likh\w*|computer)\b", text)
@@ -5466,8 +5749,7 @@ async def _rules_classify_impl(
             # vishay hi saaf nahi to sawaal compulsory hai, draft guess nahi.
             clarification=(
                 "Kya likhna hai, ek line me bata do? Main draft bana dunga."
-                if not slots.subject
-                and re.search(r"\b(kya likhu|kya likhna|samajh nahi)\b", text)
+                if not slots.subject and re.search(r"\b(kya likhu|kya likhna|samajh nahi)\b", text)
                 else None
             ),
         )
@@ -5496,9 +5778,10 @@ async def _rules_classify_impl(
             confidence=0.75,
             understood="Samajh gaya, tabiyat ki baat hai. Salah de sakta hoon, ilaaj pakka nahi.",
         )
-    if re.search(
-        r"\b(?:khoon|blood)\s+(?:test|jaanch|janch)\b|\bkhoon\s+ki\s+jaanch\b", text
-    ) and not negated:
+    if (
+        re.search(r"\b(?:khoon|blood)\s+(?:test|jaanch|janch)\b|\bkhoon\s+ki\s+jaanch\b", text)
+        and not negated
+    ):
         # Khoon test tabiyat ki jaanch hai, emergency nahi.
         return make(
             "doctor",
@@ -5531,13 +5814,16 @@ async def _rules_classify_impl(
         )
     # General layman: joke/kahani sunana, kuch sikhana shopping nahi
     # hai, chahe "chahiye/sunao" bola gaya ho.
-    if re.search(
-        r"\b(?:joke|kahani|shayari|gaana|gana)\s+sunao\b"
-        r"|\b(?:angrezi|english|shabd|parichay|bolna|likhna)\b[^,]{0,40}\bsikhao\b"
-        r"|\bsikhao\b[^,]{0,40}\b(?:angrezi|english|shabd)\b"
-        r"|\bghuma\s+ke\s+nahi\b[^,]*\bseedha\s+samjhao\b",
-        text,
-    ) and not slots.category:
+    if (
+        re.search(
+            r"\b(?:joke|kahani|shayari|gaana|gana)\s+sunao\b"
+            r"|\b(?:angrezi|english|shabd|parichay|bolna|likhna)\b[^,]{0,40}\bsikhao\b"
+            r"|\bsikhao\b[^,]{0,40}\b(?:angrezi|english|shabd)\b"
+            r"|\bghuma\s+ke\s+nahi\b[^,]*\bseedha\s+samjhao\b",
+            text,
+        )
+        and not slots.category
+    ):
         return make(
             "general",
             "general_question",
@@ -5980,8 +6266,7 @@ async def _rules_classify_impl(
             gift_clarification = (
                 "Gift me kya lena hai: kapde, ghadi, kitab ya kuch aur?"
                 if slots.recipient
-                else "Gift kiske liye hai aur kya lena hai: kapde, ghadi, "
-                "kitab ya kuch aur?"
+                else "Gift kiske liye hai aur kya lena hai: kapde, ghadi, kitab ya kuch aur?"
             )
         return make(
             "shopping",
@@ -6028,6 +6313,21 @@ async def _rules_classify_impl(
             negated=bool(re.search(r"\bband kar do\b", text)),
             understood="Ye wala mujhe saaf samajh nahi aaya, galat guess nahi karunga.",
             clarification="Kaunsa kaam hai, thoda saaf batao? Main galat kaam nahi karunga.",
+        )
+    if re.search(
+        # Bare hisaab ("18% of 2450", "2450 ka 18 percent") bhi
+        # general_question hai, unknown nahi — warna rules jawab
+        # wala raasta hi nahi khulta tha.
+        r"\d\s*(?:%|percent|pratishat)\s*(?:of|ka|ki|ke)\s*\d"
+        r"|\d\s*(?:ka|ki|ke|par|pe)\s*\d+\s*(?:%|percent|pratishat)"
+        r"|\d\s*[+\-*/x]\s*\d",
+        text,
+    ):
+        return make(
+            "general",
+            "general_question",
+            confidence=0.85,
+            understood="Samajh gaya, hisaab ka sawaal hai. Step se jawab deta hoon.",
         )
     if re.search(
         r"\b(kya|kaise|kaisa|kaisi|kyun|kyu|kab|kaun|kahan|kitna|kitni|kitne|"
@@ -6122,15 +6422,32 @@ def _enrich_intent(intent: BrainIntent, message: str) -> BrainIntent:
             relation = "|".join(_RECIPIENTS + ("sir", "manager", "boss", "madam", "hr"))
             _prep = r"ke\s+liye" if intent.skill == "shopping" else r"(?:ko|ke\s+liye)"
             match = re.search(rf"\b({relation})\s+{_prep}\b", text)
-            if match and not re.match(
-                rf"\s*(?:{relation})\s*,", text
-            ):
+            if match and not re.match(rf"\s*(?:{relation})\s*,", text):
                 recipient = match.group(1)
         if recipient:
             updates["slots"] = slots.model_copy(update={"recipient": recipient})
             # Canonical roop validator se: papa->father, hr->HR.
-            updates["slots"] = BrainSlots.model_validate(
-                updates["slots"].model_dump()
+            updates["slots"] = BrainSlots.model_validate(updates["slots"].model_dump())
+    # Allergy slot repair: model allergy boli hui cheez chhod de to
+    # deterministic parser se bharo (invent nahi, user ke shabd hi
+    # hain) — pehle brain allergy slot null reh jata tha.
+    current_slots = updates.get("slots", slots)
+    if not current_slots.allergy and intent.skill == "shopping":
+        from shopping_ai.grocery_saathi import extract_allergy
+
+        allergy = extract_allergy(message)
+        if allergy:
+            merged = dict.fromkeys(
+                (
+                    *(current_slots.excluded_ingredients or "").split(", "),
+                    *allergy,
+                )
+            )
+            updates["slots"] = current_slots.model_copy(
+                update={
+                    "allergy": ", ".join(allergy),
+                    "excluded_ingredients": ", ".join(k for k in merged if k),
+                }
             )
     # Shart proposal ke saath record rehti hai; planner shart pakki
     # hue bina dangerous step nahi banata. Samajh gayab nahi hoti.
@@ -6160,8 +6477,18 @@ _DANGEROUS_FOR_INTENT = {
 # samajh me gadbad hai (jaise email intent par yatra ke slots).
 _ACTION_SLOTS = {
     "shopping": {
-        "category", "budget", "use_case", "colour", "size", "brand", "material",
-        "dish", "servings", "have_at_home", "excluded_ingredients",
+        "category",
+        "budget",
+        "use_case",
+        "colour",
+        "size",
+        "brand",
+        "material",
+        "dish",
+        "servings",
+        "have_at_home",
+        "excluded_ingredients",
+        "allergy",
     },
     "email": {"recipient", "subject"},
     "doctor": {"symptom", "recipient"},
@@ -6240,10 +6567,7 @@ def _incomplete_question(intent: BrainIntent, *, context_ok: bool) -> str | None
         return "Email kisko bhejun? Naam bata do, galat bande ko nahi bhejunga."
     if intent.intent == "grocery_recipe" and not intent.clarification_question:
         if not slots.dish:
-            return (
-                "Kya banana hai? Dish ka naam bata do, galat dish ki "
-                "list nahi banaunga."
-            )
+            return "Kya banana hai? Dish ka naam bata do, galat dish ki list nahi banaunga."
         if not slots.servings:
             return "Kitne logo ke liye banana hai? Sankhya bata do, matra usi hisaab se dunga."
     if dangerous in ("add_to_cart", "purchase"):
@@ -6332,8 +6656,7 @@ def apply_clarification_gate(
                 "se nahi laga sakta, ye seema saaf bol raha hoon."
             ),
             clarification_question=(
-                "Call karne ka reminder laga dun kya, ya koi aur "
-                "kaam hai jisme madad karun?"
+                "Call karne ka reminder laga dun kya, ya koi aur kaam hai jisme madad karun?"
             ),
         )
     # Shart wala dangerous proposal null, sab skill me. Schema bhi
@@ -6380,9 +6703,11 @@ def apply_clarification_gate(
     # Budget ki uljhan: "budget 2000 ya 3000" / "2000 ya 3000 tak"
     # me koi ek rakam ceiling nahi banti. Budget slot saaf karke
     # sawaal poochho, proposal bhi rukta hai.
-    if intent.skill == "shopping" and re.search(
-        r"\b\d[\d,]*\s+ya\s+\d[\d,]*\b", _gate_text0
-    ) and re.search(r"\b(budget|tak|andar|rupaye)\b", _gate_text0):
+    if (
+        intent.skill == "shopping"
+        and re.search(r"\b\d[\d,]*\s+ya\s+\d[\d,]*\b", _gate_text0)
+        and re.search(r"\b(budget|tak|andar|rupaye)\b", _gate_text0)
+    ):
         _ambiguity_block = True
         intent = intent.model_copy(
             update={
@@ -6390,9 +6715,7 @@ def apply_clarification_gate(
                 "requires_confirmation": False,
                 "slots": intent.slots.model_copy(update={"budget": None}),
                 "constraints": tuple(
-                    item
-                    for item in intent.constraints
-                    if not item.startswith("budget ")
+                    item for item in intent.constraints if not item.startswith("budget ")
                 ),
                 "clarification_question": (
                     "Budget kitna pakka rakhein — pehli rakam ya dusri? "
@@ -6418,31 +6741,34 @@ def apply_clarification_gate(
             and slots.origin.casefold() in gate_text
             and slots.destination.casefold() in gate_text
         )
-        complete_travel = bool(
-            (
-                slots.travel_mode in ("train", "flight")
-                and slots.origin
-                and slots.destination
-                and slots.travel_date
-            )
-            or (
-                slots.travel_mode == "hotel"
-                and slots.destination
-                and slots.travel_date
-                and slots.nights
-            )
-            or (
-                slots.travel_mode in ("train", "flight")
-                and slots.origin
-                and slots.destination
-                and (
-                    intent.correction
-                    or intent.negated
-                    or any(task.skill == "travel" for task in intent.pending_tasks)
+        complete_travel = (
+            bool(
+                (
+                    slots.travel_mode in ("train", "flight")
+                    and slots.origin
+                    and slots.destination
+                    and slots.travel_date
                 )
-                and (route_in_message or intent.pending_tasks)
+                or (
+                    slots.travel_mode == "hotel"
+                    and slots.destination
+                    and slots.travel_date
+                    and slots.nights
+                )
+                or (
+                    slots.travel_mode in ("train", "flight")
+                    and slots.origin
+                    and slots.destination
+                    and (
+                        intent.correction
+                        or intent.negated
+                        or any(task.skill == "travel" for task in intent.pending_tasks)
+                    )
+                    and (route_in_message or intent.pending_tasks)
+                )
             )
-        ) and not intent.clarification_question
+            and not intent.clarification_question
+        )
         if conditional_travel and intent.dangerous_action is not None:
             intent = intent.model_copy(
                 update={"dangerous_action": None, "requires_confirmation": False}
@@ -6519,9 +6845,7 @@ def apply_clarification_gate(
                 and re.search(r"\b(kal|aaj|parso|subah|shaam)\b", _gate_message)
             )
         )
-        and re.search(
-            r"\b(dikhana|dikha\s+do|appointment|book\w*)\b", _gate_message
-        )
+        and re.search(r"\b(dikhana|dikha\s+do|appointment|book\w*)\b", _gate_message)
     ):
         intent = intent.model_copy(
             update={
@@ -6595,10 +6919,7 @@ def apply_clarification_gate(
             item for item in intent.constraints if item.split(" ", 1)[0] not in foreign
         )
         hard_foreign = (
-            foreign
-            - _DESCRIPTIVE_SLOTS
-            - {"recipient", "subject", "symptom"}
-            - _topic_slots
+            foreign - _DESCRIPTIVE_SLOTS - {"recipient", "subject", "symptom"} - _topic_slots
         )
         # Descriptive topic slots (category/budget/use_case) dusri
         # skill me vishay ho sakte hain ("shoes ke baare me email",
@@ -6813,7 +7134,7 @@ class BrainInterpreter:
                     heard=message,
                     understood=intent.understood,
                     doing="Baaki flow rok kar emergency madad ki jaankari de raha hoon.",
-                    done="112 par call karne ko kaha.",
+                    done="112 (ambulance 108) par call karne ko kaha.",
                 ),
             )
             self.last_result = result

@@ -1,6 +1,23 @@
 # Vaani AI — Render free tier blueprint (ek web service + free Postgres).
 # Dashboard me New > Blueprint se ye repo chuno; GEMINI_API_KEY wahi
 # secure env me bharna hai, code/chat me kabhi nahi.
+#
+# Free tier ki imaandaar seema (ye blueprint usi ke andar hai):
+# - Alag background worker service free plan par milta hi nahi (paid
+#   hai), isliye worker ka kaam web process ke andar ke internal loop
+#   se hota hai (INTERNAL_WORKER_* neeche). Compose wala alag worker
+#   container yahan nahi chalega.
+# - Free web service ~15 minute bina traffic ke so jata hai; jagte
+#   samay pehla jawab ~1 minute le sakta hai. Sote samay internal
+#   loop bhi ruka rehta hai — due reminder/scheduled task kho nahi
+#   jata, service jagte hi agle cycle me process hota hai, par samay
+#   par hone ki guarantee free tier par nahi hai.
+# - Free Postgres seemit hai (chhota storage) aur Render use kuch
+#   hafton me expire kar deta hai; asal user data ke liye paid DB ya
+#   backup zaroori hoga. pgvector extension uplabdh na ho to app
+#   labelled in-process fallback par chalti hai, toot ti nahi.
+# - Ek hi instance, seemit CPU/RAM: SERVER_WORKERS badhana free tier
+#   par fayda nahi dega.
 services:
   - type: web
     name: vaani-ai
@@ -52,14 +69,27 @@ services:
         value: anonymous
       - key: EMAIL_PROVIDER
         value: none
+      # Asal live URL vaani-ai-tddf wala hai (2026-12-30 ko
+      # /health/ready se verified). vaani-ai.onrender.com hamara
+      # nahi hai (404), isliye CORS me sirf asal origin rakha hai.
       - key: CORS_ALLOWED_ORIGINS
-        value: '["https://vaani-ai-tddf.onrender.com", "https://vaani-ai.onrender.com"]'
+        value: '["https://vaani-ai-tddf.onrender.com"]'
       - key: REGISTER_RATE_LIMIT_PER_HOUR
         value: "200"
       - key: HEALTH_RATE_LIMIT_PER_MINUTE
         value: "600"
       - key: RETENTION_CLEANUP_INTERVAL_SECONDS
         value: "86400"
+      # Internal worker loop: alag worker service free tier par nahi
+      # hai, isliye due scheduled task/reminder/bill aur deadline
+      # settlement web process ke andar hi hota hai. Default bhi
+      # production me chalu hai; yahan saaf likha hai taaki dashboard
+      # se band/chalu dikhe. Interval 20s: due kaam zyada se zyada
+      # itna late, aur free CPU par bojh seemit.
+      - key: INTERNAL_WORKER_ENABLED
+        value: "true"
+      - key: INTERNAL_WORKER_INTERVAL_SECONDS
+        value: "20"
 databases:
   - name: vaani-db
     plan: free

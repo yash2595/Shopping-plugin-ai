@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BrowserShell } from './components/browser/BrowserShell'
 import { INITIAL_TABS } from './data/mockBrowserData'
 import type { AgentEvent, AgentRunState } from './types/agentEvents'
@@ -13,14 +13,17 @@ import { planConversation, socialConversationReply, shoppingOptionUrl, updateSho
 import type { RuntimeReply } from './types/assistant'
 import type { ConversationTurn } from './types/assistant'
 import { buildReadDiagnostic, isSupportedProductAddress, rawCaptureFallback } from './utils/snapshotExtractor'
-import { routeSkill, parsePageActionCommand, detectEmergency, type PageActionCommand, advanceEmailSkill, advanceShoppingRefinement, emptyRefinement, refinementChips, refinementVerifiedReply, advanceHealthSkill, healthChips, healthVerifiedReply, buildHealthSummary, ledgerEntry, type EmailDraft, type EmailSkillState, type EmailStage, type HealthSkillState, type HealthStage, type LedgerEntry, type ShoppingRefinement, type SkillId } from './skills/saarthiSkills.ts'
+import { routeSkill, parsePageActionCommand, detectEmergency, EMERGENCY_REPLY, type PageActionCommand, advanceEmailSkill, advanceShoppingRefinement, emptyRefinement, refinementChips, refinementVerifiedReply, advanceHealthSkill, healthChips, healthVerifiedReply, buildHealthSummary, ledgerEntry, type EmailDraft, type EmailSkillState, type EmailStage, type HealthSkillState, type HealthStage, type LedgerEntry, type ShoppingRefinement, type SkillId } from './skills/saarthiSkills.ts'
 import { executePageAction, type ReviewSuggestionCard } from './services/pageActionExecutor.ts'
 import { PendingActionPoller, type PendingActionHost } from './services/pendingActionRunner.ts'
 import { buildToolContextCapture } from './services/toolContextCapture.ts'
 import { BookingIntegrationFlow, EmailIntegrationFlow } from './services/integrationsFlow.ts'
 import { brainSourceLabel, memoryUsedLabel, memoryCaptureNote, memoryCaptureDone, isTerminalWorkflow, type BrainRouteName, type BrainRouteResponse, type DangerousAction, type WorkflowRead } from './types/workflow.ts'
-import { PrivacyMemorySettings } from './components/saarthi/PrivacyMemorySettings.tsx'
-import { UniqueSaarthiPanel, type PageFormHost } from './components/saarthi/UniqueSaarthiPanel.tsx'
+const PrivacyMemorySettings = lazy(() => import('./components/saarthi/PrivacyMemorySettings.tsx')
+  .then((m) => ({ default: m.PrivacyMemorySettings })))
+import type { PageFormHost } from './components/saarthi/UniqueSaarthiPanel.tsx'
+const UniqueSaarthiPanel = lazy(() => import('./components/saarthi/UniqueSaarthiPanel.tsx')
+  .then((m) => ({ default: m.UniqueSaarthiPanel })))
 import {
   UNIQUE_SECTION_LABELS, uniqueIntentFromText, uniqueOpenReply,
 } from './utils/uniqueSaarthi.ts'
@@ -36,8 +39,10 @@ import {
   type FeedbackVerdict,
 } from './services/feedbackKnowledge.ts'
 import { isMockBrain, type AccountDeletionRead, type ConsentEventRead, type HealthRead, type MemoryConsentRead, type MemoryRead } from './types/privacy.ts'
-import { ReminderBillPanel } from './components/saarthi/ReminderBillPanel.tsx'
-import { TravelPanel } from './components/saarthi/TravelPanel.tsx'
+const ReminderBillPanel = lazy(() => import('./components/saarthi/ReminderBillPanel.tsx')
+  .then((m) => ({ default: m.ReminderBillPanel })))
+const TravelPanel = lazy(() => import('./components/saarthi/TravelPanel.tsx')
+  .then((m) => ({ default: m.TravelPanel })))
 import {
   isTravelDraftComplete, travelDraftFromBrain, travelDraftFromText,
   travelDraftSummary, travelErrorMessage, travelIntentFromText,
@@ -55,6 +60,7 @@ import {
 } from './utils/reminderBill.ts'
 import { LEDGER_LIMIT, gatedAvatarState } from './utils/whiteBox.ts'
 import { siteBlockForUrl, type SitePermissionRule } from './utils/sitePermissions.ts'
+import { maskSecrets } from './utils/secretMask.ts'
 import type { ShortcutRead } from './types/parity.ts'
 
 function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
@@ -84,7 +90,10 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
   const lastAssistantReply = useRef('')
   const lastRouteRef = useRef<string>('general')
   const browserDialogue = useRef<BrowserDialogue>({})
-  const appendTurn = (role: 'user' | 'assistant', text: string) => {
+  const appendTurn = (role: 'user' | 'assistant', rawText: string) => {
+    // Screen par secret kabhi plain nahi — bola hua OTP/password
+    // conversation me mask hokar dikhega.
+    const text = maskSecrets(rawText)
     if (role === 'assistant') lastAssistantReply.current = text
     setConversation((turns) => [...turns, {
       id: crypto.randomUUID(), role, text,
@@ -149,6 +158,14 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     const decision = siteBlockForUrl(siteRulesRef.current, url)
     return decision.blocked ? decision : null
   }
+  // open_result/back/forward ka destination pehle se pata nahi hota,
+  // isliye band list native hisse (Electron/extension worker) ko
+  // bheji jati hai — wahi destination dekh kar kholne se pehle
+  // rokta hai. Sirf navigate par check kaafi nahi tha.
+  const blockedHosts = () => siteRulesRef.current
+    .filter((rule) => rule.mode === 'block')
+    .map((rule) => rule.host)
+    .slice(0, 100)
   // Card band karna asal me band kare: wahi draft/summary fallback
   // se wapas na aaye. Naya draft/summary aaye to phir dikhega.
   const [dismissedEmailKey, setDismissedEmailKey] = useState('')
@@ -279,10 +296,16 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         execute: (command, before, stepId) => native.conversationNavigation({
           ...(command.kind === 'switch' ? { kind: 'switch' as const, targetTabId: command.tabId } : command),
           tabId: before.tabId, expectedUrl: before.url, expectedDocumentId: before.target.document_id, executionId: stepId,
+          blockedHosts: blockedHosts(),
         }),
         stop: () => { const active = activeContext.current; void native.conversationNavigation({ kind: 'stop', tabId: active.id, expectedUrl: active.url }).catch(() => {}) },
         observed: (context) => {
           if (generation !== analysisGeneration.current) return
+          const landed = siteBlock(context.url)
+          if (landed) {
+            recordLedger([ledgerEntry('failed', 'navigation',
+              `Page band list wali site par ja pahuncha (${landed.host}) — redirect se hua hoga. Vaani wahan koi kaam nahi karegi; peeche jaane ko bolo ya tab band karo.`)])
+          }
           observed = { tabId: context.tabId, url: context.url }
           setActiveTabId(context.tabId)
           setTabs((previous) => previous.map((tab) => ({ ...tab, isActive: tab.id === context.tabId, ...(tab.id === context.tabId ? { url: context.url } : {}) })))
@@ -338,6 +361,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         return native!.conversationNavigation({
           kind: 'open_result', index, tabId: before.tabId, expectedUrl: before.url,
           expectedDocumentId: before.target.document_id,
+          blockedHosts: blockedHosts(),
         })
       },
       scroll: async (direction) => {
@@ -350,6 +374,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
           kind: direction === 'up' ? 'scroll_up' : 'scroll_down',
           tabId: before.tabId, expectedUrl: before.url,
           expectedDocumentId: before.target.document_id,
+          blockedHosts: blockedHosts(),
         })
       },
       navigate: async (url) => {
@@ -362,6 +387,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         return native!.conversationNavigation({
           kind: 'navigate', url, tabId: before.tabId, expectedUrl: before.url,
           expectedDocumentId: before.target.document_id,
+          blockedHosts: blockedHosts(),
         })
       },
       pageAction: (kind, context) => native!.pageAction!({
@@ -1197,9 +1223,21 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
       if (budget) confirmedBudget.current = String(budget)
     }
     switch (decision.kind) {
-      case 'emergency':
-        await handleSkillTurn(question, { route: 'health' })
+      case 'emergency': {
+        // Brain ne emergency kaha to frontend detector ke miss par
+        // bhi 112+108 dono screen par — health flow ke bharose nahi.
+        appendTurn('user', question)
+        setUserRequest(question)
+        recordLedger([
+          ledgerEntry('heard', 'health', `Aapne kaha: "${question}"`),
+          ledgerEntry('needs_input', 'health',
+            'Emergency hai — turant 112 ya 108 par call karne ko kaha hai, baaki kaam rok diya hai.'),
+        ])
+        appendTurn('assistant', EMERGENCY_REPLY)
+        skillNeedsInput.current = true
+        setAgentRunState('completed')
         return { handled: true, rulesFallback: false }
+      }
       case 'negated':
       case 'workflow_blocked_active': {
         appendTurn('user', question)
@@ -1287,6 +1325,37 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     await startWorkflowFromRoute(route, 'retry')
   }
 
+  // Capture kiye offers/reviews workflow context me rakho, taaki
+  // data wale step asal data par chalein. Shortcut se bana
+  // workflow pehle bina offers chalta tha — data step khaali haath
+  // fail hota tha. Attach fail ho to galti upar jati hai, imaandaar
+  // error dikhta hai, "ho gaya" kabhi nahi.
+  const attachCapturedOffers = async (
+    workflowId: string, goal: string, routeName: string,
+  ): Promise<{ offers: number; attached: boolean }> => {
+    if (!analysisConsent) return { offers: 0, attached: false }
+    let listings: Awaited<ReturnType<NonNullable<typeof window.electronAPI>['extractSearchOffers']>>['listings'] = []
+    if (routeName === 'shopping' && window.electronAPI?.extractSearchOffers) {
+      const captured = await window.electronAPI.extractSearchOffers(activeContext.current.id).catch(() => null)
+      listings = captured?.success ? captured.listings || [] : []
+    }
+    const capture = buildToolContextCapture({
+      goal,
+      route: routeName,
+      currentUrl: activeContext.current.url,
+      runtime: runtimeConversation.current,
+      listings,
+      capturedProducts: [...capturedProducts.current.values()],
+      refinement: refinementRef.current,
+      health: healthSkillRef.current,
+    })
+    if (!capture) return { offers: 0, attached: false }
+    const saved = await apiClient.putToolContext(workflowId, capture.payload)
+    recordLedger([ledgerEntry('verified', 'general',
+      `Capture kiya data backend workflow context me bhej diya — ${saved.offers.length} offers, ${saved.captured_reviews_count} reviews (${capture.sources.join(', ') || 'capture state'} se). Ab steps asal data par chalenge.`)])
+    return { offers: saved.offers.length, attached: true }
+  }
+
   const startWorkflowFromRoute = async (route: BrainRouteResponse, reason: string) => {
     if (workflowBusy || workflowBusyRef.current) return
     if (workflowRef.current && !isTerminalWorkflow(workflowRef.current.status)) return
@@ -1310,28 +1379,9 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         `Workflow ban gaya (${reason}) — ${created.steps.length} steps. Chala rahi hoon, har step ki haalat panel me dikhegi.`)])
       // Asal capture backend context me pehle bhejo, phir run karo —
       // warna market_search/compare khaali haath imaandaar fail honge.
-      // Capture sirf analysis consent ke saath jaata hai.
       if (analysisConsent) {
-        let listings: Awaited<ReturnType<NonNullable<typeof window.electronAPI>['extractSearchOffers']>>['listings'] = []
-        if (route.route === 'shopping' && window.electronAPI?.extractSearchOffers) {
-          const captured = await window.electronAPI.extractSearchOffers(activeContext.current.id).catch(() => null)
-          listings = captured?.success ? captured.listings || [] : []
-        }
-        const capture = buildToolContextCapture({
-          goal: route.heard,
-          route: route.route,
-          currentUrl: activeContext.current.url,
-          runtime: runtimeConversation.current,
-          listings,
-          capturedProducts: [...capturedProducts.current.values()],
-          refinement: refinementRef.current,
-          health: healthSkillRef.current,
-        })
-        if (capture) {
-          const saved = await apiClient.putToolContext(created.id, capture.payload)
-          recordLedger([ledgerEntry('verified', 'general',
-            `Capture kiya data backend workflow context me bhej diya — ${saved.offers.length} offers, ${saved.captured_reviews_count} reviews (${capture.sources.join(', ') || 'capture state'} se). Ab steps asal data par chalenge.`)])
-        } else {
+        const attached = await attachCapturedOffers(created.id, route.heard, route.route)
+        if (!attached.attached) {
           recordLedger([ledgerEntry('doing', 'general',
             'Abhi koi capture kiya offers/reviews data nahi hai, isliye workflow context khaali hai. Data wala step imaandaari se fail hoga, nakli result nahi aayega.')])
         }
@@ -1834,13 +1884,56 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         ledgerEntry('doing', 'shortcut', `"${spokenShortcut.name}" chala rahi hoon.`),
       ])
       try {
-        const run = await apiClient.runShortcut(spokenShortcut.id)
-        const done = ['done', 'completed'].includes(run.workflow_status)
-        const message = run.needs_confirmation
+        // Boli hui line backend resolve karta hai (run-by-phrase) —
+        // panel ki list taaza na ho tab bhi bol gum nahi hoti.
+        const run = await apiClient.runShortcutByPhrase(question)
+        let workflowStatus = run.workflow_status
+        let offersNote = ''
+        if (!run.needs_confirmation
+          && !['done', 'completed', 'failed', 'cancelled'].includes(workflowStatus)) {
+          // Workflow offers ke saath chale: capture jodo, phir aage
+          // badhao. Attach fail ho to imaandaar error — chupke se
+          // bina data "ho gaya" kabhi nahi.
+          try {
+            const attached = await attachCapturedOffers(
+              run.workflow_id, spokenShortcut.goal, spokenShortcut.skill)
+            if (attached.attached) {
+              const continued = await apiClient.runWorkflow(run.workflow_id)
+              applyWorkflow(continued)
+              workflowStatus = continued.status
+              if (isTerminalWorkflow(continued.status)) pendingPoller.current?.stop()
+              else {
+                pendingPoller.current?.start(continued.id)
+                pendingPoller.current?.wake()
+              }
+              offersNote = ` ${attached.offers} offers ke saath workflow aage badhaya hai.`
+            } else {
+              offersNote = ' Abhi capture kiya offers data nahi hai, isliye data wala step imaandaari se fail ho sakta hai — nakli result nahi aayega.'
+              recordLedger([ledgerEntry('doing', 'shortcut',
+                'Shortcut workflow bina capture offers ke chal raha hai — data wala step imaandaari se fail hoga, nakli result nahi aayega.')])
+              const current = await apiClient.getWorkflow(run.workflow_id).catch(() => null)
+              if (current) {
+                applyWorkflow(current)
+                if (!isTerminalWorkflow(current.status)) {
+                  pendingPoller.current?.start(current.id)
+                  pendingPoller.current?.wake()
+                }
+              }
+            }
+          } catch (attachError) {
+            const attachMessage = attachError instanceof Error
+              ? attachError.message : 'offers workflow me nahi jude'
+            offersNote = ` Offers workflow me nahi jud paye (${attachMessage}) — data wala step imaandaari se fail hoga.`
+            recordLedger([ledgerEntry('failed', 'shortcut',
+              `Offers shortcut workflow me nahi jude — ${attachMessage}. Data wala step imaandaari se fail hoga.`)])
+          }
+        }
+        const done = ['done', 'completed'].includes(workflowStatus)
+        const message = (run.needs_confirmation
           ? `"${spokenShortcut.name}" khatarnak kadam par ruka hai — pakki haan chahiye, bina haan aage nahi badhega.`
           : done
             ? `"${spokenShortcut.name}" chal gaya — ${run.message}`
-            : `"${spokenShortcut.name}" shuru ho gaya hai, poora hona baaki hai — ${run.message}`
+            : `"${spokenShortcut.name}" shuru ho gaya hai, poora hona baaki hai — ${run.message}`) + offersNote
         recordLedger([ledgerEntry(
           run.needs_confirmation ? 'needs_input' : done ? 'verified' : 'doing',
           'shortcut', message)])
@@ -2434,6 +2527,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
       onCheckUsage={handleCheckUsage}
       privacyStatus={privacyStatus}
       privacySettings={(
+        <Suspense fallback={<p className="text-xs text-neutral-400">Privacy wala hissa khul raha hai…</p>}>
         <PrivacyMemorySettings
           consentEvents={consentEvents}
           consentHasMore={consentHasMore}
@@ -2467,8 +2561,10 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
           onDeleteAllMemories={handleDeleteAllMemories}
           onDeleteAccount={handleDeleteAccount}
         />
+        </Suspense>
       )}
       uniquePanel={(
+        <Suspense fallback={<p className="text-xs text-neutral-400">Khaas madad wala hissa khul raha hai…</p>}>
         <UniqueSaarthiPanel
           openSection={uniqueSection}
           openNonce={uniqueNonce}
@@ -2477,8 +2573,10 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
           pageFormHost={pageFormHost}
           onLedger={(phase, message) => recordLedger([ledgerEntry(phase, 'unique', message)])}
         />
+        </Suspense>
       )}
       travelPanel={(
+        <Suspense fallback={<p className="text-xs text-neutral-400">Yatra wala hissa khul raha hai…</p>}>
         <TravelPanel
           openNonce={travelNonce}
           seed={travelSeed}
@@ -2491,8 +2589,10 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
             ledgerEntry(phase, 'travel', message),
           ])}
         />
+        </Suspense>
       )}
       reminderBillPanel={(
+        <Suspense fallback={<p className="text-xs text-neutral-400">Reminder/bill wala hissa khul raha hai…</p>}>
         <ReminderBillPanel
           openSection={reminderBillSection}
           openNonce={reminderBillNonce}
@@ -2500,6 +2600,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
           analysisConsent={analysisConsent}
           onLedger={(phase, skill, message) => recordLedger([ledgerEntry(phase, skill, message)])}
         />
+        </Suspense>
       )}
       diagnosticReport={buildReadDiagnostic(currentUrl, analysisError ? 'read_failed' : 'check_page')}
       conversation={conversation}

@@ -50,6 +50,7 @@ from app.schemas.parity import (
 )
 from app.services.calendar_service import IST
 from app.services.emergency_text import EMERGENCY_GUIDANCE, looks_like_emergency
+from app.services.text_safety import mask_secrets
 
 _URL_RE = re.compile(r"https?://[^\s<>\"']+")
 # Bina scheme wala domain: "bad.example par jao", "www.shop.in dekho".
@@ -176,6 +177,8 @@ def _validate_steps(steps: Optional[list]) -> Tuple[Optional[list], bool]:
                 422,
             )
         ids.add(data["step_id"])
+        if data.get("title"):
+            data["title"], _ = mask_secrets(str(data["title"]))
         if data.get("dangerous_action"):
             data["requires_confirmation"] = True
         cleaned.append(data)
@@ -219,6 +222,8 @@ def _validate_steps(steps: Optional[list]) -> Tuple[Optional[list], bool]:
 
 def _definition(goal, skill, intent, dangerous_action, steps) -> dict:
     cleaned_steps, steps_dangerous = _validate_steps(steps)
+    # Goal DB me store hota hai: password/OTP/CVV/PIN plain kabhi nahi.
+    goal, _ = mask_secrets(goal or "")
     return {
         "goal": goal,
         "skill": skill,
@@ -429,6 +434,12 @@ class ParityService:
     def _insert_workflow(
         self, db: Session, user: User, definition: dict, *, heard: str
     ) -> WorkflowRun:
+        heard, _ = mask_secrets(heard or "")
+        if definition.get("goal"):
+            definition = {
+                **definition,
+                "goal": mask_secrets(definition["goal"])[0],
+            }
         from shopping_ai.brain import BrainIntent
         from shopping_ai.workflow import WorkflowStep
 
@@ -645,7 +656,7 @@ class ParityService:
         if "name" in fields and data.name is not None:
             row.name = data.name
         if "goal" in fields and data.goal is not None:
-            row.goal = data.goal
+            row.goal, _ = mask_secrets(data.goal)
         if "skill" in fields and data.skill is not None:
             row.skill = data.skill
         if "intent" in fields and data.intent is not None:
@@ -834,7 +845,7 @@ class ParityService:
             shortcut = self.get_shortcut(db, user, data.shortcut_id)
             definition = _row_definition(shortcut)
             if data.goal is not None:
-                definition["goal"] = data.goal
+                definition["goal"], _ = mask_secrets(data.goal)
             shortcut_id = shortcut.id
         else:
             definition = _definition(

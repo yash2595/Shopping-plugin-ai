@@ -6,6 +6,10 @@ import { captureTravelOptionsInPage } from '../src/services/travelCapture.ts'
 import { applyTabWorkOp, createTabWork, planTabGroup, syncTabs, whiteBoxLines, type TabWorkOp, type TabWorkState } from '../src/utils/multiTab.ts'
 import { cursorPlanFor, hideAgentCursorInPage, showAgentCursorInPage } from '../src/utils/agentCursor.ts'
 import type { ElectronAPI } from '../src/types/electron'
+import { blockedDestination } from '../src/utils/sitePermissions.ts'
+import {
+  LIVE_BACKEND_URL, normalizeBackendUrl,
+} from '../src/utils/backendConfig.ts'
 
 type Command = Parameters<ElectronAPI['conversationNavigation']>[0]
 const panelPath = 'extension/sidepanel.html'
@@ -33,6 +37,41 @@ export function createExtensionController(api: typeof chrome) {
   }
   let activeExecution = false
   const storageReady = api.storage.session.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+  // Backend pata config se: default live server, user panel se
+  // badal sakta hai (storage.local me rehta hai, browser band
+  // karne par bhi). Pehle sirf localhost:8000 bandha tha.
+  const configStorage = (api.storage as unknown as {
+    local?: typeof api.storage.session
+  }).local || api.storage.session
+  async function backendUrl(): Promise<string> {
+    try {
+      const stored = (await configStorage.get('backendUrl')).backendUrl
+      return normalizeBackendUrl(stored) || LIVE_BACKEND_URL
+    } catch {
+      return LIVE_BACKEND_URL
+    }
+  }
+  // Back/forward ka destination Chrome API seedha nahi deta, isliye
+  // worker dekhe hue page ka hisaab rakhta hai — band list wala
+  // pichla/agla page kholne se pehle rukta hai. Hisaab na ho to
+  // khulne ke baad check karke turant wapas aata hai aur imaandaar
+  // galti deta hai; band site par kaam kabhi nahi hota.
+  const tabHistory = new Map<number, { urls: string[]; index: number }>()
+  function noteTabUrl(tabId: number, url: string) {
+    if (!url || url.startsWith('chrome-extension://')) return
+    const entry = tabHistory.get(tabId)
+    if (!entry) { tabHistory.set(tabId, { urls: [url], index: 0 }); return }
+    if (entry.urls[entry.index] === url) return
+    if (entry.urls[entry.index - 1] === url) { entry.index -= 1; return }
+    if (entry.urls[entry.index + 1] === url) { entry.index += 1; return }
+    entry.urls = [...entry.urls.slice(0, entry.index + 1), url].slice(-50)
+    entry.index = entry.urls.length - 1
+  }
+  function historyDestination(tabId: number, kind: string): string | null {
+    const entry = tabHistory.get(tabId)
+    if (!entry) return null
+    return entry.urls[entry.index + (kind === 'back' ? -1 : 1)] || null
+  }
   async function context(requireFocus = true) {
     const [tab] = await api.tabs.query({ active: true, lastFocusedWindow: true })
     if (!tab?.id || !tab.url) throw new Error('Browser me ek tab kholo, phir try karo.')
@@ -40,6 +79,7 @@ export function createExtensionController(api: typeof chrome) {
     if (requireFocus && !win.focused) throw new Error('Browser wali window saamne lao, phir try karo.')
     const frame = await api.webNavigation.getFrame({ tabId: tab.id, frameId: 0 })
     if (!frame?.documentId) throw new Error('Browser ka page abhi nahi mil raha.')
+    noteTabUrl(tab.id, tab.url)
     return { tabId: String(tab.id), url: tab.url, target: { tab_id: tab.id, document_id: `document-${frame.documentId}`, active: !!tab.active, window_focused: !!win.focused } }
   }
   async function runInDocument<T, A extends unknown[]>(before: Awaited<ReturnType<typeof context>>, func: (...args: A) => T, args: A = [] as unknown as A) {
@@ -75,6 +115,8 @@ export function createExtensionController(api: typeof chrome) {
       if (!Number.isSafeInteger(target)) throw new Error('Wo tab abhi uplabdh nahi hai.')
       const tab = await api.tabs.get(target)
       if (tab.windowId !== (await api.tabs.get(tabId)).windowId) throw new Error('Wo tab is window me uplabdh nahi hai.')
+      const blockedTab = blockedDestination(data.blockedHosts, tab.url || '')
+      if (blockedTab.blocked) throw new Error(blockedTab.reason)
       const current = await context()
       if (current.tabId !== before.tabId || current.url !== before.url || current.target.document_id !== before.target.document_id || (epochs.get(tabId) || 0) !== epoch) throw new Error('Tab badalne se pehle page badal gaya ya kaam ruk gaya.')
       await api.tabs.update(target, { active: true })
@@ -94,8 +136,19 @@ export function createExtensionController(api: typeof chrome) {
       destination = links?.[data.index! - 1]
       if (!destination) throw new Error('Wo product abhi uplabdh nahi hai.')
     }
+    if (data.kind === 'back' || data.kind === 'forward') {
+      const known = historyDestination(tabId, data.kind)
+      if (known) {
+        const blockedHistory = blockedDestination(data.blockedHosts, known)
+        if (blockedHistory.blocked) throw new Error(blockedHistory.reason)
+      }
+    }
     if (data.kind === 'navigate' || data.kind === 'open_result') {
       if (!destination || safeConversationUrl(destination) !== destination) throw new Error('Ye jagah kholna surakshit nahi laga. Kuch khola nahi gaya.')
+      // open_result ka destination yahi pata chalta hai — band
+      // list wala result khulega hi nahi.
+      const blockedDest = blockedDestination(data.blockedHosts, destination)
+      if (blockedDest.blocked) throw new Error(blockedDest.reason)
       const profile = retailerProfile(destination)
       if (new URL(destination).origin === new URL(before.url).origin && profile && !profile.search) {
         await showCursor(before, 'open_result')
@@ -118,6 +171,14 @@ export function createExtensionController(api: typeof chrome) {
       if (after.tabId !== before.tabId) throw new Error('Saamne wala tab badal gaya hai, isliye ruk gaya.')
       const tab = await api.tabs.get(tabId)
       if (tab.status === 'complete' && after.target.document_id !== before.target.document_id) {
+        // Redirect/history se band site aa hi jaye to turant wapas
+        // aur imaandaar galti — wahan koi kaam nahi hoga.
+        const landed = blockedDestination(data.blockedHosts, after.url)
+        if (landed.blocked) {
+          if (data.kind === 'back') await api.tabs.goForward(tabId).catch(() => {})
+          else if (data.kind === 'forward') await api.tabs.goBack(tabId).catch(() => {})
+          throw new Error(landed.reason)
+        }
         if (destination) {
           const expected = new URL(destination), actual = new URL(after.url)
           // Google Maps search URL hamesha redirect hota hai (/maps/search/?api=1&query=…
@@ -383,10 +444,22 @@ export function createExtensionController(api: typeof chrome) {
       const observed_at = new Date().toISOString()
       return { success: true, document_id: before.target.document_id, candidates, listings: listings.map((item) => ({ ...item, observed_at })).filter((item) => !offers.some((offer) => offer.url === item.url)), offers: offers.map((offer) => ({ ...offer, offer_id: crypto.randomUUID(), snapshot_id: crypto.randomUUID(), observed_at })) }
     }
+    if (action === 'getBackendUrl') return { url: await backendUrl() }
+    if (action === 'setBackendUrl') {
+      const clean = normalizeBackendUrl(payload)
+      if (!clean) throw new Error('Backend ka pata sahi nahi laga — https wala poora pata likho, http sirf localhost par chalega. Kuch badla nahi hai.')
+      await configStorage.set({ backendUrl: clean })
+      return { url: clean }
+    }
     if (action === 'backend') {
       const data = payload as Parameters<ElectronAPI['requestBackend']>[0]
       const requested = new URL(data.url)
-      if (!['http://localhost:8000', 'http://127.0.0.1:8000'].includes(requested.origin) || requested.username || requested.password || !requested.pathname.startsWith('/v1/') ||
+      const configured = await backendUrl()
+      // Panel configured pata bhejta hai; purana panel localhost
+      // bhejta tha — dono maane jate hain, asal baat configured
+      // backend se hi hoti hai. Bahari anjaan origin kabhi nahi.
+      const allowedOrigins = [configured, 'http://localhost:8000', 'http://127.0.0.1:8000']
+      if (!allowedOrigins.includes(requested.origin) || requested.username || requested.password || !requested.pathname.startsWith('/v1/') ||
           !['GET', 'POST', 'PATCH', 'DELETE'].includes(data.method) || data.body !== undefined && (typeof data.body !== 'string' || new TextEncoder().encode(data.body).length > 262144)) throw new Error('Backend wali baat sahi nahi lagi.')
       const token = (await api.storage.session.get('authToken')).authToken
       const headers: Record<string, string> = { Accept: 'application/json' }
@@ -395,7 +468,7 @@ export function createExtensionController(api: typeof chrome) {
         if (key.toLowerCase() === 'x-shopping-cloud-opt-in' && value === 'true') headers['x-shopping-cloud-opt-in'] = value
         if (key.toLowerCase() === 'authorization' && token) headers.Authorization = `Bearer ${token}`
       }
-      const response = await fetch('http://127.0.0.1:8000' + requested.pathname + requested.search, { method: data.method, headers, body: data.body, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(120000) })
+      const response = await fetch(configured + requested.pathname + requested.search, { method: data.method, headers, body: data.body, credentials: 'omit', redirect: 'error', signal: AbortSignal.timeout(120000) })
       if (response.status === 204 && data.method === 'DELETE' && requested.pathname === '/v1/auth/data') await api.storage.session.set({ analysisConsent: false })
       const reader = response.body?.getReader(), chunks: Uint8Array[] = []
       const responseLimit = data.method === 'POST' && requested.pathname === '/v1/ai/voice/synthesize' ? 1400000 : 1048576

@@ -339,7 +339,7 @@ function normalizeFormField(value: unknown): FormField | null {
     fieldId,
     label,
     help: firstText(row, ['help', 'hint', 'help_text', 'example'], 400),
-    inputType: (firstText(row, ['input_type', 'type'], 30) || 'text').toLowerCase(),
+    inputType: (firstText(row, ['field_type', 'input_type', 'type'], 30) || 'text').toLowerCase(),
     required: row.required !== false,
     options,
     sensitive,
@@ -380,7 +380,7 @@ export function normalizeFormSession(value: unknown): FormSession | null {
   const progress = asRecord(row.progress) || {}
   return {
     id,
-    template: firstText(row, ['template'], 40) || 'general',
+    template: firstText(row, ['template_id', 'template'], 40) || 'general',
     status,
     currentField: normalizeFormField(
       row.current_field ?? row.next_field ?? row.current_question ?? row.field),
@@ -395,7 +395,7 @@ export function normalizeFormSession(value: unknown): FormSession | null {
     submitReady: row.submit_ready === true || status === 'submit_ready'
       || status === 'ready_to_submit',
     submitted: row.submitted === true || status === 'submitted',
-    message: firstText(row, ['message', 'spoken_text', 'speech_text'], 800) || '',
+    message: firstText(row, ['note_hi', 'message', 'spoken_text', 'speech_text'], 800) || '',
   }
 }
 

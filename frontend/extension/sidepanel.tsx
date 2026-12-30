@@ -28,6 +28,10 @@ async function boot() {
     getNavigationContext: () => rpc('context'), conversationNavigation: (data) => { if (data.kind === 'switch') expectedSwitch = Number(data.targetTabId); return rpc('navigation', data) },
     getAuthToken: () => rpc('getToken'), setAuthToken: (token) => rpc('setToken', token), clearAuthToken: () => rpc('clearToken'),
     requestBackend: (data) => rpc('backend', data),
+    setBackendUrl: async (url) => {
+      const result = await rpc<{ url: string }>('setBackendUrl', url)
+      return { ok: true, url: result.url }
+    },
     extractPageSnapshot: (id) => rpc('capture', id), extractSearchOffers: (id) => rpc('offers', id),
     showAnalysisEvidence: (data) => rpc('highlight', data),
     pageAction: (data) => rpc('pageAction', data),

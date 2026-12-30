@@ -1,5 +1,6 @@
 import React from 'react'
 import { slotsLabel } from '../../services/brainTurn.ts'
+import { maskSecrets } from '../../utils/secretMask.ts'
 import {
   brainSourceLabel,
   fallbackReasonLabel,
@@ -72,10 +73,10 @@ export const WorkflowPanel: React.FC<WorkflowPanelProps> = ({
       {brainRoute && (
         <div className="space-y-1">
           <p>
-            <span className="text-neutral-400">Aapne kaha:</span> {brainRoute.heard}
+            <span className="text-neutral-400">Aapne kaha:</span> {maskSecrets(brainRoute.heard)}
           </p>
           <p>
-            <span className="text-neutral-400">Samjha:</span> {brainRoute.understood}
+            <span className="text-neutral-400">Samjha:</span> {maskSecrets(brainRoute.understood)}
           </p>
           <p>
             <span className="text-neutral-400">Raasta:</span> {brainRoute.route} ·{' '}

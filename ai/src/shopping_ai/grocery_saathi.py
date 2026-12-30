@@ -362,6 +362,81 @@ _HAVE_CUE = re.compile(
 _VEG_CUE = re.compile(r"\b(?:veg|shakahari|vegetarian|bina meat|bina chicken)\b")
 
 
+# Recipe me na hone wale aam allergen bhi allergy slot me aayenge:
+# "doodh se allergy hai" par pehle slot khaali reh jata tha kyunki
+# doodh kisi recipe ki samagri nahi hai. Allergy jaankari hai, sirf
+# list se hatana nahi — isliye ye alag soochi hai.
+_EXTRA_ALLERGENS: dict[str, tuple[str, ...]] = {
+    "doodh": ("doodh", "milk", "lactose"),
+    "anda": ("anda", "ande", "egg", "eggs"),
+    "machli": ("machli", "fish"),
+    "soya": ("soya", "soy", "soybean"),
+    "badam": ("badam", "almond", "almonds"),
+    "kaju": ("kaju", "cashew", "cashews"),
+    "akhrot": ("akhrot", "walnut", "walnuts"),
+    "til": ("til", "sesame"),
+    "sarso": ("sarso", "mustard"),
+    "gehun": ("gehun", "wheat", "gluten"),
+    "jhinga": ("jhinga", "prawn", "prawns", "shrimp"),
+    "moongphali": ("moongphali", "peanut", "peanuts", "groundnut"),
+}
+
+
+def _allergen_lexicon() -> dict[str, tuple[str, ...]]:
+    lexicon: dict[str, tuple[str, ...]] = {
+        key: item.aliases for key, item in _ALL_INGREDIENTS.items()
+    }
+    for key, aliases in _EXTRA_ALLERGENS.items():
+        lexicon[key] = tuple(dict.fromkeys((*lexicon.get(key, ()), *aliases)))
+    return lexicon
+
+
+def extract_allergy(message: str) -> tuple[str, ...]:
+    """Allergy wali cheezein (ingredient/allergen keys), Hindi/
+    Hinglish/English/Devanagari sab roop me.
+
+    "moongphali se allergy", "allergy hai moongphali se", "mujhe
+    peanut allergy hai", "I am allergic to peanuts", "doodh suit
+    nahi karta", "anda khane se khujli hoti hai", Devanagari
+    "मूंगफली से एलर्जी है" — sab ek hi key dete hain.
+    "koi allergy nahi hai" / "moongphali se allergy nahi hai"
+    allergy NAHI hai, wo yahan nahi aayega.
+    """
+    text = _norm(message)
+    if not text:
+        return ()
+    # Poori baat me allergy se inkaar ho aur koi pakki cheez na boli
+    # ho to kuch nahi: "koi allergy nahi hai, biryani banao".
+    hits: list[str] = []
+    for key, aliases in _allergen_lexicon().items():
+        for alias in sorted(aliases, key=len, reverse=True):
+            esc = re.escape(alias)
+            # Isi cheez se allergy ka inkaar: "moongphali se allergy
+            # nahi hai" / "no allergy to peanuts".
+            if re.search(
+                rf"(?<![a-z]){esc}(?![a-z])[^.]{{0,25}}"
+                r"\b(?:allergy|allergic)\s+(?:nahi|nahin|not)\b"
+                rf"|\bno\s+(?:allergy|allergic)\b[^.]{{0,20}}(?<![a-z]){esc}(?![a-z])"
+                rf"|\b(?:allergy|allergic)\s+(?:nahi|nahin)\b[^.]{{0,20}}"
+                rf"(?<![a-z]){esc}(?![a-z])",
+                text,
+            ):
+                continue
+            if re.search(
+                rf"(?<![a-z]){esc}(?![a-z])[^.]{{0,30}}"
+                r"\b(?:allergy|allergic|parhez)\b"
+                rf"|\b(?:allergy|allergic)\b[^.]{{0,30}}(?<![a-z]){esc}(?![a-z])"
+                rf"|(?<![a-z]){esc}(?![a-z])\s+(?:se\s+)?"
+                r"(?:suit\s+nahi|khujli|daane)\b"
+                rf"|(?<![a-z]){esc}(?![a-z])[^.]{{0,25}}"
+                r"\bkhane\s+se\s+(?:khujli|daane|allergy)\b",
+                text,
+            ):
+                hits.append(key)
+                break
+    return tuple(dict.fromkeys(hits))
+
+
 @dataclass
 class GroceryUnderstanding:
     intent: str = "grocery_recipe"
@@ -374,6 +449,7 @@ class GroceryUnderstanding:
     servings: int | None = None
     have_at_home: tuple[str, ...] = ()
     excluded: tuple[str, ...] = ()
+    allergy: tuple[str, ...] = ()
     cart_requested: bool = False
     purchase_requested: bool = False
 
@@ -491,6 +567,14 @@ def _parse_have_and_excluded(
             if not _outside_dish_name(alias):
                 continue
             esc = re.escape(alias)
+            # "moongphali se allergy nahi hai" inkaar hai, mana nahi:
+            # excluded me bhi nahi jayega.
+            if re.search(
+                rf"(?<![a-z]){esc}(?![a-z])[^.]{{0,25}}"
+                r"\b(?:allergy|allergic)\s+(?:nahi|nahin|not)\b",
+                text,
+            ):
+                break
             # Allergy / mana ke saare aam roop: "moongphali se
             # allergy", "allergy hai moongphali se", "moongphali
             # nahi chahiye", "moongphali ka parhez hai",
@@ -580,6 +664,14 @@ def understand_grocery(message: str) -> GroceryUnderstanding | None:
         recipe = _RECIPES_BY_KEY["veg_biryani"]
         notes.append("Veg bola tha, isliye veg biryani ki list banegi, chicken nahi.")
     have, excluded, partial = _parse_have_and_excluded(text, recipe)
+    # Allergy slot alag se: recipe se bahar ki cheez (doodh/anda)
+    # bhi pakdi jaye aur brain slot null na rahe. Allergy wali
+    # cheez excluded me bhi jati hai taaki list me na aaye.
+    allergy = extract_allergy(message)
+    if allergy:
+        excluded = tuple(dict.fromkeys((*excluded, *allergy)))
+        have = tuple(key for key in have if key not in set(allergy))
+        partial = {k: v for k, v in partial.items() if k not in set(allergy)}
     clarification = None
     if negated:
         understood = "Samajh gaya, recipe/list nahi banani hai. Kuch nahi karunga."
@@ -612,6 +704,8 @@ def understand_grocery(message: str) -> GroceryUnderstanding | None:
         slots["have_at_home"] = ", ".join(have)
     if excluded:
         slots["excluded_ingredients"] = ", ".join(excluded)
+    if allergy:
+        slots["allergy"] = ", ".join(allergy)
     if partial:
         slots["have_partial"] = partial
     return GroceryUnderstanding(
@@ -624,6 +718,7 @@ def understand_grocery(message: str) -> GroceryUnderstanding | None:
         servings=servings,
         have_at_home=have,
         excluded=excluded,
+        allergy=allergy,
         cart_requested=cart_requested and not negated,
         purchase_requested=bool(_PURCHASE_CUE.search(text)) and not negated,
     )

@@ -257,7 +257,12 @@ def normalize_form_fields(raw_fields) -> tuple[FormField, ...]:
             data.get("field_type") or data.get("type") or data.get("input_type") or ""
         ).casefold()
         if declared_secret in {
-            "password", "otp", "passcode", "cvv", "cvc", "secret",
+            "password",
+            "otp",
+            "passcode",
+            "cvv",
+            "cvc",
+            "secret",
         } or _SECRET_LABEL_RE.search(label):
             continue
         options = tuple(
@@ -395,10 +400,7 @@ def validate_value(field: FormField, raw: str) -> tuple[str | None, str | None]:
     if field.secret:
         # Defence in depth: state haath se bana ho tab bhi password
         # /OTP ki value kabhi accept/store nahi hogi.
-        return None, (
-            "Password/OTP main kabhi collect nahi karta. "
-            "Wo aapko khud bharna hoga."
-        )
+        return None, ("Password/OTP main kabhi collect nahi karta. Wo aapko khud bharna hoga.")
     value = " ".join(raw.strip().split())
     if not value:
         return None, "Jawab khaali hai. Kripya dobara bataiye."
@@ -619,8 +621,7 @@ def start_form(
         f"kul {len(normalized)} sawaal hain, {required_count} bharna zaroori hai. "
         "Ek-ek karke poochhunga, har jawab aapke confirm karne par hi bharunga. "
         + (
-            "Password/OTP wala field main kabhi nahi poochhunga, "
-            "wo aapko khud bharna hoga. "
+            "Password/OTP wala field main kabhi nahi poochhunga, wo aapko khud bharna hoga. "
             if _has_secret
             else ""
         )
@@ -700,9 +701,7 @@ def form_reply(state: FormState, text: str) -> FormTurn:
                     hinglish_label(field.label).casefold(),
                 }
                 for phrase in phrases:
-                    match = re.match(
-                        rf"{re.escape(phrase)}\s+(.+)$", new_value, flags=re.I
-                    )
+                    match = re.match(rf"{re.escape(phrase)}\s+(.+)$", new_value, flags=re.I)
                     if match:
                         named_target = fid
                         new_value = match.group(1).strip(" ,.")
@@ -712,8 +711,7 @@ def form_reply(state: FormState, text: str) -> FormTurn:
             name_fields = [
                 fid
                 for fid in state.order
-                if re.search(r"name|naam", state.field(fid).label, re.I)
-                and fid in state.values
+                if re.search(r"name|naam", state.field(fid).label, re.I) and fid in state.values
             ]
             target = named_target or (
                 name_fields[0]
@@ -728,20 +726,15 @@ def form_reply(state: FormState, text: str) -> FormTurn:
                         "phase": "asking",
                         "current_field_id": target,
                         "pending_value": None,
-                        "values": {
-                            k: v for k, v in state.values.items() if k != target
-                        },
-                        "confirmed": tuple(
-                            c for c in state.confirmed if c != target
-                        ),
+                        "values": {k: v for k, v in state.values.items() if k != target},
+                        "confirmed": tuple(c for c in state.confirmed if c != target),
                         "skipped": tuple(s for s in state.skipped if s != target),
                     }
                 )
                 return form_reply(reopened, new_value)
             return _summary_turn(
                 state,
-                "Samajh gaya, kuch badalna hai. "
-                "Badalne wale field ka naam boliye. ",
+                "Samajh gaya, kuch badalna hai. Badalne wale field ka naam boliye. ",
             )
         if _SUBMIT_RE.search(lowered):
             ready = state.model_copy(update={"phase": "ready_to_submit"})
@@ -779,43 +772,26 @@ def form_reply(state: FormState, text: str) -> FormTurn:
         skipped_state = state.model_copy(
             update={
                 "pending_value": None,
-                "values": {
-                    k: v for k, v in state.values.items() if k != field.field_id
-                },
-                "confirmed": tuple(
-                    c for c in state.confirmed if c != field.field_id
-                ),
-                "skipped": tuple(
-                    dict.fromkeys((*state.skipped, field.field_id))
-                ),
+                "values": {k: v for k, v in state.values.items() if k != field.field_id},
+                "confirmed": tuple(c for c in state.confirmed if c != field.field_id),
+                "skipped": tuple(dict.fromkeys((*state.skipped, field.field_id))),
             }
         )
         next_id = _next_unfilled(skipped_state)
-        note = (
-            "Password/OTP main kabhi collect nahi karta, wo aapko "
-            "khud bharna hoga. "
-        )
+        note = "Password/OTP main kabhi collect nahi karta, wo aapko khud bharna hoga. "
         if next_id is None:
             summary_state = skipped_state.model_copy(
                 update={"phase": "summary", "current_field_id": None}
             )
             return _summary_turn(summary_state, note)
-        asking = skipped_state.model_copy(
-            update={"phase": "asking", "current_field_id": next_id}
-        )
+        asking = skipped_state.model_copy(update={"phase": "asking", "current_field_id": next_id})
         return _ask_turn(asking, note)
 
     if state.phase == "confirming":
         # "haan nahi Suresh hai": haan ke baad nahi correction hai,
         # purani value ki haan nahi.
-        _correction_after_yes = bool(
-            re.match(r"^haan[, ]+(?:nahi|nahin)\b", lowered)
-        )
-        if (
-            _YES_RE.search(lowered)
-            and not _NO_RE.search(lowered)
-            and not _correction_after_yes
-        ):
+        _correction_after_yes = bool(re.match(r"^haan[, ]+(?:nahi|nahin)\b", lowered))
+        if _YES_RE.search(lowered) and not _NO_RE.search(lowered) and not _correction_after_yes:
             values = {**state.values, field.field_id: state.pending_value or ""}
             confirmed = (*state.confirmed, field.field_id)
             advanced = state.model_copy(
@@ -848,12 +824,8 @@ def form_reply(state: FormState, text: str) -> FormTurn:
             ).strip()
             # "nahi, mera naam Ramesh Chandra Kumar hai" — naam ke
             # peeche chipka "hai" value ka hissa nahi hai.
-            remainder = re.sub(
-                r"^naam\s+", "", remainder, flags=re.I
-            ).strip()
-            remainder = re.sub(
-                r"\s+(hai|hain|hoga|hogi)$", "", remainder, flags=re.I
-            ).strip()
+            remainder = re.sub(r"^naam\s+", "", remainder, flags=re.I).strip()
+            remainder = re.sub(r"\s+(hai|hain|hoga|hogi)$", "", remainder, flags=re.I).strip()
             asking = state.model_copy(update={"phase": "asking", "pending_value": None})
             if remainder and len(remainder) > 1 and not _YES_RE.search(remainder.casefold()):
                 return form_reply(asking, remainder)

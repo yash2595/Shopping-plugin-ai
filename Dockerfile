@@ -10,6 +10,7 @@ RUN npm run build
 FROM python:3.12-slim-bookworm AS builder
 ENV PIP_NO_CACHE_DIR=1
 WORKDIR /srv
+COPY constraints.txt /srv/constraints.txt
 COPY ai /srv/ai
 COPY backend /srv/backend
 # backend declares the sibling ai/ package as a path dependency, so this one
@@ -18,8 +19,10 @@ COPY backend /srv/backend
 # Local Whisper ([voice] extra) image me nahi hai: live awaaz Gemini se
 # aati hai, aur free tier ki memory me faster-whisper bojh banta hai.
 # Local STT chahiye to compose wala raasta alag se hai.
+# Versions constraints.txt se bandhe hain (CI wala hi lock) — image me
+# dependency float nahi hogi, naya release chupke se nahi ghusega.
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/python -m pip install /srv/backend
+    && /opt/venv/bin/python -m pip install -c constraints.txt /srv/backend
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \

@@ -7,6 +7,7 @@ import { planConversation, socialConversationReply, shoppingOptionUrl, safeConve
 import { VoiceConversation, createBrowserVoiceIO, createLocalVoiceIO, speechSegments, type VoiceIO, type VoiceTurnResult, type LocalVoiceApi } from '../src/services/voiceConversation.ts'
 import { retailerProfile, extractOfferCandidates, highlightObservedLink } from '../src/utils/offerExtractor.ts'
 import { isSupportedProductAddress } from '../src/utils/snapshotExtractor.ts'
+import { blockedDestination } from '../src/utils/sitePermissions.ts'
 
 const tabs = [{ id: 'a', title: 'First', url: 'https://www.google.com/' }, { id: 'b', title: 'Second', url: 'https://www.amazon.in/' }]
 
@@ -609,12 +610,12 @@ function nativeHarness() {
     async loadURL(url: string) { this.calls++; this.current = url },
     stop() { this.stopped = true }, reload() { this.calls++ },
     async executeJavaScript(code: string): Promise<unknown> { return code.includes('function highlightObservedLink') ? false : true },
-    navigationHistory: { canGoBack: () => false, canGoForward: () => false },
+    navigationHistory: { canGoBack: () => false, canGoForward: () => false, getActiveIndex: () => 0, getEntryAtIndex: () => null },
   })
-  new Function('ipcMain', 'assertTrustedUi', 'views', 'activeTabId', 'mainWindow', 'documentVersions', 'retailerProfile', 'extractOfferCandidates', 'highlightObservedLink', 'showAgentCursor', `const switchActiveTab = (id) => { activeTabId = id };\n${code}`)(
+  new Function('ipcMain', 'assertTrustedUi', 'views', 'activeTabId', 'mainWindow', 'documentVersions', 'retailerProfile', 'extractOfferCandidates', 'highlightObservedLink', 'showAgentCursor', 'blockedDestination', `const switchActiveTab = (id) => { activeTabId = id };\n${code}`)(
     { handle: (_name: string, fn: typeof handler) => { handler = fn } },
     (event: string) => { if (event !== 'trusted') throw new Error('Untrusted frame') },
-    new Map([['a', { webContents: wc }], ['b', { webContents: wc }]]), 'a', { isFocused: () => true }, new Map(), retailerProfile, extractOfferCandidates, highlightObservedLink, async () => {},
+    new Map([['a', { webContents: wc }], ['b', { webContents: wc }]]), 'a', { isFocused: () => true }, new Map(), retailerProfile, extractOfferCandidates, highlightObservedLink, async () => {}, blockedDestination,
   )
   return { call: (data: Record<string, unknown>, event = 'trusted') => handler!(event, { tabId: 'a', expectedUrl: 'https://www.google.com/', ...data }), wc }
 }

@@ -11,7 +11,7 @@ import uuid
 from datetime import date, datetime
 from typing import List, Optional
 
-from sqlalchemy import case, func, select, update
+from sqlalchemy import case, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
@@ -26,6 +26,52 @@ class CalendarRepository:
         db.add(reminder)
         db.flush()
         return reminder
+
+    def lock_reminder_create(
+        self, db: Session, user_id: uuid.UUID, fingerprint: str
+    ) -> None:
+        """Ek hi reminder ke do concurrent create ko kram me rakho.
+
+        Transaction-scoped advisory lock hai: commit/rollback par
+        khud chhoot jata hai. Iske bina dono request duplicate
+        jaanch me khaali dekhkar do row bana deti thi.
+        """
+        if db.bind is not None and db.bind.dialect.name == "postgresql":
+            db.execute(
+                text(
+                    "SELECT pg_advisory_xact_lock("
+                    "hashtextextended(:key, 0))"
+                ),
+                {"key": f"reminder:{user_id}:{fingerprint}"},
+            )
+
+    def find_recent_duplicate_reminder(
+        self,
+        db: Session,
+        *,
+        user_id: uuid.UUID,
+        title: str,
+        remind_at: datetime,
+        recurrence: str,
+        note: Optional[str],
+        since: datetime,
+    ) -> Optional[Reminder]:
+        stmt = (
+            select(Reminder)
+            .where(
+                Reminder.user_id == user_id,
+                Reminder.title == title,
+                Reminder.remind_at == remind_at,
+                Reminder.recurrence == recurrence,
+                Reminder.status == "active",
+                Reminder.created_at >= since,
+                Reminder.note.is_(None)
+                if note is None
+                else Reminder.note == note,
+            )
+            .order_by(Reminder.created_at.asc(), Reminder.id.asc())
+        )
+        return db.scalars(stmt).first()
 
     def list_reminders(
         self, db: Session, user_id: uuid.UUID, limit: int = 200

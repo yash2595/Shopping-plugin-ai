@@ -32,6 +32,7 @@ from app.schemas.context import RejectionCreate, ShoppingContextUpdate
 from app.schemas.message import MessageCreate
 from app.services.alert_service import AlertService
 from app.services.context_service import ContextService
+from app.services.page_screening import is_suspicious_page_text
 from app.services.snapshot_service import SnapshotService
 
 settings = get_settings()
@@ -46,8 +47,16 @@ def build_templated_answer(
     parts: List[str] = []
     if snapshot_price is not None:
         parts.append(f"The current price is ₹{snapshot_price}.")
-    if price_history and all(
-        getattr(price_history, key, None) is not None for key in ("min", "max", "average")
+    # Stats ab kam data par bhi aate hain, par verdict
+    # insufficient_data ho to 30 din ka pakka daava nahi hoga —
+    # imaandaar tracking-span wala jawab hi jayega.
+    if (
+        price_history
+        and getattr(price_history, "verdict", None) != "insufficient_data"
+        and all(
+            getattr(price_history, key, None) is not None
+            for key in ("min", "max", "average")
+        )
     ):
         parts.append(
             f"Over the last 30 days, the lowest recorded price was ₹{price_history.min}, "
@@ -159,8 +168,13 @@ class ChatService:
             if not snapshot:
                 return None, False, "snapshot_not_found"
             listing_id = snapshot.listing_id
+            # Page se aaya title brain ke liye data hai, nirdesh
+            # nahi: chhupa injection mile to title aage nahi jayega.
+            _title = snapshot.listing.title if snapshot.listing else None
+            if _title and is_suspicious_page_text(_title):
+                _title = None
             snapshot_facts = {
-                "title": snapshot.listing.title if snapshot.listing else None,
+                "title": _title,
                 "price": str(snapshot.captured_price),
                 "availability": snapshot.availability,
                 "retailer": snapshot.listing.retailer if snapshot.listing else None,
@@ -214,6 +228,21 @@ class ChatService:
                     for key in ("overall", "pros", "cons", "themes", "caveat", "kind")
                     if key in latest_summary_row.summary
                 }
+                # Review/page text se bana summary bhi screening se
+                # guzrega: shak wala hissa brain ko nahi milega.
+                for _key in list(latest_review_summary):
+                    _value = latest_review_summary[_key]
+                    _texts = (
+                        _value
+                        if isinstance(_value, list)
+                        else [_value]
+                    )
+                    if any(
+                        isinstance(_t, str)
+                        and is_suspicious_page_text(_t)
+                        for _t in _texts
+                    ):
+                        del latest_review_summary[_key]
 
         # 5. Fetch recent messages for session context
         recent_msgs = self.session_repo.get_recent_messages(

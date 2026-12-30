@@ -118,11 +118,16 @@ def build_buyer_guide(need: dict, offers: list[dict], feedback: dict | None = No
             reasons.append(str(offer["trust_note"]))
         if offer.get("price_note"):
             reasons.append(str(offer["price_note"]))
-        picks.append({
-            "title": title, "price": price, "rating": rating,
-            "source_url": offer.get("source_url"),
-            "reasons": reasons, "_score": score,
-        })
+        picks.append(
+            {
+                "title": title,
+                "price": price,
+                "rating": rating,
+                "source_url": offer.get("source_url"),
+                "reasons": reasons,
+                "_score": score,
+            }
+        )
     # Budget hai to budget ke andar wala hamesha pehle: rating ke
     # dum par budget se bahar wala top pick nahi banega. Bahar wala
     # all_options me wajah ke saath rehta hai, chhupta nahi.
@@ -142,8 +147,8 @@ def build_buyer_guide(need: dict, offers: list[dict], feedback: dict | None = No
         "tradeoffs": (
             "Sasta wala budget bachata hai, zyada rating wala bharosa "
             "deta hai — dono wajah upar likhi hai, faisla tumhara."
-            if len(picks) > 1 else
-            "Tulna ke liye kam se kam do saboot wale option chahiye."
+            if len(picks) > 1
+            else "Tulna ke liye kam se kam do saboot wale option chahiye."
         ),
         "honest_note": (
             "Keemat/rating page saboot se hai; kharidne se pehle dukaan "

@@ -194,8 +194,7 @@ _PERCENT_RE = re.compile(
     r"(up\s*to\s*)?(\d+(?:\.\d+)?)\s*%\s*(off|discount|chhoot|cashback)?", re.I
 )
 _CAP_RE = re.compile(
-    r"(?:max(?:imum)?\s*(?:discount\s*)?(?:of\s*)?|capped\s*at\s*|up\s*to\s*)"
-    + _RUPEE_BARE,
+    r"(?:max(?:imum)?\s*(?:discount\s*)?(?:of\s*)?|capped\s*at\s*|up\s*to\s*)" + _RUPEE_BARE,
     re.I,
 )
 _MIN_RE = re.compile(
@@ -209,8 +208,11 @@ _MIN_RE = re.compile(
 )
 _AMOUNT_RE = re.compile(
     r"(?:flat\s*)?" + _RUPEE + r"\s*(off|discount|cashback|chhoot)?"
-    r"|(?:save|get|flat)\s*" + _RUPEE_BARE
-    + r"|" + _RUPEE_BARE + r"\s+(off|discount|cashback|chhoot)\b",
+    r"|(?:save|get|flat)\s*"
+    + _RUPEE_BARE
+    + r"|"
+    + _RUPEE_BARE
+    + r"\s+(off|discount|cashback|chhoot)\b",
     re.I,
 )
 _EXPIRY_TEXT_RE = re.compile(
@@ -263,8 +265,7 @@ _TERM_HINTS: tuple[tuple[re.Pattern, str], ...] = (
     ),
     (
         re.compile(r"(delivery|shipping)\s*charge", re.I),
-        "Delivery charge alag lagega — wo is hisaab me joda nahi hai, "
-        "kul bill usse zyada hoga.",
+        "Delivery charge alag lagega — wo is hisaab me joda nahi hai, kul bill usse zyada hoga.",
     ),
 )
 
@@ -393,9 +394,7 @@ def _evaluate(raw, cart: Decimal | None, today: date) -> CouponEvaluation:
     # cashback bana dena galat tha.
     _amount_evidence = str(from_text.get("amount_evidence") or "").lower()
     _percent_evidence = str(from_text.get("percent_evidence") or "").lower()
-    _has_discount_word = bool(
-        re.search(r"\b(off|discount|chhoot)\b", combined, re.I)
-    )
+    _has_discount_word = bool(re.search(r"\b(off|discount|chhoot)\b", combined, re.I))
     amount_is_cashback = bool(
         amount is not None
         and (
@@ -639,20 +638,14 @@ def _evaluate(raw, cart: Decimal | None, today: date) -> CouponEvaluation:
     cashback: Decimal | None = None
     cap_applied = False
     candidates: list[Decimal] = []
-    if (
-        percent is not None and 0 < percent <= 100 and cart is not None
-        and not percent_is_cashback
-    ):
+    if percent is not None and 0 < percent <= 100 and cart is not None and not percent_is_cashback:
         candidates.append(_q(cart * percent / Decimal(100)))
     if amount is not None and amount > 0 and not amount_is_cashback:
         candidates.append(_q(amount))
     # Cashback alag rakam hai, bill abhi kam nahi hota.
     if amount_is_cashback and amount is not None and amount > 0:
         cashback = _q(amount)
-    elif (
-        percent_is_cashback and percent is not None
-        and 0 < percent <= 100 and cart is not None
-    ):
+    elif percent_is_cashback and percent is not None and 0 < percent <= 100 and cart is not None:
         cashback = _q(cart * percent / Decimal(100))
         if cap is not None and cap > 0 and cashback > cap:
             cashback = _q(cap)

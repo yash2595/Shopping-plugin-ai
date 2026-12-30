@@ -66,9 +66,7 @@ def test_hotel_missing_date_clarification():
 
 
 def test_complete_flight_travellers_budget():
-    result = understand_travel(
-        "2 log kal subah Mumbai se Pune flight 8000 tak", now=NOW
-    )
+    result = understand_travel("2 log kal subah Mumbai se Pune flight 8000 tak", now=NOW)
     assert result.complete is True
     assert result.slots == {
         "travel_mode": "flight",
@@ -81,15 +79,11 @@ def test_complete_flight_travellers_budget():
 
 
 def test_complete_hotel_and_nights_from_dates():
-    result = understand_travel(
-        "Jaipur me kal se 2 raat hotel chahiye 3000 ke andar", now=NOW
-    )
+    result = understand_travel("Jaipur me kal se 2 raat hotel chahiye 3000 ke andar", now=NOW)
     assert result.complete is True
     assert result.slots["destination"] == "Jaipur"
     assert result.slots["nights"] == 2
-    derived = understand_travel(
-        "Jaipur me hotel kal se wapas 28 december", now=NOW
-    )
+    derived = understand_travel("Jaipur me hotel kal se wapas 28 december", now=NOW)
     assert derived.complete is True
     assert derived.slots["return_date"] == "2026-12-28"
     assert derived.slots["nights"] == 2
@@ -105,9 +99,7 @@ def test_negation_no_action():
 
 
 def test_budget_wali_nahi_negation_nahi():
-    result = understand_travel(
-        "5000 se zyada nahi, Delhi se Jaipur kal flight dikhao", now=NOW
-    )
+    result = understand_travel("5000 se zyada nahi, Delhi se Jaipur kal flight dikhao", now=NOW)
     assert result.negated is False
     assert result.complete is True
     assert result.slots["budget_inr"] == Decimal("5000")
@@ -130,15 +122,11 @@ def test_corrections_mode_origin_date_travellers_budget():
     assert day.correction is True
     assert day.slots["travel_date"] == "2026-12-27"
 
-    people = understand_travel(
-        "2 log nahi 3 log Delhi se Jaipur kal train", now=NOW
-    )
+    people = understand_travel("2 log nahi 3 log Delhi se Jaipur kal train", now=NOW)
     assert people.correction is True
     assert people.slots["travellers"] == 3
 
-    budget = understand_travel(
-        "5000 nahi 8000 tak Delhi se Goa kal flight", now=NOW
-    )
+    budget = understand_travel("5000 nahi 8000 tak Delhi se Goa kal flight", now=NOW)
     assert budget.correction is True
     assert budget.slots["budget_inr"] == Decimal("8000")
 
@@ -171,23 +159,17 @@ def test_same_city_invalid_and_past_date_clarification():
 
 
 def test_return_date_and_nights_mismatch():
-    result = understand_travel(
-        "Delhi se Jaipur kal train, wapas 28 december", now=NOW
-    )
+    result = understand_travel("Delhi se Jaipur kal train, wapas 28 december", now=NOW)
     assert result.complete is True
     assert result.slots["return_date"] == "2026-12-28"
 
-    mismatch = understand_travel(
-        "Jaipur hotel kal 2 din wapas 29 december", now=NOW
-    )
+    mismatch = understand_travel("Jaipur hotel kal 2 din wapas 29 december", now=NOW)
     assert mismatch.complete is False
     assert "Kaunsa sahi hai" in mismatch.clarification
 
 
 def test_budget_hazar_and_weekday_and_multicity():
-    result = understand_travel(
-        "5 hazar ke andar Delhi se Goa flight parso", now=NOW
-    )
+    result = understand_travel("5 hazar ke andar Delhi se Goa flight parso", now=NOW)
     assert result.complete is True
     assert result.slots["budget_inr"] == Decimal("5000")
     assert result.slots["travel_date"] == "2026-12-27"
@@ -348,9 +330,7 @@ def test_compare_honest_limits_and_empty():
 
 
 def test_brain_rules_complete_proposal_requires_confirmation():
-    intent = asyncio.run(
-        rules_classify("Delhi se Jaipur kal train dikhao", now=NOW)
-    )
+    intent = asyncio.run(rules_classify("Delhi se Jaipur kal train dikhao", now=NOW))
     assert intent.skill == "travel"
     assert intent.intent == "travel_search"
     assert intent.dangerous_action == "create_travel_plan"
@@ -379,9 +359,7 @@ def test_brain_rules_incomplete_and_negated_no_dangerous():
 
 def test_brain_emergency_first_and_deterministic_route():
     brain = BrainInterpreter(None)
-    emergency = asyncio.run(
-        brain.understand("seene me dard hai, Delhi se Jaipur kal train dikhao")
-    )
+    emergency = asyncio.run(brain.understand("seene me dard hai, Delhi se Jaipur kal train dikhao"))
     assert emergency.intent.intent == "emergency"
     assert emergency.source == "emergency_rules"
 
@@ -408,9 +386,7 @@ def test_brain_slots_validation_and_planner_and_prompt():
         requires_confirmation=True,
     )
     assert partial.negated is True
-    intent = asyncio.run(
-        rules_classify("Delhi se Jaipur kal train dikhao", now=NOW)
-    )
+    intent = asyncio.run(rules_classify("Delhi se Jaipur kal train dikhao", now=NOW))
     plan = BoundedPlanner().plan_for(intent, goal="yatra")
     titles = [step.title for step in plan.steps]
     assert any("Yatra plan" in title for title in titles)
@@ -419,9 +395,7 @@ def test_brain_slots_validation_and_planner_and_prompt():
 
 
 def test_basic_interpreter_travel_meaning():
-    meaning = asyncio.run(
-        BasicInterpreter().interpret("Delhi se Jaipur kal train dikhao", None)
-    )
+    meaning = asyncio.run(BasicInterpreter().interpret("Delhi se Jaipur kal train dikhao", None))
     assert meaning.intent == "travel"
     negated = asyncio.run(BasicInterpreter().interpret("train mat dikhao", None))
     assert negated.intent != "travel"
@@ -429,7 +403,9 @@ def test_basic_interpreter_travel_meaning():
 
 def test_option_to_dict():
     option = TravelOption(
-        name="Express", mode="train", price_inr=Decimal("500"),
+        name="Express",
+        mode="train",
+        price_inr=Decimal("500"),
         source_text="Express ₹500",
     )
     assert option.to_dict()["price_inr"] == "500"

@@ -43,7 +43,11 @@ import {
 } from '../types/unique.ts'
 import { validateCouponRequest, validateReviews } from '../utils/uniqueSaarthi.ts'
 import { normalizeGroceryPlan, type GroceryPlan } from '../utils/groceryList.ts'
-import { BUYER_FEEDBACK_ROUTE, buyerFeedbackCorrection, buyerFeedbackFromRecords, type BuyerGuideFeedback } from '../utils/buyerGuide.ts'
+import {
+  BUYER_FEEDBACK_ROUTE, buyerFeedbackCorrection, buyerFeedbackFromRecords,
+  buyerGuideRequestPayload, normalizeServerBuyerGuide,
+  type BuyerGuide, type BuyerGuideFeedback, type BuyerGuideNeed, type BuyerGuideOffer,
+} from '../utils/buyerGuide.ts'
 import {
   isBillRecurrence, isReminderRecurrence, isValidDueDate,
   normalizeBill, normalizeBillList, normalizeReminder, normalizeReminderList,
@@ -69,6 +73,14 @@ import {
   type SitePermissionRead,
 } from '../types/parity.ts'
 import { normalizeSiteHost } from '../utils/sitePermissions.ts'
+import {
+  normalizeBackendUrl, resolveBackendUrl, storedBackendUrl,
+} from '../utils/backendConfig.ts'
+import {
+  normalizeNotification, normalizeNotificationList,
+  normalizePriceAlertList,
+  type NotificationRead, type PriceAlertRow,
+} from '../types/notifications.ts'
 
 export interface RegisterResponse {
   access_token: string
@@ -255,23 +267,33 @@ export const desktopFetch: typeof fetch = async (input, init) => {
 }
 
 function defaultBaseUrl(): string {
-  // Live web par UI aur API ek hi origin se aate hain; extension/Electron
-  // aur local dev me backend localhost par rehta hai.
-  if (typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)
-      && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
-    return window.location.origin
-  }
-  return 'http://localhost:8000'
+  // User ka set kiya pata pehle; live web par same origin; local dev
+  // par localhost; extension/packaged me live backend default —
+  // pehle extension sirf localhost se bandha tha.
+  const location = typeof window !== 'undefined' ? window.location : null
+  return resolveBackendUrl(storedBackendUrl(), location)
 }
 
 export class ShoppingApiClient {
-  public readonly baseUrl: string
+  public baseUrl: string
   private readonly fetchFn: typeof fetch
   private readonly tokenProvider: TokenProvider
   private readonly allowAnonymousRegistration: boolean
   private cloudFallbackConsent = false
 
   setCloudFallbackConsent(allowed: boolean) { this.cloudFallbackConsent = allowed === true }
+
+  /** Panel se backend pata badlo — galat pata yahin rukta hai,
+   *  purana pata chupke se nahi chal jata. */
+  setBaseUrl(raw: string): string {
+    const clean = normalizeBackendUrl(raw)
+    if (!clean) {
+      throw new ApiError(
+        'Backend ka pata sahi nahi laga. Poora pata likho, jaise https://vaani-ai-tddf.onrender.com — http sirf localhost par chalega. Kuch badla nahi hai.', 422)
+    }
+    this.baseUrl = clean
+    return clean
+  }
 
   constructor(config: ApiClientConfig = {}) {
     this.baseUrl = (config.baseUrl || defaultBaseUrl()).replace(/\/+$/, '')
@@ -1150,6 +1172,22 @@ export class ShoppingApiClient {
     return run
   }
 
+  /**
+   * POST /v1/shortcuts/run-by-phrase — boli hui line se seedha
+   * backend par shortcut chalao. Pehle UI sirf apni list me match
+   * karke id se chalata tha; list taaza na ho to bol gum ho jati
+   * thi. Ab phrase backend resolve karta hai; na mile to imaandaar
+   * galti wapas aati hai, nakli chalana kabhi nahi.
+   */
+  async runShortcutByPhrase(phrase: string): Promise<ShortcutRunRead> {
+    const clean = this.parityText(phrase, 'Bolne wali line', 500)
+    const value = await this.privacyJson<unknown>(
+      '/v1/shortcuts/run-by-phrase', 'POST', { phrase: clean })
+    const run = normalizeShortcutRun(value)
+    if (!run) throw new ApiError('Kaam chalane ka jawab samajh nahi aaya.', 502)
+    return run
+  }
+
   /** POST /v1/shortcuts/{id}/delete — sirf pakki haan par. */
   async deleteShortcut(id: string, confirmed: boolean): Promise<void> {
     const cleanId = this.parityId(id, 'Save kiya kaam')
@@ -1221,6 +1259,49 @@ export class ShoppingApiClient {
     const row = normalizeScheduledTask(value)
     if (!row) throw new ApiError('Band karne ka jawab samajh nahi aaya.', 502)
     return row
+  }
+
+  // ---- Notifications + price alerts ----
+  //
+  // Due reminder/bill aur daam girne ki khabar backend par banti
+  // thi par UI kahin maangta hi nahi tha — khabar screen tak
+  // pahunchti hi nahi thi. Ab panel pending notifications aur
+  // alerts dono laata hai. Privacy wala niyam: sirf maujooda
+  // token, naya anonymous account kabhi nahi.
+
+  /** GET /v1/notifications?status=pending — due khabar. */
+  async listNotifications(
+    status: 'pending' | 'delivered' | 'dismissed' = 'pending',
+  ): Promise<NotificationRead[]> {
+    if (!['pending', 'delivered', 'dismissed'].includes(status)) {
+      throw new ApiError('Khabar ki kism sahi nahi hai.', 422)
+    }
+    const rows = normalizeNotificationList(
+      await this.privacyJson(`/v1/notifications?status=${status}`, 'GET'))
+    if (!rows) throw new ApiError('Khabar ki list samajh nahi aayi — nakli list nahi dikhayi hai.', 502)
+    return rows
+  }
+
+  /** POST /v1/notifications/{id}/ack — dekh liya, pending se hatao. */
+  async ackNotification(id: string): Promise<NotificationRead> {
+    const cleanId = this.parityId(id, 'Khabar')
+    const row = normalizeNotification(await this.privacyJson(
+      `/v1/notifications/${encodeURIComponent(cleanId)}/ack`, 'POST'))
+    if (!row) throw new ApiError('Khabar band karne ka jawab samajh nahi aaya.', 502)
+    return row
+  }
+
+  /** GET /v1/alerts — daam wale alert, triggered samet. */
+  async listPriceAlerts(
+    status?: 'active' | 'triggered' | 'cancelled',
+  ): Promise<PriceAlertRow[]> {
+    if (status && !['active', 'triggered', 'cancelled'].includes(status)) {
+      throw new ApiError('Alert ki kism sahi nahi hai.', 422)
+    }
+    const path = status ? `/v1/alerts?status=${status}` : '/v1/alerts'
+    const rows = normalizePriceAlertList(await this.privacyJson(path, 'GET'))
+    if (!rows) throw new ApiError('Daam alert ki list samajh nahi aayi — nakli list nahi dikhayi hai.', 502)
+    return rows
   }
 
   // ---- Integrations: email bhejna + appointment booking ----
@@ -1420,6 +1501,33 @@ export class ShoppingApiClient {
   }
 
   /**
+   * POST /v1/buyer-guide — asli server guide (auth Bearer).
+   * Need + page saboot wale offers + pasand jati hai; top picks,
+   * trade-off, imaandaar note aur screened_out wapas aata hai.
+   * Pehchan ka raasta buyer feedback wala hi hai (runtimeJson ->
+   * bootstrapAuth; anonymous band ho to AuthError). Server na mile
+   * ya jawab samajh na aaye to error — caller label ke saath local
+   * fallback dikhayega, nakli server guide kabhi nahi banegi.
+   */
+  async fetchBuyerGuide(
+    need: BuyerGuideNeed,
+    offers: BuyerGuideOffer[],
+    feedback: BuyerGuideFeedback = { notInterested: [], moreLikeThis: [] },
+    skippedWithoutEvidence = 0,
+  ): Promise<BuyerGuide> {
+    const payload = buyerGuideRequestPayload(need, offers, feedback)
+    const guide = normalizeServerBuyerGuide(
+      await this.runtimeJson<unknown>('/v1/buyer-guide', 'POST', payload),
+      offers,
+      skippedWithoutEvidence,
+    )
+    if (!guide) {
+      throw new ApiError('Buyer guide ka jawab samajh nahi aaya — nakli guide nahi dikhayi hai. Dobara try karo.', 502)
+    }
+    return guide
+  }
+
+  /**
    * POST /v1/unique/coupon-analysis — asal bachat hisaab saboot ke
    * saath. Ye sirf hisaab hai: coupon apply, kharidna ya payment
    * yahan kabhi nahi hota; apply prastaav confirmation gate tak hi hai.
@@ -1485,38 +1593,51 @@ export class ShoppingApiClient {
     return result
   }
 
-  /** POST /v1/form-saathi/sessions — template se naya form shuru. */
+  /** POST /v1/form-saathi/sessions {template_id} — template se naya
+   *  form shuru. Backend field ka naam template_id hai; pehle UI
+   *  {template} bhejta tha aur har baar 422 aata tha. */
   async startFormSession(template: FormTemplate): Promise<FormSession> {
     if (!['college', 'sarkari', 'general'].includes(template)) {
       throw new ApiError('Form ki kism chuno — college, sarkari ya aam. Kuch shuru nahi hua.', 422)
     }
     const result = normalizeFormSession(
-      await this.uniqueJson('/v1/form-saathi/sessions', 'POST', { template }))
+      await this.uniqueJson('/v1/form-saathi/sessions', 'POST', { template_id: template }))
     if (!result) throw new ApiError('Form shuru karne ka jawab samajh nahi aaya. Dobara try karo.', 502)
     return result
   }
 
   /**
-   * POST /v1/form-saathi/sessions {template:'page', fields, source_url} —
-   * page se padhe asal fields backend ko bhejkar generic session. Sirf
-   * structure jata hai, bhari hui value nahi. Backend ye roop na maane to
-   * imaandaar galti — panel page-chakkar local chalata hai aur saaf kehta
-   * hai backend session nahi bana.
+   * POST /v1/form-saathi/sessions {fields, source_url} — page se
+   * padhe asal fields backend ko bhejkar generic session. Backend
+   * field_type/help_text maangta hai aur template_id ke saath
+   * fields nahi chalta; pehle UI {template:'page', input_type}
+   * bhejta tha, isliye page-form session bhi 422 par girta tha.
+   * Sirf structure jata hai, bhari hui value nahi.
    */
   async startPageFormSession(fields: PageFormFieldPayload[], sourceUrl: string): Promise<FormSession> {
     if (!fields.length || fields.length > 40) {
       throw new ApiError('Page par form ke fields nahi mile. Kuch bheja nahi gaya.', 422)
     }
+    const fieldType = (raw: string): string => {
+      const kind = (raw || '').toLowerCase()
+      if (kind === 'tel' || kind === 'phone' || kind === 'mobile') return 'phone'
+      if (kind === 'radio' || kind === 'select') return 'select'
+      if (['text', 'email', 'date', 'number', 'textarea', 'checkbox',
+        'pincode', 'aadhaar'].includes(kind)) return kind
+      return 'text'
+    }
     const payload = {
-      template: 'page',
       source_url: sourceUrl.slice(0, 2000),
       fields: fields.map((field) => ({
-        field_id: field.field_id.slice(0, 100),
-        label: field.label.slice(0, 300),
-        input_type: field.input_type.slice(0, 30),
+        // Backend field_id ka roop bandha hai (chhota akshar se
+        // shuru); page wala key waisa na ho to backend khud banayega.
+        ...(/^[a-z][a-z0-9_]{0,63}$/.test(field.field_id)
+          ? { field_id: field.field_id } : {}),
+        label: field.label.slice(0, 120),
+        field_type: fieldType(field.input_type),
         required: field.required === true,
-        options: field.options.slice(0, 30).map((option) => option.slice(0, 160)),
-        ...(field.help ? { help: field.help.slice(0, 400) } : {}),
+        options: field.options.slice(0, 20).map((option) => option.slice(0, 160)),
+        ...(field.help ? { help_text: field.help.slice(0, 300) } : {}),
       })),
     }
     const result = normalizeFormSession(

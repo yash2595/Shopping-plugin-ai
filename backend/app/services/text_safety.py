@@ -56,5 +56,25 @@ def mask_pii(text: str) -> tuple[str, list[str]]:
     return masked, found
 
 
+def mask_secrets(text: str) -> tuple[str, list[str]]:
+    """Sirf credential secret mask karo (password/OTP/CVV/PIN/token).
+
+    Email draft / heard-goal jaisi jagah ke liye hai jahan recipient
+    email ya phone kaam ki cheez hai aur mask karne se kaam tootega,
+    par bola gaya password/OTP plain DB me kabhi nahi padna chahiye.
+    Card number bhi secret hai, woh bhi chhupta hai.
+    """
+    if not text:
+        return text, []
+    masked, found = text, []
+    for kind, pattern, replacement in _PATTERNS:
+        if kind not in ("credential", "card"):
+            continue
+        masked, count = pattern.subn(replacement, masked)
+        if count:
+            found.append(kind)
+    return masked, found
+
+
 def contains_pii(text: str) -> bool:
     return bool(mask_pii(text)[1])

@@ -220,16 +220,17 @@ def test_dangerous_proposal_restored_when_model_omits_it(
 
 def test_dangerous_proposal_never_restored_when_negated_or_conditional():
     negated = _model_intent(
-        skill="email", intent="email_send", negated=True,
+        skill="email",
+        intent="email_send",
+        negated=True,
         slots=BrainSlots(recipient="sir"),
     )
-    result = run(
-        BrainInterpreter(_FakeProvider(negated)).understand("mail bhejna mat sir ko")
-    )
+    result = run(BrainInterpreter(_FakeProvider(negated)).understand("mail bhejna mat sir ko"))
     assert result.intent.dangerous_action is None
 
     conditional = _model_intent(
-        skill="reminder", intent="reminder_create",
+        skill="reminder",
+        intent="reminder_create",
         conditions=("baarish na ho to",),
     )
     result = run(
@@ -245,14 +246,14 @@ def test_complete_travel_plan_proposal_restored_incomplete_not():
         skill="travel",
         intent="travel_search",
         slots=BrainSlots(
-            travel_mode="flight", origin="Delhi", destination="Mumbai",
+            travel_mode="flight",
+            origin="Delhi",
+            destination="Mumbai",
             travel_date="2026-12-30",
         ),
     )
     result = run(
-        BrainInterpreter(_FakeProvider(complete)).understand(
-            "Delhi se Mumbai flight parso chahiye"
-        )
+        BrainInterpreter(_FakeProvider(complete)).understand("Delhi se Mumbai flight parso chahiye")
     )
     assert result.intent.dangerous_action == "create_travel_plan"
     assert result.intent.requires_confirmation is True
@@ -261,8 +262,10 @@ def test_complete_travel_plan_proposal_restored_incomplete_not():
         skill="travel",
         intent="travel_search",
         slots=BrainSlots(
-            travel_mode="hotel", destination="Jaipur",
-            travel_date="2026-12-29", nights=2,
+            travel_mode="hotel",
+            destination="Jaipur",
+            travel_date="2026-12-29",
+            nights=2,
         ),
     )
     result = run(
@@ -278,9 +281,7 @@ def test_complete_travel_plan_proposal_restored_incomplete_not():
         slots=BrainSlots(travel_mode="train"),
         clarification_question="Kahan jana hai?",
     )
-    result = run(
-        BrainInterpreter(_FakeProvider(incomplete)).understand("train dekh do")
-    )
+    result = run(BrainInterpreter(_FakeProvider(incomplete)).understand("train dekh do"))
     assert result.intent.dangerous_action is None
 
 
@@ -308,9 +309,7 @@ def test_recipient_not_lost(message, skill, intent_name, recipient):
 
 def test_recipient_not_invented_when_unsaid():
     fake = _model_intent(skill="email", intent="email_send")
-    result = run(
-        BrainInterpreter(_FakeProvider(fake)).understand("mail bhejna hai kisi ko")
-    )
+    result = run(BrainInterpreter(_FakeProvider(fake)).understand("mail bhejna hai kisi ko"))
     assert result.intent.slots.recipient is None
     assert result.intent.dangerous_action == "send_email"
     assert result.intent.clarification_question is not None

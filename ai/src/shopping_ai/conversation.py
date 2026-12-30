@@ -807,8 +807,9 @@ class Conversation:
             # wo explicit confirmation ke baad ka proposal hai, imaandaar stub.
             texts = {
                 "emergency": (
-                    "This sounds like an emergency. Call 112 now.",
-                    "Ye emergency lag rahi hai. Abhi turant 112 par call karo.",
+                    "This sounds like an emergency. Call 112 now, or 108 for an ambulance.",
+                    "Ye emergency lag rahi hai. Abhi turant 112 par call karo, "
+                    "ambulance ke liye 108 par call karo.",
                 ),
                 "email": (
                     "Understood, this is an email task. Tell me who it is for and "

@@ -23,7 +23,7 @@ export interface ShortcutSchedulePanelProps {
    *  diye jate hain — boli hui line wahi kaam chalati hai. */
   onShortcutsChanged?: (rows: ShortcutRead[]) => void
   client?: Pick<ShoppingApiClient,
-    'listShortcuts' | 'createShortcut' | 'runShortcut' | 'deleteShortcut'
+    'listShortcuts' | 'createShortcut' | 'runShortcut' | 'runShortcutByPhrase' | 'deleteShortcut'
     | 'listScheduledTasks' | 'createScheduledTask'
     | 'setScheduledTaskStatus' | 'cancelScheduledTask'>
 }
@@ -57,6 +57,7 @@ export const ShortcutSchedulePanel: React.FC<ShortcutSchedulePanelProps> = ({
   const [shortcutPhrase, setShortcutPhrase] = useState('')
   const [shortcutGoal, setShortcutGoal] = useState('')
   const [shortcutSkill, setShortcutSkill] = useState<ParitySkill>('general')
+  const [runPhrase, setRunPhrase] = useState('')
 
   const [taskTitle, setTaskTitle] = useState('')
   const [taskGoal, setTaskGoal] = useState('')
@@ -157,6 +158,38 @@ export const ShortcutSchedulePanel: React.FC<ShortcutSchedulePanelProps> = ({
         : run.message)
     } catch (error) {
       fail(error, 'Kaam chala nahi.')
+    } finally {
+      if (mounted.current) setBusy(false)
+    }
+  }
+
+  // Bol kar chalao: phrase backend resolve karta hai
+  // (POST /v1/shortcuts/run-by-phrase). Na mile to backend ki
+  // imaandaar galti yahin dikhti hai — nakli chalana kabhi nahi.
+  const runByPhrase = async () => {
+    const phrase = runPhrase.trim()
+    if (!phrase) {
+      setStatus('Pehle wo line likho jo bolne par kaam chalta hai.')
+      return
+    }
+    say('doing', `"${phrase}" bol kar save kiya kaam chala rahi hoon…`)
+    setBusy(true)
+    try {
+      const run = await client.runShortcutByPhrase(phrase)
+      if (!mounted.current) return
+      setShortcuts((current) => current.map((item) => item.id === run.shortcut_id
+        ? { ...item, run_count: item.run_count + 1 } : item))
+      const runDone = ['done', 'completed'].includes(run.workflow_status)
+      say(run.needs_confirmation ? 'needs_input' : runDone ? 'verified' : 'doing',
+        run.needs_confirmation
+          ? `"${run.shortcut_name}" khatarnak kadam par ruka hai — pakki haan chahiye.`
+          : runDone
+            ? `"${run.shortcut_name}" chal gaya — ${run.message}`
+            : `"${run.shortcut_name}" shuru ho gaya hai, poora hona baaki hai — ${run.message}`)
+      setStatus(run.message)
+      setRunPhrase('')
+    } catch (error) {
+      fail(error, 'Ye bol kisi save kiye kaam se nahi mili — kuch chala nahi hai.')
     } finally {
       if (mounted.current) setBusy(false)
     }
@@ -305,6 +338,22 @@ export const ShortcutSchedulePanel: React.FC<ShortcutSchedulePanelProps> = ({
               className="min-h-11 rounded-lg bg-emerald-800 px-3 py-2 text-xs text-white disabled:opacity-40">
               Kaam save karo
             </button>
+            <div className="space-y-1 rounded-lg bg-neutral-950 p-2">
+              <label className="block">
+                Bol kar chalao
+                <input aria-label="Bol kar chalane wali line" value={runPhrase}
+                  onChange={(event) => setRunPhrase(event.target.value)}
+                  placeholder="jaise mera subah wala kaam chalao" className={inputClass} />
+              </label>
+              <button type="button" disabled={busy} onClick={() => void runByPhrase()}
+                className="min-h-11 rounded-lg bg-cyan-800 px-3 py-2 text-xs text-white disabled:opacity-40">
+                Bol kar chalao
+              </button>
+              <p className="text-neutral-400">
+                Line server par milti hai; na mile to saaf galti dikhegi,
+                kuch chalega nahi.
+              </p>
+            </div>
             {shortcuts.length === 0
               ? <p className="text-neutral-400">Abhi koi kaam save nahi hai.</p>
               : (

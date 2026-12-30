@@ -124,9 +124,7 @@ def test_market_review_paraphrase_families():
 
 
 def test_form_submit_partial_negation():
-    intent = run(
-        rules_classify("form submit mat karna, sirf bharne me madad karo passport wala")
-    )
+    intent = run(rules_classify("form submit mat karna, sirf bharne me madad karo passport wala"))
     assert intent.intent == "form_help"
     assert intent.negated is True
     assert intent.dangerous_action is None

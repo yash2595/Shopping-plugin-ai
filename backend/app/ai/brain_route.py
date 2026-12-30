@@ -728,7 +728,10 @@ class ModelBrainRouter:
         return result
 
     def _emergency_result(self, message: str, active_flow: Optional[str]) -> dict:
-        understood = "Ye emergency lagti hai. Turant 112 par call karo."
+        understood = (
+            "Ye emergency lagti hai. Turant 112 par call karo; "
+            "ambulance ke liye 108 par bhi call kar sakte ho."
+        )
         reason = "Emergency ke shabd mile, isliye sabse pehle emergency route."
         if active_flow and active_flow != "emergency":
             reason += f" Chal raha {active_flow} flow rok diya gaya hai."
@@ -759,7 +762,7 @@ class ModelBrainRouter:
                 "heard": message,
                 "understood": understood,
                 "doing": "Baaki flow rok kar emergency madad ki jaankari de raha hoon.",
-                "done": "112 par call karne ko kaha.",
+                "done": "112 (aur ambulance ke liye 108) par call karne ko kaha.",
                 "failed": None,
             },
         )

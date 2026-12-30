@@ -221,15 +221,25 @@ def test_recipient_never_invented(message):
 
 
 def test_clarification_when_purpose_unclear():
-    for message in ("kuch chahiye", "gift lena hai", "kuch gift chahiye",
-                    "gift chahiye kisi ke liye", "meri beti ke liye gift chahiye"):
+    for message in (
+        "kuch chahiye",
+        "gift lena hai",
+        "kuch gift chahiye",
+        "gift chahiye kisi ke liye",
+        "meri beti ke liye gift chahiye",
+    ):
         intent = run(rules_classify(message))
         assert intent.clarification_question, message
 
 
 def test_no_clarification_for_optional_preference_missing():
     # Category saaf hai, budget/rang optional hai: sawaal compulsory nahi.
-    for message in ("shoes dikhao", "laal shoes dikhao", "mummy ke liye saree dikhao",
-                    "bukhar hai", "bijli ka bill kitna hai"):
+    for message in (
+        "shoes dikhao",
+        "laal shoes dikhao",
+        "mummy ke liye saree dikhao",
+        "bukhar hai",
+        "bijli ka bill kitna hai",
+    ):
         intent = run(rules_classify(message))
         assert intent.clarification_question is None, message

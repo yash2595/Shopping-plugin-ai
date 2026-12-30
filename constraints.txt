@@ -1,0 +1,90 @@
+# Vaani AI — Python dependency lock (constraints).
+#
+# pyproject.toml me version range hai; bina is file ke har CI run
+# latest version utha leta tha (float) aur kal ka naya release bina
+# code badle CI tod sakta tha. CI har pip install me
+# `-c constraints.txt` deta hai, isliye yahi exact versions lagte
+# hain — ai, backend, dev tools (ruff/pytest/pip-audit) sab.
+# Local packages (shopping-plugin-ai, ai-shopping-copilot-backend)
+# isme nahi hain: wo repo ke andar ke path dependency hain.
+# hatchling/setuptools build backend hain; PIP_CONSTRAINT se build
+# isolation me bhi yahi pin lagta hai.
+#
+# Dobara banana ho to (Python 3.12, saaf venv me):
+#   pip install -e './backend[dev]' && pip install -e './ai[dev,gemini]' pip-audit
+#   pip list --format=freeze   # local packages + pip hata kar yahan
+# Naya version chahiye to pehle local par poora test, phir yahan pin
+# badlo — pin badalna hi jaan-bujh kar upgrade hai.
+alembic==1.20.1
+annotated-doc==0.0.7
+annotated-types==0.9.0
+anyio==4.17.0
+boolean.py==5.0
+CacheControl==0.15.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cryptography==51.0.1
+cyclonedx-python-lib==11.14.0
+defusedxml==0.7.1
+distro==1.9.0
+fastapi==0.170.4
+filelock==4.7.0
+google-auth==2.63.7
+google-genai==1.75.0
+greenlet==3.5.6
+h11==0.16.0
+httpcore==1.0.9
+httptools==0.9.0
+httpx==0.29.0
+idna==3.22
+iniconfig==2.3.1
+license-expression==30.4.4
+Mako==1.4.3
+markdown-it-py==4.4.0
+MarkupSafe==3.0.4
+mdurl==0.1.2
+msgpack==1.2.4
+opentelemetry-api==1.46.2
+packageurl-python==0.17.6
+packaging==26.4
+pip-requirements-parser==32.0.1
+pip_api==0.0.35
+pip_audit==2.10.1
+platformdirs==4.16.0
+pluggy==1.7.0
+psycopg-binary==3.3.11
+psycopg==3.3.11
+py-serializable==2.2.0
+pyasn1==0.6.5
+pyasn1_modules==0.4.2
+pycparser==3.12
+pydantic-settings==2.16.4
+pydantic==2.14.4
+pydantic_core==2.50.5
+Pygments==2.21.1
+PyJWT==2.15.1
+pyparsing==3.3.4
+pytest==9.2.0
+python-dotenv==1.2.5
+PyYAML==6.0.5
+requests==2.34.2
+rich==15.0.0
+ruff==0.17.8
+sniffio==1.3.1
+sortedcontainers==2.4.0
+SQLAlchemy==2.0.59
+starlette==1.11.2
+tenacity==9.1.4
+tomli==2.5.0
+tomli_w==1.2.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+urllib3==2.8.1
+uvicorn==0.58.0
+uvloop==0.24.0
+watchfiles==1.3.0
+websockets==16.1.1
+hatchling==1.33.0
+setuptools==84.2.1

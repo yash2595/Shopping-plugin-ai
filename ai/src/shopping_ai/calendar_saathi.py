@@ -211,9 +211,7 @@ def _parse_when(text: str, now: datetime) -> _When:
     if rel:
         if rel.group(1) in ("aadhe", "aadha", "dedh", "dhai"):
             when.relative = timedelta(
-                minutes={"aadhe": 30, "aadha": 30, "dedh": 90, "dhai": 150}[
-                    rel.group(1)
-                ]
+                minutes={"aadhe": 30, "aadha": 30, "dedh": 90, "dhai": 150}[rel.group(1)]
             )
         else:
             token = rel.group(3)
@@ -240,8 +238,7 @@ def _parse_when(text: str, now: datetime) -> _When:
         text,
     ):
         when.problem = (
-            "Subah ya shaam — kaunsa samay pakka karun? "
-            "Ek samay bata do, andaza nahi lagaunga."
+            "Subah ya shaam — kaunsa samay pakka karun? Ek samay bata do, andaza nahi lagaunga."
         )
         return when
 
@@ -249,16 +246,13 @@ def _parse_when(text: str, now: datetime) -> _When:
     # tareekh lagana galat tha.
     if re.search(r"\b(?:pichhle|pichle|beete|beeta|guzre|guzra)\s+kal\b", text):
         when.problem = (
-            "Ye beeta hua kal hai, us par reminder nahi lagega. "
-            "Aane wali tareekh aur samay batao?"
+            "Ye beeta hua kal hai, us par reminder nahi lagega. Aane wali tareekh aur samay batao?"
         )
         return when
 
     # Ghante ki uljhan: "9 baje ya 10 baje" / "9 ya 10 baje" me
     # ek samay guess nahi hoga, dono bolkar sawaal banta hai.
-    hour_ambiguity = re.search(
-        r"\b(\d{1,2})\s*(?:baje\s+)?ya\s+(\d{1,2})\s*baje\b", text
-    )
+    hour_ambiguity = re.search(r"\b(\d{1,2})\s*(?:baje\s+)?ya\s+(\d{1,2})\s*baje\b", text)
     if hour_ambiguity:
         when.problem = (
             f"{hour_ambiguity.group(1)} baje ya {hour_ambiguity.group(2)} "
@@ -533,12 +527,34 @@ def _clean_title(text: str) -> str:
                 # alawa kaam ke shabd hon tabhi wahi kaafi hai, warna
                 # saare clause jodo — title gayab nahi hona chahiye.
                 cue_words = [
-                    w for w in cue[-1].split()
-                    if w not in {"yaad", "dilana", "dilao", "dila", "dena",
-                                 "kal", "aaj", "parso", "subah", "shaam",
-                                 "raat", "dopahar", "baje", "reminder",
-                                 "arre", "are", "mujhe", "dilate", "rehna",
-                                 "bhai", "suno", "roz", "har"}
+                    w
+                    for w in cue[-1].split()
+                    if w
+                    not in {
+                        "yaad",
+                        "dilana",
+                        "dilao",
+                        "dila",
+                        "dena",
+                        "kal",
+                        "aaj",
+                        "parso",
+                        "subah",
+                        "shaam",
+                        "raat",
+                        "dopahar",
+                        "baje",
+                        "reminder",
+                        "arre",
+                        "are",
+                        "mujhe",
+                        "dilate",
+                        "rehna",
+                        "bhai",
+                        "suno",
+                        "roz",
+                        "har",
+                    }
                     and not w.isdigit()
                 ]
                 text = cue[-1] if len(cue_words) >= 2 else " ".join(clauses)
@@ -561,9 +577,7 @@ def _clean_title(text: str) -> str:
     # vishay hai, wo nahi katega.
     text = re.sub(r"^\s*(?:arre|are|suno|bhai|yaar)\s+(?!(?:ko|se)\b)", " ", text)
     # "dawai leni hai papa ko" title dawai leni hai, papa recipient hai.
-    text = re.sub(
-        r"\s+(?:papa|mummy|maa|beti|beta|dost|behen|bhai)\s+ko\s*$", " ", text
-    )
+    text = re.sub(r"\s+(?:papa|mummy|maa|beti|beta|dost|behen|bhai)\s+ko\s*$", " ", text)
     text = re.sub(r"\bmain\s+khud\s+yaad\s+rakh\w*\b.*$", " ", text)
     text = re.sub(r"\b(?:bhool\s+jaata\s+hoon|bhool\s+jaati\s+hoon|bhool\s+jata\s+hu)\b", " ", text)
     text = re.sub(r"\byaad\s+dilate\s+rehna\b", " ", text)
@@ -702,9 +716,7 @@ def _reminder(
     # Din/period bola par ghadi ka samay nahi ("parso yaad dila
     # dena", "kal shaam ko"): proposal record rehta hai, exact
     # samay ka sawaal compulsory hai — subah 9 andaze se nahi.
-    no_clock_time = bool(
-        moment is None and when.relative is None and when.recurrence == "none"
-    )
+    no_clock_time = bool(moment is None and when.relative is None and when.recurrence == "none")
     return CalendarUnderstanding(
         intent="reminder_create",
         negated=partial_negated,
@@ -848,12 +860,31 @@ def _bill_amount(text: str) -> Decimal | None:
         )
     )
     if match:
-        if match.lastindex and match.lastindex >= 2 and match.group(2) in (
-            "hazaar", "hazar", "lakh", "sau",
+        if (
+            match.lastindex
+            and match.lastindex >= 2
+            and match.group(2)
+            in (
+                "hazaar",
+                "hazar",
+                "lakh",
+                "sau",
+            )
         ):
-            words = {"ek": 1, "do": 2, "teen": 3, "chaar": 4, "paanch": 5,
-                     "chhe": 6, "saat": 7, "aath": 8, "nau": 9, "das": 10,
-                     "dedh": 1.5, "dhai": 2.5}
+            words = {
+                "ek": 1,
+                "do": 2,
+                "teen": 3,
+                "chaar": 4,
+                "paanch": 5,
+                "chhe": 6,
+                "saat": 7,
+                "aath": 8,
+                "nau": 9,
+                "das": 10,
+                "dedh": 1.5,
+                "dhai": 2.5,
+            }
             scale = {"hazaar": 1000, "hazar": 1000, "lakh": 100000, "sau": 100}
             value = Decimal(str(words[match.group(1)] * scale[match.group(2)]))
         else:
@@ -873,7 +904,7 @@ def _bill_amount(text: str) -> Decimal | None:
     # padega", "kiraya de diya, 8000, likh lo". Tareekh/samay/phone
     # number rakam nahi hai.
     bare = re.search(r"(?<![\d/-])(\d{3,7})(?![\d/-])", cleaned)
-    near = cleaned[max(0, bare.start() - 12):bare.end() + 12] if bare else ""
+    near = cleaned[max(0, bare.start() - 12) : bare.end() + 12] if bare else ""
     if bare and not re.search(r"\b(?:tareekh|baje)\b", near):
         value = Decimal(bare.group(1))
         return value if value > 0 else None
@@ -893,10 +924,7 @@ def _bill_amount_problem(text: str) -> str | None:
     ):
         return "Bill ki rakam negative nahi hoti. Sahi rakam kitni hai, saaf batao?"
     if re.search(r"\b\d[\d,]*\.\d{3,}\b", text):
-        return (
-            "Rakam me paise se zyada decimal aa raha hai. "
-            "Sahi rakam kitni hai, saaf batao?"
-        )
+        return "Rakam me paise se zyada decimal aa raha hai. Sahi rakam kitni hai, saaf batao?"
     # Zero rakam chup-chaap gayab nahi hogi: "bill 0 rupaye" par
     # due tareekh poochhna galat tha, rakam hi saaf nahi hai.
     if re.search(
@@ -978,8 +1006,7 @@ def _bill(text: str, now: datetime, negated: bool) -> CalendarUnderstanding:
             intent="bill_query",
             slots=base_slots,
             understood=(
-                f"Samajh gaya, '{name}' bhar diya hai ya nahi, "
-                "record se check karke batana hai."
+                f"Samajh gaya, '{name}' bhar diya hai ya nahi, record se check karke batana hai."
             ),
         )
     if re.search(r"\bnaam\s+yaad\s+nahi\b", text) and re.search(r"\bbill\b", text):
@@ -1025,8 +1052,10 @@ def _bill(text: str, now: datetime, negated: bool) -> CalendarUnderstanding:
     strong_create = bool(
         re.search(r"\b(note\s+kar|save\s+kar|record|add\s+kar|jod\s+do|bill\s+bana)\b", text)
     )
-    if query_cue and (not create_cue or not strong_create) and re.search(
-        r"\b(kab|kitna|kitni)\b", text
+    if (
+        query_cue
+        and (not create_cue or not strong_create)
+        and re.search(r"\b(kab|kitna|kitni)\b", text)
     ):
         return CalendarUnderstanding(
             intent="bill_query",
@@ -1199,10 +1228,7 @@ def understand_calendar(
     # banata. Explicit "reminder lagao / yaad bhi dila dena" alag
     # dusra kaam hai, wo yahan nahi rukta.
     strong_bill = bool(
-        (
-            _BILL_WORD.search(text)
-            or re.search(r"\b\w+\s+fees\b", text)
-        )
+        (_BILL_WORD.search(text) or re.search(r"\b\w+\s+fees\b", text))
         and _bill_amount(text) is not None
         and re.search(
             r"\b(?:20\d{2}-\d{2}-\d{2}|\d{1,2}\s+tareekh|due|last\s+date|"
@@ -1210,9 +1236,7 @@ def understand_calendar(
             r"note\s+kar|jod\s+do)\b",
             text,
         )
-        and not re.search(
-            r"\b(?:reminder\s+(?:lagao|laga|banao)|yaad\s+bhi\s+dila\w*)\b", text
-        )
+        and not re.search(r"\b(?:reminder\s+(?:lagao|laga|banao)|yaad\s+bhi\s+dila\w*)\b", text)
     )
     if strong_bill:
         return _bill(text, now, negated)
@@ -1228,9 +1252,7 @@ def understand_calendar(
         )
     # "agar bijli ka bill zyada aaye to yaad dila dena bharne ki" reminder
     # hai, bill sirf vishay hai. Paid/query wala bill isse nahi rukta.
-    if _REMINDER_CUE.search(text) and not re.search(
-        r"\b(paid|mark|kitna aaya|bhar diya)\b", text
-    ):
+    if _REMINDER_CUE.search(text) and not re.search(r"\b(paid|mark|kitna aaya|bhar diya)\b", text):
         return _reminder(
             text, now, negated and not partial_negated, partial_negated=partial_negated
         )

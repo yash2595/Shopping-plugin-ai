@@ -740,9 +740,7 @@ def _parse_travellers(text: str) -> tuple[int | None, str | None]:
         text,
     ) or re.search(r"\bhum\s+(\d+|do|teen|chaar|paanch)\s+(?:hain|hai|log)\b", text)
     if not match:
-        kul = re.search(
-            r"\bkul\s+(\d+|ek|do|teen|chaar|paanch|chhe|saat|aath)\b", text
-        )
+        kul = re.search(r"\bkul\s+(\d+|ek|do|teen|chaar|paanch|chhe|saat|aath)\b", text)
         if kul:
             count = _num(kul.group(1))
             if count and 1 <= count <= 50:
@@ -1052,9 +1050,7 @@ def understand_travel(message: str, *, now: datetime | None = None) -> TravelUnd
             slots=slots,
             understood=f"Samajh gaya, {label} nahi dikhana hai. Koi action nahi hoga.",
         )
-    partial_negated = bool(
-        re.search(r"\bbina\s+poochhe\b[^,]*\bbook\s+(?:mat|nahi)\b", text)
-    )
+    partial_negated = bool(re.search(r"\bbina\s+poochhe\b[^,]*\bbook\s+(?:mat|nahi)\b", text))
     if negated_mode and len(modes) > 1:
         # Ek mode mana, dusra haan: mana wala hatao, haan wala chalta hai.
         # "train nahi flight" direct badlaav correction hai (negated
@@ -1074,8 +1070,10 @@ def understand_travel(message: str, *, now: datetime | None = None) -> TravelUnd
 
     slots: dict = {}
     problem = None
-    if len(modes) > 1 and re.search(r"\b(agar|jab)\b", text) and re.search(
-        r"\b(nahi to|warna)\b", text
+    if (
+        len(modes) > 1
+        and re.search(r"\b(agar|jab)\b", text)
+        and re.search(r"\b(nahi to|warna)\b", text)
     ):
         # Shart wala pehla mode asal hai, dusra sirf vikalp hai:
         # "agar train me seat mile to plan banao, nahi to flight dekho".
@@ -1129,10 +1127,13 @@ def understand_travel(message: str, *, now: datetime | None = None) -> TravelUnd
         if not after and len(hits) >= 2:
             # "kal jaana parso wapas": wapsi ki tareekh shabd se pehle
             # hai, jaane ki usse pehle wali. Dusri tareekh wapsi hai.
-            clause_start = max(
-                text.rfind(",", 0, wapsi.start()),
-                text.rfind(";", 0, wapsi.start()),
-            ) + 1
+            clause_start = (
+                max(
+                    text.rfind(",", 0, wapsi.start()),
+                    text.rfind(";", 0, wapsi.start()),
+                )
+                + 1
+            )
             near = [hit for hit in hits if clause_start <= hit.start < wapsi.start()]
             if len(near) >= 2:
                 after = [near[-1]]
@@ -1838,19 +1839,17 @@ def _clean_option(option: TravelOption) -> TravelOption:
             rating_value = math.nan
         scale = option.rating_out_of or (5 if rating_value <= 5 else 10)
         rating = (
-            rating_value
-            if math.isfinite(rating_value) and 0 <= rating_value <= scale
-            else None
+            rating_value if math.isfinite(rating_value) and 0 <= rating_value <= scale else None
         )
     duration = option.duration_minutes
     if duration is not None and (
-        isinstance(duration, bool) or not isinstance(duration, (int, float))
-        or not math.isfinite(duration) or duration <= 0
+        isinstance(duration, bool)
+        or not isinstance(duration, (int, float))
+        or not math.isfinite(duration)
+        or duration <= 0
     ):
         duration = None
-    return replace(
-        option, price_inr=price, rating=rating, duration_minutes=duration
-    )
+    return replace(option, price_inr=price, rating=rating, duration_minutes=duration)
 
 
 def _as_option(item) -> TravelOption:
@@ -1866,17 +1865,19 @@ def _as_option(item) -> TravelOption:
             )
         except InvalidOperation:
             price_value = None
-        return _clean_option(TravelOption(
-            name=item.get("name"),
-            mode=item.get("mode"),
-            departure_time=item.get("departure_time"),
-            arrival_time=item.get("arrival_time"),
-            duration_minutes=item.get("duration_minutes"),
-            price_inr=price_value,
-            rating=item.get("rating"),
-            rating_out_of=item.get("rating_out_of"),
-            source_text=item.get("source_text", ""),
-        ))
+        return _clean_option(
+            TravelOption(
+                name=item.get("name"),
+                mode=item.get("mode"),
+                departure_time=item.get("departure_time"),
+                arrival_time=item.get("arrival_time"),
+                duration_minutes=item.get("duration_minutes"),
+                price_inr=price_value,
+                rating=item.get("rating"),
+                rating_out_of=item.get("rating_out_of"),
+                source_text=item.get("source_text", ""),
+            )
+        )
     raise TypeError("options TravelOption ya dict hone chahiye")
 
 

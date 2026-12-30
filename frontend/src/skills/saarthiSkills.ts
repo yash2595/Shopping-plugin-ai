@@ -12,6 +12,8 @@
  * Only direct user utterances enter this module. Never feed page/model text.
  */
 
+import { maskSecrets } from '../utils/secretMask.ts'
+
 export const SAARTHI_GREETING = 'Namaste, main Vaani hoon. Bataiye, aaj kya karna hai?'
 
 export type SkillId = 'email' | 'shopping' | 'navigation' | 'health' | 'page' | 'general' | 'reminder' | 'bill' | 'travel' | 'shortcut' | 'grocery' | 'unique' | 'voice'
@@ -28,7 +30,9 @@ export interface LedgerEntry {
 
 let ledgerSeq = 0
 export function ledgerEntry(phase: LedgerPhase, skill: SkillId, message: string, at = Date.now()): LedgerEntry {
-  return { id: `ledger-${at}-${ledgerSeq++}`, phase, skill, message, at }
+  // Screen par secret kabhi plain nahi: "mera OTP 482913 hai" heard
+  // line me mask hokar dikhega. Har ledger entry yahi se guzarti hai.
+  return { id: `ledger-${at}-${ledgerSeq++}`, phase, skill, message: maskSecrets(message), at }
 }
 
 /** White-box labels shown in the panel, Hinglish like the conversation. */
@@ -400,6 +404,8 @@ export function advanceEmailSkill(previous: EmailSkillState | null, rawText: str
 export interface ShoppingRefinement {
   site?: 'amazon' | 'flipkart'
   query?: string
+  /** Category chip (kapde, electronics, footwear…) — product se alag. */
+  category?: string
   budget?: number
   brand?: string
   colour?: string
@@ -433,6 +439,36 @@ const MATERIALS = ['metal', 'leather', 'steel', 'stainless steel', 'plastic', 'w
 const KNOWN_BRANDS = ['titan', 'fastrack', 'noise', 'boat', 'samsung', 'apple', 'sony', 'lg', 'nike', 'adidas', 'puma', 'reebok', 'casio', 'fossil', 'mi', 'realme', 'oneplus', 'hp', 'dell', 'lenovo', 'asus', 'philips', 'bajaj', 'prestige', 'wildcraft', 'american tourister']
 const PRODUCTS = ['ghadi', 'watch', 'smartwatch', 'shoes', 'joote', 'phone', 'mobile', 'laptop', 'headphones', 'earbuds', 'tv', 'fridge', 'kurta', 'saree', 'shirt', 'jeans', 'bag', 'chair', 'sofa', 'mixer', 'camera', 'tablet', 'speaker', 'helmet', 'cycle', 'dumbbell']
 
+/** Category ke bol — chip alag banta hai, product query se alag. */
+const CATEGORIES: Record<string, string> = {
+  kapde: 'kapde', kapda: 'kapde', clothes: 'kapde', clothing: 'kapde',
+  footwear: 'footwear', electronics: 'electronics', electronic: 'electronics',
+  grocery: 'grocery', kirana: 'grocery', furniture: 'furniture',
+  kitchen: 'kitchen', rasoi: 'kitchen', beauty: 'beauty',
+  toys: 'toys', khilone: 'toys', sports: 'sports', khel: 'sports',
+  jewellery: 'jewellery', zevar: 'jewellery', books: 'books', kitaab: 'books',
+}
+
+/** Size ke bol: "size 9", "UK 9", "9 number ke joote", "XL size",
+ *  "medium size", "43 inch tv". Budget/daam wala ank size nahi banta —
+ *  size shabd ya number-joote wala dhaancha zaroori hai. */
+export function parseShoppingSize(q: string): string | undefined {
+  const labelled = /\bsize\s*(uk|us|eu)?\s*(\d{1,2}(?:\.5)?|xs|s|m|l|xl|xxl|xxxl|small|medium|large)\b/.exec(q)
+  if (labelled) {
+    const value = labelled[2].toUpperCase()
+    return labelled[1] ? `${labelled[1].toUpperCase()} ${value}` : value
+  }
+  const before = /\b(xs|xl|xxl|xxxl|small|medium|large)\s+size\b/.exec(q)
+  if (before) return before[1].toUpperCase()
+  const shoeNumber = /\b(\d{1,2})\s*(?:number|no\.?)\s*(?:ke|wala|wali)?\s*(?:joote|shoes|chappal|sandal)\b/.exec(q)
+  if (shoeNumber) return shoeNumber[1]
+  const ukUs = /\b(uk|us|eu)\s*(\d{1,2}(?:\.5)?)\b/.exec(q)
+  if (ukUs) return `${ukUs[1].toUpperCase()} ${ukUs[2]}`
+  const inch = /\b(\d{2,3})\s*(?:inch|inches)\b/.exec(q)
+  if (inch) return `${inch[1]} inch`
+  return undefined
+}
+
 export function isShoppingRefinementTurn(text: string): boolean {
   const q = clean(text).toLowerCase()
   if (/\b(mat|nahi kholo|dont|don't|checkout|pay|buy kar)\b/.test(q)) return false
@@ -465,6 +501,7 @@ export function refinementChips(state: ShoppingRefinement): Array<{ key: string;
   const chips: Array<{ key: string; label: string; value: string }> = []
   if (state.site) chips.push({ key: 'site', label: 'Site', value: state.site === 'flipkart' ? 'Flipkart' : 'Amazon' })
   if (state.query) chips.push({ key: 'query', label: 'Product', value: state.query })
+  if (state.category && state.category !== state.query) chips.push({ key: 'category', label: 'Category', value: state.category })
   if (state.budget) chips.push({ key: 'budget', label: 'Budget', value: `₹${state.budget.toLocaleString('en-IN')} ke andar` })
   if (state.brand) chips.push({ key: 'brand', label: 'Brand', value: state.brand })
   if (state.colour) chips.push({ key: 'colour', label: 'Colour', value: state.colour })
@@ -477,14 +514,14 @@ export function refinementChips(state: ShoppingRefinement): Array<{ key: string;
 export function refinementSearchUrl(state: ShoppingRefinement): string | null {
   if (!state.site) return null
   if (!state.query) return state.site === 'flipkart' ? 'https://www.flipkart.com/' : 'https://www.amazon.in/'
-  const terms = [state.brand, state.colour, state.material, state.size, state.useCase, state.query,
+  const terms = [state.brand, state.colour, state.material, state.size, state.useCase, state.category !== state.query ? state.category : undefined, state.query,
     state.budget ? `under ${state.budget}` : undefined].filter(Boolean).join(' ')
   const base = state.site === 'flipkart' ? 'https://www.flipkart.com/search?q=' : 'https://www.amazon.in/s?k='
   return base + encodeURIComponent(terms)
 }
 
 const snapshot = (s: ShoppingRefinement): Omit<ShoppingRefinement, 'history'> =>
-  ({ site: s.site, query: s.query, budget: s.budget, brand: s.brand, colour: s.colour, material: s.material, size: s.size, useCase: s.useCase })
+  ({ site: s.site, query: s.query, category: s.category, budget: s.budget, brand: s.brand, colour: s.colour, material: s.material, size: s.size, useCase: s.useCase })
 
 export function advanceShoppingRefinement(previous: ShoppingRefinement, rawText: string): RefinementTurnResult {
   const text = clean(rawText)
@@ -507,9 +544,9 @@ export function advanceShoppingRefinement(previous: ShoppingRefinement, rawText:
       reply: url ? 'Okay, pichla filter hata diya. Search dobara khol rahi hoon, screen par dekh lo.' : 'Okay, pichla filter hata diya. Ab batao aage kya dekhna hai?', ledger }
   }
 
-  const remove = /^(site|product|budget|brand|colour|color|material|size|use_case|use) hatao$/.exec(q)
+  const remove = /^(site|product|category|budget|brand|colour|color|material|size|use_case|use) hatao$/.exec(q)
   if (remove) {
-    const key = ({ site: 'site', product: 'query', budget: 'budget', brand: 'brand', colour: 'colour', color: 'colour', material: 'material', size: 'size', use_case: 'useCase', use: 'useCase' } as const)[remove[1] as 'site']
+    const key = ({ site: 'site', product: 'query', category: 'category', budget: 'budget', brand: 'brand', colour: 'colour', color: 'colour', material: 'material', size: 'size', use_case: 'useCase', use: 'useCase' } as const)[remove[1] as 'site']
     if (state[key] === undefined) {
       ledger.push(ledgerEntry('failed', 'shopping', `${remove[1]} wala filter laga hi nahi tha.`))
       return { state: previous, changes, needsInput: true, ledger, reply: `${remove[1]} wala filter to laga hi nahi hai. Kuch aur badalna hai to bolo.` }
@@ -559,6 +596,12 @@ export function advanceShoppingRefinement(previous: ShoppingRefinement, rawText:
   const product = lastChosen(PRODUCTS)
   if (product && product !== state.query) state.query = product === 'ghadi' ? 'watch' : product === 'joote' ? 'shoes' : product
 
+  const categoryWord = lastChosen(Object.keys(CATEGORIES))
+  if (categoryWord) state.category = CATEGORIES[categoryWord]
+
+  const size = parseShoppingSize(q)
+  if (size) state.size = size
+
   const describe = (s: ShoppingRefinement) => refinementChips(s).map((c) => `${c.label}: ${c.value}`).join(', ')
   if (state.site !== before.site) changes.push(`${state.site === 'flipkart' ? 'Flipkart' : 'Amazon'} khol rahi hoon`)
   if (state.query !== before.query) changes.push(`${state.query} search kar rahi hoon`)
@@ -566,11 +609,13 @@ export function advanceShoppingRefinement(previous: ShoppingRefinement, rawText:
   if (state.brand !== before.brand) changes.push(`${state.brand} brand laga rahi hoon`)
   if (state.colour !== before.colour) changes.push(`${state.colour} colour laga rahi hoon`)
   if (state.material !== before.material) changes.push(`${state.material} material laga rahi hoon`)
+  if (state.category !== before.category) changes.push(`${state.category} category laga rahi hoon`)
+  if (state.size !== before.size) changes.push(`size ${state.size} laga rahi hoon`)
 
   if (!changes.length) {
     ledger.push(ledgerEntry('needs_input', 'shopping', 'Ye baat shopping search me kaise lagau, samajh nahi aaya.'))
     return { state: previous, changes, needsInput: true, ledger,
-      reply: `Ye wala point search me kaise lagau, samajh nahi aaya. Abhi tak ye laga hai — ${describe(previous) || 'kuch nahi'}. Brand, colour, material ya budget bolo, main laga dungi.` }
+      reply: `Ye wala point search me kaise lagau, samajh nahi aaya. Abhi tak ye laga hai — ${describe(previous) || 'kuch nahi'}. Brand, colour, material, size, category ya budget bolo, main laga dungi.` }
   }
 
   state.history = [...previous.history, before].slice(-10)
@@ -594,7 +639,7 @@ export function advanceShoppingRefinement(previous: ShoppingRefinement, rawText:
 export function refinementVerifiedReply(state: ShoppingRefinement, ok: boolean): string {
   if (!ok) return 'Search page khulna confirm nahi ho paya, isliye "ho gaya" nahi bolungi. Screen dekh lo, phir bolo dobara try karun ya kuch badalna hai?'
   const chips = refinementChips(state).map((c) => c.value).join(' · ')
-  return `Ho gaya, search khul gaya — ${chips}. Ab brand, colour, material ya budget aur bol sakte hain, main yahi search aur refine kar dungi. "Yeh nahi, doosra dikhao" ya "undo" bhi chalega.`
+  return `Ho gaya, search khul gaya — ${chips}. Ab brand, colour, material, size, category ya budget aur bol sakte hain, main yahi search aur refine kar dungi. "Yeh nahi, doosra dikhao" ya "undo" bhi chalega.`
 }
 
 /* ------------------------------------------------------------------ */
@@ -612,19 +657,48 @@ export const HEALTH_DISCLAIMER =
 export const EMERGENCY_REPLY =
   'Ruko, ye serious lag raha hai — isme appointment ka wait bilkul mat karo. Abhi turant 112 ya 108 par call karo, ya sabse paas wale hospital ke emergency me jao. Akele drive mat karna, kisi ko saath le lo ya ambulance bula lo. Main doctor nahi hoon, isliye ye wala kaam main yahi rok rahi hoon — pehle turant madad lo.'
 
+/**
+ * Emergency detector — backend/brain wale detector jitna chauda.
+ * Pehle ye tang tha: daura, saanp kaatna, zeher, aag, accident,
+ * gale me atakna, girna+chot jaise sample miss ho jate the aur
+ * baat aam shopping/health flow me chali jati thi. False positive
+ * se bachav: aam shabd akele nahi — "gir gaya" ke saath chot/
+ * khoon/dard/hospital jaisa sanket chahiye, cheez girna (phone
+ * gir gaya) emergency nahi, "koi emergency nahi" par rukta hai
+ * jab tak asal lakshan na ho.
+ */
 const RED_FLAGS: Array<{ label: string; pattern: RegExp }> = [
-  { label: 'seene me dard', pattern: /\b(seene|chest|chhati)\s+(me|mein)?\s*(dard|pain|bhari|jalan)\b|\bheart attack\b/i },
-  { label: 'saans lene me dikkat', pattern: /\b(saans|sans)\s+(lene me|nahi aa|nahin aa|ruk|phool|phul)|\bsaans ki dikkat\b|\bbreathing (problem|difficulty)\b/i },
-  { label: 'behoshi', pattern: /\b(behosh|behoshi|unconscious|faint ho gaya|faint ho gayi)\b/i },
-  { label: 'zyada khoon behna', pattern: /\b(zyada khoon|bahut khoon|khoon beh raha|khoon ruk nahi|bleeding)\b/i },
-  { label: 'stroke ke signs', pattern: /\b(muh tedha|munh tedha|haath pair kamzor|ek side kamzor|lakwa|stroke|bolne me dikkat ho gayi|zuban ladkhada)\b/i },
+  { label: 'seene me dard', pattern: /\b(seene|seena|chest|chhati|chhaati)\s+(me|mein)?\s*(dard|pain|bhari|bharipan|jalan|jakdan)\b|\bheart attack\b|\bdil ka daura\b|सीने में दर्द|छाती में दर्द/i },
+  { label: 'saans lene me dikkat', pattern: /\b(saans|sans)\s+(lene me|nahi aa|nahin aa|nhi aa|ruk|band|atak|phool|phul)|\bsaans ki dikkat\b|\bbreathing (problem|difficulty)\b|\bcan'?t breathe\b|सांस नहीं|सांस रुक/i },
+  { label: 'behoshi', pattern: /\b(behosh|behoshi|unconscious|faint ho gaya|faint ho gayi|hosh nahi aa raha|hosh me nahi)\b|बेहोश/i },
+  { label: 'zyada khoon behna', pattern: /\b(zyada khoon|bahut khoon|khoon beh raha|khoon beh rahi|khoon ruk nahi|khoon nikal raha|bleeding)\b|खून बह/i },
+  { label: 'stroke ke signs', pattern: /\b(muh tedha|munh tedha|mooh tedha|haath pair kamzor|ek side kamzor|lakwa|stroke|bolne me dikkat ho gayi|bol nahi pa raha|bol nahi pa rahi|zuban ladkhada)\b|मुंह टेढ़ा/i },
   { label: 'tez bukhar ke saath confusion', pattern: /\b(tez bukhar|bahut tez bukhar)\b.*\b(confusion|behosh|hosh nahi|gardan akad|ulti ruk nahi)\b|\b(confusion|gardan akad)\b.*\b(tez bukhar)\b/i },
-  { label: 'khud ko nuksan ki baat', pattern: /\b(khud ko (maar|nuksan)|suicide|jaan dene|marna chahta|marna chahti)\b/i },
+  { label: 'khud ko nuksan ki baat', pattern: /\b(khud ko (maar|nuksan|khatm)|suicide|aatmahatya|jaan dene|marna chahta|marna chahti|khudkushi)\b|आत्महत्या/i },
+  { label: 'daura padna', pattern: /\b(daura (pad|pada|aaya|aa gaya|aa raha)|mirgi (ka daura|aa|pad)|seizure|fits aa)\b|दौरा पड़/i },
+  { label: 'saanp kaatna', pattern: /\b(saap|saanp|naag)\s+(ne\s+)?(kaat|kata|das)|\bsnake ?bite\b|सांप ने काट/i },
+  { label: 'zeher', pattern: /\b(zeher|zahar|poison)\b.*\b(kha|pi|liya|li|gaya|gayi)\b|\b(zeher|zahar) kha liya\b|ज़हर खा/i },
+  { label: 'aag ya jalna', pattern: /\b(aag lag|jal gaya|jal gayi|jalne ki chot|burn ho gaya)\b|आग लग|जल गया/i },
+  { label: 'accident', pattern: /\b(accident ho|takkar ho|accident me chot|gaadi takra)\b|एक्सीडेंट|दुर्घटना/i },
+  { label: 'gale me kuch atakna', pattern: /\b(sikka|coin|button|battery|goli)\s+nigal|\bgale me (kuch )?atak gaya\b|\bchoking\b/i },
+  { label: 'ambulance ki zaroorat', pattern: /\bambulance\b.*\b(bulao|chahiye|bhejo|turant|jaldi)\b|\b(bulao|chahiye)\b.*\bambulance\b|एम्बुलेंस बुलाओ/i },
+  { label: 'madad ki pukar', pattern: /\bbachao\b|बचाओ/i },
 ]
+
+const OBJECT_FALL = /\b(phone|mobile|screen|glass|sheesha|botal|ghadi|laptop|charger|remote)\b[^.!?]{0,30}\b(gir|toot|phoot)|\b(gir|toot) (gaya|gayi)\b[^.!?]{0,30}\b(phone|mobile|screen|glass|sheesha|botal|ghadi|laptop)\b/i
+const FALL_WITH_INJURY = /\b(gir gaya|gir gayi|gir gaye|phisl gaya|phisl gayi)\b[^.!?]{0,60}\b(chot|khoon|dard|haddi|hospital|behosh|uth nahi|chal nahi)\b|\b(chot|khoon|haddi toot)\b[^.!?]{0,60}\b(gir gaya|gir gayi|gir gaye)\b|गिर गया.*(चोट|खून)/i
+const EMERGENCY_WORD = /\bemergency\b|इमरजेंसी|आपातकाल/i
+const EMERGENCY_NEGATED = /\b(koi emergency nahi|emergency nahi hai|emergency nahin|not an emergency)\b|इमरजेंसी नहीं/i
 
 export function detectEmergency(text: string): string | null {
   const q = clean(text).toLowerCase()
-  return RED_FLAGS.find((flag) => flag.pattern.test(q))?.label || null
+  // Asal lakshan pehle — "koi emergency nahi, bas seene me dard hai"
+  // par bhi emergency hi jeetegi.
+  const flag = RED_FLAGS.find((item) => item.pattern.test(q))
+  if (flag) return flag.label
+  if (FALL_WITH_INJURY.test(q) && !OBJECT_FALL.test(q)) return 'girne se chot'
+  if (EMERGENCY_WORD.test(q) && !EMERGENCY_NEGATED.test(q)) return 'emergency'
+  return null
 }
 
 interface Specialty { label: string; search: string; explicit: RegExp; problem: RegExp }

@@ -493,7 +493,9 @@ def test_local_audio_rejects_invalid_input_before_loading_optional_model(tmp_pat
     )
     assert len(decoded) == 720004
     too_long = b"\x1aE\xdf\xa3" + b"\0" * 960000
-    with pytest.raises(ValueError, match="INVALID_AUDIO_SIZE"):
+    # Seema se bada audio schema (base64 lambai) par hi reject hota hai;
+    # dono raaste ValueError hi dete hain, model load nahi hota.
+    with pytest.raises(ValueError, match="INVALID_AUDIO_SIZE|string_too_long"):
         engine._decode_audio(
             VoiceAudio(audio_base64=base64.b64encode(too_long).decode(), content_type="audio/webm")
         )

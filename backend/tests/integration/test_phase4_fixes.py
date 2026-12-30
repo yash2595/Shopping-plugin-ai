@@ -190,7 +190,8 @@ def test_d1_history_daily_resolution_lowest_price_per_day_and_raw(
     Proves:
     1. GET /v1/listings/{id}/history?resolution=daily (default) returns lowest price point per day.
     2. resolution=raw returns every observation.
-    3. Fewer than 3 points returns insufficient_data and min/max/avg None.
+    3. Fewer than 3 points returns insufficient_data verdict, par
+       data hai to min/max/avg sahi hisaab se aate hain (null nahi).
     """
     snap = client.post(
         "/v1/snapshots",
@@ -209,8 +210,9 @@ def test_d1_history_daily_resolution_lowest_price_per_day_and_raw(
     h_init = client.get(f"/v1/listings/{listing_id}/history", headers=auth_headers).json()
     assert h_init["count"] == 1
     assert h_init["verdict"] == "insufficient_data"
-    assert h_init["min"] is None
-    assert h_init["average"] is None
+    assert h_init["min"] == "5000.00"
+    assert h_init["max"] == "5000.00"
+    assert h_init["average"] == "5000.00"
 
     # Insert multiple observations across multiple days:
     # Day 1 (8 days ago): two prices 4800 and 4600 -> lowest is 4600

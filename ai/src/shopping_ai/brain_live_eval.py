@@ -44,9 +44,7 @@ def build_live_provider():
         from shopping_ai.config import AIConfig
         from shopping_ai.providers.gemini import GeminiProvider
 
-        return GeminiProvider(
-            AIConfig(provider="gemini", model=model, timeout_seconds=60)
-        )
+        return GeminiProvider(AIConfig(provider="gemini", model=model, timeout_seconds=60))
     if kind == "ollama":
         model = os.environ.get("OLLAMA_MODEL", "").strip()
         if not model:

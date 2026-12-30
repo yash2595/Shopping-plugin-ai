@@ -673,11 +673,24 @@ def collect_general_details(draft: MarketDraft, text: str) -> MarketDraft:
     # Rang Hinglish me bhi aata hai ("kaala wala", "safed kar do");
     # mana kiya rang ("kaala nahi, safed") pasand nahi banta.
     _hinglish_colours = {
-        "kaala": "black", "kala": "black", "kaali": "black", "kaale": "black",
-        "safed": "white", "neela": "blue", "neeli": "blue", "neele": "blue",
-        "laal": "red", "hara": "green", "hari": "green", "peela": "yellow",
-        "peeli": "yellow", "gulabi": "pink", "gulaabi": "pink",
-        "bhoora": "brown", "narangi": "orange", "baingani": "purple",
+        "kaala": "black",
+        "kala": "black",
+        "kaali": "black",
+        "kaale": "black",
+        "safed": "white",
+        "neela": "blue",
+        "neeli": "blue",
+        "neele": "blue",
+        "laal": "red",
+        "hara": "green",
+        "hari": "green",
+        "peela": "yellow",
+        "peeli": "yellow",
+        "gulabi": "pink",
+        "gulaabi": "pink",
+        "bhoora": "brown",
+        "narangi": "orange",
+        "baingani": "purple",
     }
     colour_pattern = (
         r"\b(black|white|blue|red|green|grey|gray|brown|beige|pink|silver|gold|"

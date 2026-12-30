@@ -113,7 +113,12 @@ class PriceAlert(Base):
     )
 
 
-NOTIFICATION_KINDS = ("price_alert", "reminder", "bill_due")
+NOTIFICATION_KINDS = (
+    "price_alert",
+    "reminder",
+    "bill_due",
+    "scheduled_task",
+)
 
 
 class AlertNotification(Base):

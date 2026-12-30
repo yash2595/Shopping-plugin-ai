@@ -124,6 +124,7 @@ def analyze_price_guardian(
     """Daam history se salah + nakli-discount sanket, saboot ke saath."""
     if claimed_discount_percent is not None and not 0 <= claimed_discount_percent <= 100:
         raise ValueError("Claimed discount 0-100 ke beech hona chahiye")
+
     # Page/JSON se rakam int/float/str aati hai; Decimal me badlo,
     # warna _money int par crash karta tha.
     def _as_money(value, label):

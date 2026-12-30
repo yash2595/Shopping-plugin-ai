@@ -198,8 +198,14 @@ def test_market_draft_hinglish_rang_refinement():
 
 def test_coupon_free_delivery_pehchana_bachat_invent_nahi():
     report = analyze_coupons(
-        [{"code": "FREEDEL", "text": "Free delivery on orders above 499",
-          "expiry": "2027-02-01", "terms": ""}],
+        [
+            {
+                "code": "FREEDEL",
+                "text": "Free delivery on orders above 499",
+                "expiry": "2027-02-01",
+                "terms": "",
+            }
+        ],
         cart_total=499,
         today=date(2026, 12, 29),
     )

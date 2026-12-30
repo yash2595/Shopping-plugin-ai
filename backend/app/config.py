@@ -261,6 +261,15 @@ class Settings(BaseSettings):
     REGISTER_RATE_LIMIT_PER_HOUR: int = Field(default=20, ge=1, le=100000)
     INTERNAL_RATE_LIMIT_PER_MINUTE: int = Field(default=30, ge=1, le=100000)
     HEALTH_RATE_LIMIT_PER_MINUTE: int = Field(default=120, ge=1, le=100000)
+    # Brain route per-user seema: normal baat-cheet (har kuch second
+    # me ek turn) kabhi nahi rukti, par ek minute me 20 se zyada
+    # rapid request 429 degi. Emergency is seema se bahar hai.
+    BRAIN_RATE_LIMIT_PER_MINUTE: int = Field(default=20, ge=1, le=100000)
+    # Reminder double-click/double-POST: itne second ke andar bilkul
+    # wahi reminder dobara aaye to wahi row wapas, dusri row nahi.
+    REMINDER_DUPLICATE_WINDOW_SECONDS: int = Field(
+        default=300, ge=0, le=86400
+    )
     AUTH_MAX_TOKEN_LIFETIME_SECONDS: int = Field(default=86400, ge=60, le=604800)
     CHAT_RECENT_MESSAGES_COUNT: int = Field(default=10, ge=1, le=50)
 
@@ -303,6 +312,14 @@ class Settings(BaseSettings):
     PRIVACY_OPERATOR_NAME: str = Field(default="", max_length=200)
     PRIVACY_CONTACT_EMAIL: str = Field(default="", max_length=254)
     RETENTION_CLEANUP_INTERVAL_SECONDS: int = Field(default=0, ge=0, le=604800)
+    # Web process ke andar ka background loop (Render par alag
+    # worker nahi hai): due scheduled/reminder/bill yahin process
+    # hota hai. None = test ke alawa har env me chalu; env se
+    # INTERNAL_WORKER_ENABLED=false karke band ho sakta hai.
+    INTERNAL_WORKER_ENABLED: bool | None = None
+    INTERNAL_WORKER_INTERVAL_SECONDS: float = Field(
+        default=20.0, ge=1, le=3600
+    )
 
     # Integrations (email bhejna / appointment booking). Default none =
     # imaandaar stub: sent/booked false, wajah saaf, kuch invent nahi.
@@ -450,6 +467,12 @@ class Settings(BaseSettings):
         extra="ignore",
         hide_input_in_errors=True,
     )
+
+    @property
+    def internal_worker_enabled(self) -> bool:
+        if self.INTERNAL_WORKER_ENABLED is not None:
+            return self.INTERNAL_WORKER_ENABLED
+        return self.ENV != "test"
 
     @property
     def gemini_configured(self) -> bool:

@@ -60,9 +60,12 @@ class KnowledgeEmbedding(Base):
             "embedding_dim",
         ),
         # HNSW expression indexes migration banata hai jab pgvector ho;
-        # yahan ghoshit hain taaki alembic check drift na dikhaye. Bina
-        # pgvector wale database me ye index nahi honge aur check unhe
-        # missing batayega — app phir bhi labelled fallback par chalegi.
+        # yahan ghoshit hain taaki pgvector wale database par alembic
+        # check ki tulna poori ho aur ghayab index drift pakda jaye.
+        # Bina pgvector wale database me ye index jaan-bujh kar nahi
+        # bante: alembic env ka include_object unhe tulna se bahar
+        # rakhta hai, isliye check unhe missing/drift nahi bolta — app
+        # labelled in-process fallback par chalti hai.
         *(
             Index(
                 f"ix_knowledge_embeddings_hnsw_{dim}",

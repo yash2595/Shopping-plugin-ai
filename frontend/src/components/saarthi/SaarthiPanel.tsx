@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   Activity,
   CheckCircle2,
@@ -20,13 +20,21 @@ import { getCurrentAction, getExecutionSteps } from '../../utils/agentExecution'
 import { SKILL_REGISTRY, HEALTH_DISCLAIMER } from '../../skills/saarthiSkills.ts'
 import { WorkflowPanel } from './WorkflowPanel'
 import { statusLabel } from '../../utils/statusLabels'
-import { FeedbackKnowledgePanel } from './FeedbackKnowledgePanel'
-import { BuyerGuidePanel } from './BuyerGuidePanel'
-import { GroceryListPanel } from './GroceryListPanel'
+const FeedbackKnowledgePanel = lazy(() => import('./FeedbackKnowledgePanel')
+  .then((m) => ({ default: m.FeedbackKnowledgePanel })))
+const BuyerGuidePanel = lazy(() => import('./BuyerGuidePanel')
+  .then((m) => ({ default: m.BuyerGuidePanel })))
+const GroceryListPanel = lazy(() => import('./GroceryListPanel')
+  .then((m) => ({ default: m.GroceryListPanel })))
 import { WAKE_WORD_NOTE, detectWakeWord, wakeRestartDecision } from '../../utils/wakeWord.ts'
-import { SitePermissionsPanel } from './SitePermissionsPanel'
-import { ShortcutSchedulePanel } from './ShortcutSchedulePanel'
+const SitePermissionsPanel = lazy(() => import('./SitePermissionsPanel')
+  .then((m) => ({ default: m.SitePermissionsPanel })))
+const ShortcutSchedulePanel = lazy(() => import('./ShortcutSchedulePanel')
+  .then((m) => ({ default: m.ShortcutSchedulePanel })))
 import { WhiteBoxLedger } from './WhiteBoxLedger'
+import { NotificationsPanel } from './NotificationsPanel'
+import { BackendUrlSettings } from './BackendUrlSettings'
+import { maskSecrets } from '../../utils/secretMask.ts'
 import { freshStepEvidence, gatedAvatarState, headerDisplayState } from '../../utils/whiteBox.ts'
 import {
   GENERIC_GREETING, MEMORY_CONSENT_QUESTION, MEMORY_GREETING_OFF_NOTE,
@@ -584,19 +592,22 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
         <WorkflowPanel brainRoute={brainRoute} workflow={workflow} workflowBusy={workflowBusy}
           workflowError={workflowError} onStartWorkflow={onStartWorkflow}
           onConfirmStep={onConfirmWorkflowStep} onCancelWorkflow={onCancelWorkflow} />
+        <NotificationsPanel onLedger={(phase, message) => onLedger?.(phase, 'general', message)} />
         {uniquePanel}
         {reminderBillPanel}
         {travelPanel}
-        <GroceryListPanel brainRoute={brainRoute} onLedger={(phase, message) => onLedger?.(phase, 'grocery', message)} />
-        <ShortcutSchedulePanel onLedger={onShortcutLedger} onShortcutsChanged={onShortcutsChanged} />
+        <Suspense fallback={<p className="text-xs text-neutral-400">Grocery wala hissa khul raha hai…</p>}><GroceryListPanel brainRoute={brainRoute} onLedger={(phase, message) => onLedger?.(phase, 'grocery', message)} /></Suspense>
+        <Suspense fallback={<p className="text-xs text-neutral-400">Save kiya kaam wala hissa khul raha hai…</p>}><ShortcutSchedulePanel onLedger={onShortcutLedger} onShortcutsChanged={onShortcutsChanged} /></Suspense>
+        <Suspense fallback={<p className="text-xs text-neutral-400">Feedback wala hissa khul raha hai…</p>}>
         <FeedbackKnowledgePanel conversation={conversation} analysisConsent={analysisConsent}
           onSubmitFeedback={onSubmitFeedback} onSearchKnowledge={onSearchKnowledge}
           onListFeedback={onListFeedback} />
+        </Suspense>
       </section>
 
       <section aria-label="Browser me abhi kya ho raha hai" className="shrink-0 max-h-48 overflow-y-auto border-y border-cyan-900 bg-neutral-950 p-3 space-y-2 text-xs">
           <h2 className="font-semibold text-cyan-200">Vaani kya kar rahi hai</h2>
-          {userRequest && <p className="break-words select-text text-neutral-300">Aapne kaha: {userRequest}</p>}
+          {userRequest && <p className="break-words select-text text-neutral-300">Aapne kaha: {maskSecrets(userRequest)}</p>}
           <p role="status">{currentAction?.message || events.at(-1)?.message || 'Bolo kya karna hai. Jo bhi karungi, yahan step-by-step dikhega.'}</p>
           <ol className="space-y-1">{steps.map((step) => <li key={step.id} className="text-neutral-300">{step.message} · {statusLabel(step.status)}</li>)}</ol>
           {busy && <button type="button" onClick={() => { voice.current?.stop(false); onStopShopping?.() }} className="underline text-amber-200">Browser ka kaam roko</button>}
@@ -677,12 +688,14 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
           <p className="text-neutral-300">{runtimeReply.market_result.message}</p>
           <p className="text-neutral-500">Sirf wahi dukaanen dekhi hain jo set aur check ki gayi hain. Delivery kharch ya offer milega ya nahi — ye pata na ho to "sabse sasta" pakka nahi bol sakti.</p>
         </section>}
+        <Suspense fallback={<p className="text-xs text-neutral-400">Buyer guide wala hissa khul raha hai…</p>}>
         <BuyerGuidePanel
           marketResult={runtimeReply?.market_result ?? null}
           category={runtimeReply?.market_draft?.product_name ?? runtimeReply?.market_result?.discovery?.query ?? null}
           budgetMax={runtimeReply?.market_draft?.budget ? Number(runtimeReply.market_draft.budget) || null
             : runtimeReply?.market_result?.max_total ? Number(runtimeReply.market_result.max_total) || null : null}
         />
+        </Suspense>
         <details className="text-xs text-neutral-300 space-y-3">
           <summary className="cursor-pointer font-semibold">Data, privacy aur meri yaadein · {location.protocol === 'chrome-extension:' ? 'Chrome extension me chal raha hai' : window.electronAPI ? 'Desktop app me chal raha hai' : 'Web preview me chal raha hai'}</summary>
           <button type="button" className="underline mt-2" onClick={async () => {
@@ -724,7 +737,10 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
           </div>}
           {privacyStatus && <p role="status" className="mt-2 whitespace-pre-wrap select-text">{privacyStatus}</p>}
           {privacySettings}
+          <Suspense fallback={<p className="text-xs text-neutral-400">Site niyam wala hissa khul raha hai…</p>}>
           <SitePermissionsPanel onRulesChanged={onSiteRulesChanged} />
+          </Suspense>
+          <BackendUrlSettings onLedger={(phase, message) => onLedger?.(phase, 'general', message)} />
           <p className="mt-2 text-neutral-500">Muft preview hai. Paise wala plan ya checkout chalu nahi hai.</p>
         </details>
         <div className="text-xs text-neutral-400">

@@ -1,12 +1,14 @@
 /**
  * Buyer guide frontend (parity C5/C6/C7 ka screen hissa).
  *
- * Backend par buyer-guide API abhi NAHI hai (ai/src/shopping_ai/
- * buyer_guide.py me dhaancha hai). Isliye guide sirf page/backend se
- * aaye saboot wale options se banti hai — keemat, rating, source
- * invent kabhi nahi. Bina title ya bina keemat wala option guide me
- * aata hi nahi. "Pasand nahi / aisa aur dikhao" feedback isi screen
- * par turant lagta hai; server par save hone ka daava nahi hai.
+ * Asli guide backend se aati hai: POST /v1/buyer-guide (auth Bearer,
+ * apiClient.fetchBuyerGuide). Server na mile, jawab samajh na aaye ya
+ * pehchan na ho to yahin ka local hisaab (buildBuyerGuide) chalta hai
+ * aur screen par saaf label lagta hai ki ye local fallback hai —
+ * server wali guide bolkar local hisaab kabhi nahi dikhaya jata.
+ * Dono raaston me guide sirf page/backend saboot wale options se
+ * banti hai — keemat, rating, source invent kabhi nahi. Bina title
+ * ya bina keemat wala option guide me aata hi nahi.
  */
 
 import type { MarketResult } from '../types/assistant.ts'
@@ -34,6 +36,12 @@ export interface BuyerGuidePick extends BuyerGuideOffer {
   reasons: string[]
 }
 
+export interface BuyerGuideNeed {
+  category?: string | null
+  budgetMax?: number | null
+  useCase?: string | null
+}
+
 export interface BuyerGuide {
   questions: string[]
   topPicks: BuyerGuidePick[]
@@ -43,7 +51,21 @@ export interface BuyerGuide {
   checkoutNote: string
   /** Saboot na hone se kitne option guide se bahar rahe — chhupaya nahi. */
   skippedWithoutEvidence: number
+  /** Guide kahan bani: server (POST /v1/buyer-guide) ya isi screen par. */
+  source: 'server' | 'local'
+  /** Server ne chhupe nirdesh ke shak me kitne offer bahar rakhe. */
+  screenedOut: number
 }
+
+/** Server guide ka imaandaar label — screen par hamesha dikhta hai. */
+export const BUYER_GUIDE_SERVER_LABEL =
+  'Ye guide server (Vaani backend) ne banayi hai, page saboot wale options se.'
+/** Server na mile to local hisaab ka label — chhupaya kabhi nahi. */
+export const BUYER_GUIDE_LOCAL_FALLBACK_LABEL =
+  'Server se guide nahi mil payi, isliye ye isi screen ka local hisaab hai — server wali guide nahi hai.'
+/** Server jawab ka intezaar: tab tak dikh raha hisaab local hai. */
+export const BUYER_GUIDE_LOADING_LABEL =
+  'Server se guide la rahi hoon; tab tak ye isi screen ka local hisaab hai.'
 
 export const BUYER_GUIDE_PRICE_WARNING =
   'Keemat aur rating page saboot se hai; kharidne se pehle dukaan par phir check kar lena, keemat badal sakti hai.'
@@ -142,7 +164,7 @@ export function offersFromMarketResult(result: MarketResult | null | undefined):
 }
 
 export function buildBuyerGuide(
-  need: { category?: string | null; budgetMax?: number | null; useCase?: string | null },
+  need: BuyerGuideNeed,
   offers: BuyerGuideOffer[],
   feedback: BuyerGuideFeedback = { notInterested: [], moreLikeThis: [] },
   skippedWithoutEvidence = 0,
@@ -186,6 +208,156 @@ export function buildBuyerGuide(
     honestNote: BUYER_GUIDE_PRICE_WARNING,
     checkoutNote: 'Checkout par rukungi, aapki pakki haan bina kharid kabhi nahi.',
     skippedWithoutEvidence: skipped,
+    source: 'local',
+    screenedOut: 0,
+  }
+}
+
+// ---- Server guide: POST /v1/buyer-guide ka contract ---------------------
+//
+// Request:  {need:{category,budget_max,use_case},
+//            offers:[{title,price,rating,source_url,trust_note,price_note}],
+//            feedback:{not_interested:[],more_like_this:[]}}
+// Response: {questions:[],top_picks:[{title,price,rating,source_url,
+//            reasons:[]}],all_options:[],tradeoffs,honest_note,checkout,
+//            screened_out:0}
+// Hadd backend schema wali hi hai (category 120, use_case 200, title
+// 300, note 500, offers/feedback 50) — yahin kaat kar bhejte hain taaki
+// lamba page-text poori request 422 na kar de.
+
+export interface BuyerGuideRequestPayload {
+  need: { category: string | null; budget_max: number | null; use_case: string | null }
+  offers: Array<{
+    title: string
+    price: number
+    rating: number | null
+    source_url: string | null
+    trust_note: string | null
+    price_note: string | null
+  }>
+  feedback: { not_interested: string[]; more_like_this: string[] }
+}
+
+const cleanText = (value: string | null | undefined, max: number): string | null => {
+  const text = (value ?? '').trim().slice(0, max)
+  return text || null
+}
+
+const httpUrlOrNull = (value: string | null | undefined): string | null => {
+  const url = (value ?? '').trim()
+  return /^https?:\/\//i.test(url) ? url.slice(0, 2000) : null
+}
+
+export function buyerGuideRequestPayload(
+  need: BuyerGuideNeed,
+  offers: BuyerGuideOffer[],
+  feedback: BuyerGuideFeedback = { notInterested: [], moreLikeThis: [] },
+): BuyerGuideRequestPayload {
+  const budget = need.budgetMax
+  return {
+    need: {
+      category: cleanText(need.category, 120),
+      // Budget pakka number na ho to null — server sawaal poochhega,
+      // guess wala budget kabhi nahi jayega.
+      budget_max: typeof budget === 'number' && Number.isFinite(budget) && budget > 0
+        ? Math.min(budget, 1e12) : null,
+      use_case: cleanText(need.useCase, 200),
+    },
+    offers: offers
+      .filter((offer) => offer.title.trim() && Number.isFinite(offer.price) && offer.price > 0)
+      .slice(0, 50)
+      .map((offer) => {
+        // price_note server par wajah bankar dikhta hai, isliye sirf
+        // saboot wali baat: dukaan, keemat ki currency, check ka samay.
+        const priceNote = [
+          offer.storeLabel ? `dukaan: ${offer.storeLabel}` : null,
+          offer.currency && offer.currency !== 'INR' ? `keemat ${offer.currency} me hai` : null,
+          offer.observedAt ? `keemat check ki thi: ${offer.observedAt}` : null,
+        ].filter(Boolean).join('; ')
+        return {
+          title: offer.title.trim().slice(0, 300),
+          price: offer.price,
+          rating: offer.rating !== null && Number.isFinite(offer.rating)
+            && offer.rating >= 0 && offer.rating <= 5 ? offer.rating : null,
+          source_url: httpUrlOrNull(offer.sourceUrl),
+          trust_note: cleanText(offer.evidence.join(' '), 500),
+          price_note: cleanText(priceNote, 500),
+        }
+      }),
+    feedback: {
+      not_interested: feedback.notInterested.map((t) => t.trim().slice(0, 300)).filter(Boolean).slice(0, 50),
+      more_like_this: feedback.moreLikeThis.map((t) => t.trim().slice(0, 300)).filter(Boolean).slice(0, 50),
+    },
+  }
+}
+
+function serverPick(value: unknown, offers: BuyerGuideOffer[]): BuyerGuidePick | null {
+  if (!value || typeof value !== 'object') return null
+  const row = value as Record<string, unknown>
+  const title = typeof row.title === 'string' ? row.title.trim() : ''
+  const price = typeof row.price === 'number' && Number.isFinite(row.price) && row.price > 0
+    ? row.price : null
+  if (!title || price === null) return null
+  const rating = typeof row.rating === 'number' && Number.isFinite(row.rating)
+    && row.rating >= 0 && row.rating <= 5 ? row.rating : null
+  const sourceUrl = httpUrlOrNull(typeof row.source_url === 'string' ? row.source_url : null)
+  const reasons = Array.isArray(row.reasons)
+    ? row.reasons.filter((r): r is string => typeof r === 'string' && !!r.trim())
+      .map((r) => r.trim().slice(0, 600)).slice(0, 20)
+    : []
+  // Dukaan/rating-count/check-samay server jawab me nahi hota; bheje
+  // hue offer se wapas jodo (title+link, warna title+keemat) taaki
+  // tulna table ka saboot ghate nahi. Na mile to imaandaar khaali.
+  const local = offers.find((offer) => offer.title === title
+    && (sourceUrl ? offer.sourceUrl === sourceUrl : offer.price === price))
+    ?? offers.find((offer) => offer.title === title && offer.price === price)
+  return {
+    title,
+    price,
+    currency: local?.currency || 'INR',
+    rating,
+    ratingCount: local?.ratingCount ?? null,
+    sourceUrl,
+    storeLabel: local?.storeLabel ?? null,
+    evidence: local?.evidence ?? [],
+    observedAt: local?.observedAt ?? null,
+    reasons,
+  }
+}
+
+/**
+ * Server jawab ki jaanch: shape galat ho to null (caller imaandaar
+ * local fallback label ke saath local hisaab dikhayega) — aadha-adhura
+ * jawab server guide bolkar kabhi nahi chalega.
+ */
+export function normalizeServerBuyerGuide(
+  value: unknown,
+  offers: BuyerGuideOffer[] = [],
+  skippedWithoutEvidence = 0,
+): BuyerGuide | null {
+  if (!value || typeof value !== 'object') return null
+  const row = value as Record<string, unknown>
+  if (!Array.isArray(row.questions) || !Array.isArray(row.top_picks)
+    || !Array.isArray(row.all_options)
+    || typeof row.tradeoffs !== 'string' || typeof row.honest_note !== 'string'
+    || typeof row.checkout !== 'string') return null
+  const topPicks = row.top_picks.map((pick) => serverPick(pick, offers))
+  const allOptions = row.all_options.map((pick) => serverPick(pick, offers))
+  if (topPicks.some((pick) => pick === null) || allOptions.some((pick) => pick === null)) return null
+  const screenedOut = Number.isInteger(row.screened_out) && (row.screened_out as number) >= 0
+    ? row.screened_out as number : 0
+  return {
+    questions: row.questions
+      .filter((q): q is string => typeof q === 'string' && !!q.trim())
+      .map((q) => q.trim().slice(0, 300)).slice(0, 10),
+    topPicks: topPicks as BuyerGuidePick[],
+    allOptions: allOptions as BuyerGuidePick[],
+    tradeoffs: row.tradeoffs.slice(0, 1000),
+    honestNote: row.honest_note.slice(0, 1000),
+    checkoutNote: row.checkout.slice(0, 1000),
+    skippedWithoutEvidence,
+    source: 'server',
+    screenedOut,
   }
 }
 

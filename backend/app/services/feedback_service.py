@@ -114,7 +114,7 @@ class FeedbackService:
         ):
             return False, (
                 "Emergency wali baat memory me store nahi hoti; pehle "
-                "112 par madad, seekhna baad me."
+                "112 par madad (ambulance ke liye 108), seekhna baad me."
             )
         consent = db.get(MemoryConsent, user.id)
         if consent is None or not consent.memory_enabled:

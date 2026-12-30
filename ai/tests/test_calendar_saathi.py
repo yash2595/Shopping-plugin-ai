@@ -12,9 +12,7 @@ NOW = datetime(2026, 12, 25, 21, 0, tzinfo=IST)
 
 
 def test_kal_subah_doctor_reminder():
-    result = understand_calendar(
-        "kal subah 9 baje doctor ki yaad dila dena", now=NOW
-    )
+    result = understand_calendar("kal subah 9 baje doctor ki yaad dila dena", now=NOW)
     assert result.intent == "reminder_create"
     assert result.complete is True
     assert result.slots["reminder_title"] == "doctor"
@@ -24,35 +22,25 @@ def test_kal_subah_doctor_reminder():
 
 
 def test_parso_shaam_and_har_roz():
-    result = understand_calendar(
-        "parso shaam 7 baje dawai ki yaad dilana", now=NOW
-    )
+    result = understand_calendar("parso shaam 7 baje dawai ki yaad dilana", now=NOW)
     assert result.slots["remind_at"] == "2026-12-27T19:00:00+05:30"
-    daily = understand_calendar(
-        "har roz subah 9 baje dawai khane ki yaad dilana", now=NOW
-    )
+    daily = understand_calendar("har roz subah 9 baje dawai khane ki yaad dilana", now=NOW)
     assert daily.slots["recurrence"] == "daily"
     # Aaj subah 9 beet chuka hai; har-roz ka pehla kal subah hai.
     assert daily.slots["remind_at"] == "2026-12-26T09:00:00+05:30"
 
 
 def test_ambiguous_and_invalid_time_clarification_no_guess():
-    ambiguous = understand_calendar(
-        "kal 9 baje doctor ki yaad dila", now=NOW
-    )
+    ambiguous = understand_calendar("kal 9 baje doctor ki yaad dila", now=NOW)
     assert ambiguous.complete is True  # proposal record, sawaal rokta hai
     assert "subah" in ambiguous.clarification
     assert "remind_at" not in ambiguous.slots
 
-    invalid = understand_calendar(
-        "kal subah 25 baje doctor ki yaad dila", now=NOW
-    )
+    invalid = understand_calendar("kal subah 25 baje doctor ki yaad dila", now=NOW)
     assert invalid.complete is False
     assert invalid.clarification
 
-    past = understand_calendar(
-        "aaj subah 9 baje doctor ki yaad dila", now=NOW
-    )
+    past = understand_calendar("aaj subah 9 baje doctor ki yaad dila", now=NOW)
     assert past.complete is False
     assert "beet chuka" in past.clarification
 
@@ -82,9 +70,7 @@ def test_bill_create_slots_and_query_no_invented_amount():
     assert recharge.intent == "bill_query"
     assert recharge.slots["bill_kind"] == "recharge"
 
-    with_amount = understand_calendar(
-        "bijli ka bill 850 rupaye hai 15 tareekh due hai", now=NOW
-    )
+    with_amount = understand_calendar("bijli ka bill 850 rupaye hai 15 tareekh due hai", now=NOW)
     assert with_amount.slots["amount_inr"] == Decimal("850")
     assert with_amount.slots["due_date"] == "2027-01-15"
 
@@ -101,11 +87,7 @@ def test_bill_mark_paid_and_negation():
 
 
 def test_brain_rules_calendar_confirmation_proposal():
-    intent = asyncio.run(
-        rules_classify(
-            "kal subah 9 baje doctor ki yaad dila dena", now=NOW
-        )
-    )
+    intent = asyncio.run(rules_classify("kal subah 9 baje doctor ki yaad dila dena", now=NOW))
     assert intent.skill == "reminder"
     assert intent.intent == "reminder_create"
     assert intent.dangerous_action == "create_reminder"
@@ -122,9 +104,7 @@ def test_brain_rules_calendar_confirmation_proposal():
 
 def test_emergency_beats_reminder():
     brain = BrainInterpreter(provider=None)
-    result = asyncio.run(
-        brain.understand("seene me dard hai, kal subah doctor ki yaad dila")
-    )
+    result = asyncio.run(brain.understand("seene me dard hai, kal subah doctor ki yaad dila"))
     assert result.intent.skill == "emergency"
     assert result.intent.intent == "emergency"
     assert result.source == "emergency_rules"

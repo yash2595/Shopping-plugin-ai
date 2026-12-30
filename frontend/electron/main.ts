@@ -6,6 +6,8 @@ import { readPageStateInPage, scrollToReviewsInPage, captureReviewsInPage, click
 import { captureTravelOptionsInPage } from '../src/services/travelCapture.js'
 import { applyTabWorkOp, createTabWork, syncTabs, whiteBoxLines, type TabWorkOp, type TabWorkState } from '../src/utils/multiTab.js'
 import { cursorPlanFor, hideAgentCursorInPage, showAgentCursorInPage } from '../src/utils/agentCursor.js'
+import { blockedDestination } from '../src/utils/sitePermissions.js'
+import { LIVE_BACKEND_URL, normalizeBackendUrl } from '../src/utils/backendConfig.js'
 
 // Keep Electron's runtime profile in the writable project workspace. The host
 // profile can be access-denied in managed environments, which breaks Chromium
@@ -918,7 +920,7 @@ ipcMain.handle('browser:navigation-context', (event) => { assertTrustedUi(event)
 
 const navigationExecutions = new Map<string, { fingerprint: string; result: Promise<{ success: boolean; message: string }> }>()
 async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent, data: {
-  kind: string; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string;
+  kind: string; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string; blockedHosts?: string[];
 }) {
   assertTrustedUi(event)
   const view = views.get(data?.tabId)
@@ -945,6 +947,10 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
       // Reuse URL validation and actual-load receipt; never click page-provided controls.
       const chosen = new URL(links[data.index! - 1])
       if (chosen.origin !== source.origin || retailerProfile(chosen.href)?.search !== false) throw new Error()
+      // Band list wala result khulega hi nahi — destination yahi
+      // pata chalta hai, isliye check bhi yahi, kholne se pehle.
+      const blockedResult = blockedDestination(data.blockedHosts, chosen.href)
+      if (blockedResult.blocked) return { success: false, message: blockedResult.reason }
       data = { ...data, kind: 'navigate', url: chosen.href }
     } catch { return { success: false, message: 'Product kholna abhi uplabdh nahi hai.' } }
   }
@@ -962,6 +968,9 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
   }
   if (data.kind === 'switch') {
     if (!data.targetTabId || !views.has(data.targetTabId)) return { success: false, message: 'Wo tab ab khula nahi hai.' }
+    const blockedTab = blockedDestination(
+      data.blockedHosts, views.get(data.targetTabId)!.webContents.getURL())
+    if (blockedTab.blocked) return { success: false, message: blockedTab.reason }
     switchActiveTab(data.targetTabId)
     return { success: activeTabId === data.targetTabId, message: 'Mange hue tab par aa gaya.' }
   }
@@ -990,6 +999,16 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
     if (activeTabId !== data.tabId || !mainWindow?.isFocused() || wc.getURL() !== source || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'Result kholne se pehle page badal gaya ya kaam ruk gaya.' }
   }
   if (data.kind === 'back' && !history.canGoBack() || data.kind === 'forward' && !history.canGoForward()) return { success: false, message: 'Us taraf koi page nahi hai.' }
+  // Destination check kholne se pehle: navigate ka URL, aur
+  // back/forward ka history wala agla/pichla page. Band list
+  // wali site in raasto se bhi nahi khulegi.
+  const historyDestination = data.kind === 'back' || data.kind === 'forward'
+    ? history.getEntryAtIndex(
+      history.getActiveIndex() + (data.kind === 'back' ? -1 : 1))?.url
+    : undefined
+  const blockedNav = blockedDestination(
+    data.blockedHosts, destination?.href || historyDestination || '')
+  if (blockedNav.blocked) return { success: false, message: blockedNav.reason }
   conversationNavigationCancels.get(data.tabId)?.()
   return await new Promise<{ success: boolean; message: string }>((resolve) => {
     let settled = false
@@ -1148,6 +1167,18 @@ ipcMain.handle('auth:clear-token', (event) => {
   return true
 })
 
+// Panel se set kiya backend pata (default live). Bridge sirf isi,
+// env wale, ya localhost origin se baat karta hai — anjaan https
+// site kabhi nahi, chahe renderer hi kyun na bheje.
+let configuredBackendOrigin = LIVE_BACKEND_URL
+ipcMain.handle('backend:set-url', (event, raw: unknown) => {
+  assertTrustedUi(event)
+  const clean = normalizeBackendUrl(raw)
+  if (!clean) return { ok: false, message: 'Backend ka pata sahi nahi laga.' }
+  configuredBackendOrigin = clean
+  return { ok: true, url: clean }
+})
+
 // Packaged file:// renderers use a trusted native HTTP bridge instead of widening
 // CORS to null origins. Retailer cookies and arbitrary destinations are excluded.
 ipcMain.handle('backend:request', async (event, data: {
@@ -1155,13 +1186,24 @@ ipcMain.handle('backend:request', async (event, data: {
 }) => {
   assertTrustedUi(event)
   try {
-    const base = new URL(process.env.SHOPPING_BACKEND_URL || 'http://localhost:8000')
+    const envBase = new URL(process.env.SHOPPING_BACKEND_URL || 'http://localhost:8000')
     const requested = new URL(data.url)
+    // Panel se set kiya backend (https, ya localhost http) bhi
+    // chalega — pehle sirf env/localhost bandha tha. Bharosemand UI
+    // se hi aata hai; raasta /v1/ bandha rehta hai.
+    const requestedLoopback = ['localhost', '127.0.0.1', '[::1]'].includes(requested.hostname)
+    const requestedOk = requested.origin === configuredBackendOrigin
+      || requested.origin === envBase.origin
+      || (requested.protocol === 'http:' && requestedLoopback)
+    const base = requested.origin === configuredBackendOrigin
+      && requested.origin !== 'http://localhost:8000'
+      ? requested : envBase
     const target = new URL(requested.pathname + requested.search, base.origin)
     const loopback = ['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)
     if (base.protocol !== 'https:' && !(base.protocol === 'http:' && loopback)
         || base.username || base.password || base.search || base.hash || requested.username || requested.password
-        || ![base.origin, 'http://localhost:8000'].includes(requested.origin) || !target.pathname.startsWith('/v1/')
+        || !requestedOk
+        || ![base.origin, configuredBackendOrigin, 'http://localhost:8000'].includes(requested.origin) || !target.pathname.startsWith('/v1/')
         || !['GET', 'POST', 'PATCH', 'DELETE'].includes(data.method)
         || data.body !== undefined && (typeof data.body !== 'string' || Buffer.byteLength(data.body) > 262144)) {
       throw new Error('Backend wali baat sahi nahi lagi.')

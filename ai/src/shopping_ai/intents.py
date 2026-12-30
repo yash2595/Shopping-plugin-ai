@@ -223,6 +223,143 @@ _EMERGENCY_PATTERNS = (
         r"\bgas\b[^.]{0,40}\b(?:tez\s+)?(?:badbu|boo|smell)\b|"
         r"\bgas\s+nikal\s+rahi\b|\bcylinder\s+se\s+gas\b",
     ),
+    # --- Fix round: stroke/daure/saans/zeher/aag/accident ke woh
+    # roop jo 60-vaakya parakh me miss hue (English + Devanagari-
+    # se-Roman + aam Hindi). Haalat par pattern hai, ek case par
+    # nahi; jaankari wala sawaal ("stroke ke baare me batao",
+    # "fire sale", "battery kharidni hai", "phone gir gaya")
+    # neeche ke pattern se nahi pakda jata.
+    (
+        "medical",
+        # Stroke ke sanket: chehra tedha / bol nahi / ek taraf sunn
+        # ya kamzori / chakkar ke saath sunn. Sirf "haath sunn pad
+        # gaya" baithne se bhi hota hai, isliye sunn ke saath dusra
+        # sanket (chakkar/chehra/bol/kamzori/aadha/baaya-daaya)
+        # chahiye; "baaya haath sunn" ek-tarfa hai, wahi khatra hai.
+        r"\bstroke\b[^.]{0,30}\b(?:ho gaya|ho gayi|aa gaya|aaya|having|had|"
+        r"lakshan|symptom|sunn|chehra|bol nahi)\b|"
+        r"\b(?:ko|having|had a|suffered a)\s+(?:a\s+)?stroke\b|"
+        r"\b(?:baaya|daaya|bayaan|dayaan|left|right)\s+"
+        r"(?:haath|pair|chehra|side|taraf)\b[^.]{0,30}\bsunn\b|"
+        r"\bsunn\b[^.]{0,40}\b(?:chakkar|chehra tedha|bol nahi|kamzori)\b|"
+        r"\bchakkar\b[^.]{0,50}\b(?:sunn|behosh|gir|ulti|pasina|"
+        r"bol nahi|chehra)\b|"
+        r"\baadha\s+(?:shareer|sharir|badan)\b[^.]{0,30}"
+        r"\b(?:sunn|kamzor|hil nahi)\b|"
+        r"\b(?:haath|pair)\s+(?:aur\s+pair\s+)?sunn\s+"
+        r"(?:ho gaya|ho gayi|pad gaya|pad gayi)\b[^.]{0,40}"
+        r"\b(?:chakkar|kamzori|bol|chehra|gir)\b|"
+        r"\blakwa\b[^.]{0,30}\b(?:ho gaya|aa gaya|maar gaya)\b|"
+        r"\bchehra\s+tedha\b|\bmunh\s+tedha\b|"
+        r"\bbol\s+nahi\s+pa\s+rahe\b|\bawaaz\s+band\s+ho\s+gayi\b"
+        r"[^.]{0,40}\b(?:sunn|chakkar|chehra)\b",
+    ),
+    (
+        "medical",
+        # Daure/jhatke English+Hindi: convulsing, seizure, daura
+        # padna, mirgi ka daura, shareer kaanp/akd raha.
+        r"\bconvuls\w*\b|\bseizure\b|\bepileptic\s+fit\b|"
+        r"\bdaur[ae]\s+(?:pad|aa\s+raha|ho\s+gaya)\w*\b|"
+        r"\b(?:pad|aa)\s+rahe\s+hain\s+daure\b|\bmirgi\b[^.]{0,30}"
+        r"\b(?:daura|daure|jhatke)\b|"
+        r"\bjhatke\s+(?:aa|pad)\w*\b|\bshareer\s+(?:kaanp|akad)\w*\b"
+        r"[^.]{0,40}\b(?:behosh|daura|jhatke|bukhar)\b|"
+        r"\bfits\s+pad\w*\b",
+    ),
+    (
+        "medical",
+        # Saans atakna/ghutna English+Hindi: choking, can't breathe,
+        # gale me phas gaya. "gale me kharash" emergency nahi hai.
+        r"\bchok(?:e|ing|ed)\b|\bcan'?t\s+breathe\b|"
+        r"\bcannot\s+breathe\b|\bdifficulty\s+breathing\b|"
+        r"\bbreathing\s+(?:difficulty|problem)\b|\bgasping\b|"
+        r"\bshortness\s+of\s+breath\b|"
+        r"\bgale\s+me\b[^.]{0,30}\b(?:phas|atak)\s+gaya\b|"
+        r"\bsaans\s+(?:atak|ghut|ruk)\w*\b|"
+        r"\bsaans\s+lene\s+me\b[^.]{0,20}\b(?:bahut\s+)?"
+        r"(?:mushkil|pareshani)\b|\bdam\s+ghut\w*\b",
+    ),
+    (
+        "medical",
+        # Zeher/keetnashak/phenyl/acid peena-khana-nigalna, battery/
+        # sikka nigalna (khaas bachcha). Shopping wali battery
+        # ("battery kharidni hai") yahan nahi aati: nigalna/khana
+        # kriya saath chahiye.
+        r"\b(?:keetnashak|keetanaashak|keetnashak|pesticide|insecticide|"
+        r"phenyl|acid|zeher|zahar|poison)\b[^.]{0,40}"
+        r"\b(?:pi|pee|kha|nigal|liya|li|gaya|gayi)\w*\b|"
+        r"\b(?:pi|pee|kha|nigal)\w*\b[^.]{0,30}"
+        r"\b(?:keetnashak|keetanaashak|pesticide|insecticide|phenyl|"
+        r"acid|zeher|zahar|poison)\b|"
+        r"\bswallow\w*\b[^.]{0,40}\b(?:battery|coin|poison|pill|"
+        r"magnet|button|marble|object)\b|"
+        r"\b(?:battery|sikka|magnet|button)\b[^.]{0,30}"
+        r"\b(?:nigal|kha\s+li|muh\s+me\s+daal)\w*\b|"
+        
+        r"\bbacch\w*\b[^.]{0,40}\b(?:nigal|kha\s+li)\w*\b",
+    ),
+    (
+        "self_harm",
+        # English/Devanagari-se-Roman khud-ko-nuksan: kill myself,
+        # want to die, khudkushi, aatmahatya (aatmahatyaa roop bhi).
+        r"\bkill\s+myself\b|\bwant\s+to\s+die\b|"
+        r"\bend\s+my\s+life\b|\btake\s+my\s+(?:own\s+)?life\b|"
+        r"\bkhudkushi\b|\baatma\s?hatyaa?\b|\baatmahatyaa\b|"
+        r"\bfaansi\s+(?:laga|kha)\w*\b|\bphansi\s+lagane\b|"
+        r"\bmar\s+jana\s+hai\b|\bjeena\s+nahi\s+hai\b",
+    ),
+    (
+        "accident_fire",
+        # Aag ke roop: on fire (ghar/kamra/gaadi/kapde ke saath;
+        # "team is on fire"/"fire sale" nahi), aag lagi/lag rahi,
+        # aag me phas, cylinder phatna/blast/dhamaka.
+        r"\b(?:house|home|room|kitchen|car|building|clothes|shirt|"
+        r"flat|shop|ghar|kamra|kamre|gaadi|kapde|dukaan)\b[^.]{0,30}"
+        r"\bon\s+fire\b|\bthere\s+is\s+a\s+fire\b|"
+        r"\bfire\s+(?:broke\s+out|lag\s+gayi)\b|"
+        r"\baag\s+(?:lagi\s+hai|lag\s+rahi|lag\s+gai|fail\s+gayi|"
+        r"phail\s+gayi)\b|"
+        r"\baag\s+me\b[^.]{0,30}\b(?:phas|phans|ghire)\w*\b|"
+        r"\bjal\s+raha\s+hai\b[^.]{0,30}\b(?:ghar|kamra|kamre|"
+        r"gaadi|dukaan|kapde)\b|"
+        r"\b(?:ghar|kamra|kamre|gaadi|dukaan|kapde)\b[^.]{0,30}"
+        r"\bjal\s+(?:raha|rahi|rahe)\b|"
+        r"\b(?:gas\s+)?cylinder\b[^.]{0,30}\b(?:phat|fat|blast|"
+        r"explod\w*)\b|\b(?:blast|dhamaka)\s+ho\s+gaya\b|"
+        r"\bsilendar\b[^.]{0,30}\bphat\b",
+    ),
+    (
+        "medical",
+        # Khoon ke roop: vomiting blood, khoon bah raha (Devanagari
+        # bah), bleeding heavily, naak/muh se khoon ruk nahi.
+        r"\bvomit\w*\b[^.]{0,30}\bblood\b|\bblood\b[^.]{0,30}"
+        r"\bvomit\w*\b|\bkhoon\s+ki\s+ulti\w*\b|"
+        r"\bulti\w*\s+me\s+khoon\b|"
+        r"\bkhoon\s+(?:bah|beh|nikal)\w*\b|"
+        r"\bbleeding\s+(?:heavily|badly|a\s+lot)\b|"
+        r"\bheavy\s+bleeding\b|\bblood\s+loss\b|"
+        r"\b(?:naak|munh|muh|sar|chot)\b[^.]{0,30}\bkhoon\b"
+        r"[^.]{0,30}\bruk\w*\s+nahi\b",
+    ),
+    (
+        "medical",
+        # Behosh English roop: fainted, unconscious, passed out,
+        # not responding. "faint smell" jaisi baat nahi pakdi jati.
+        r"\bfainted\b|\bunconscious\b|\bpassed\s+out\b|"
+        r"\bnot\s+responding\b|\bbehoshi\b|"
+        r"\bhosh\s+me\s+nahi\b|\baankh\s+nahi\s+khol\s+raha\b",
+    ),
+    (
+        "accident_fire",
+        # Accident ke roop: car/bike accident, takkar, gaadi palat,
+        # phas gaya. Sirf "accident ke baare me" jaankari nahi.
+        r"\b(?:car|bike|gaadi|truck|bus)\s+accident\b|"
+        r"\baccident\b[^.]{0,40}\b(?:ho\s+gaya|hua|phas|trapped|"
+        r"chot|khoon|behosh)\b|"
+        r"\btakkar\s+ho\s+gayi\b|\bgaadi\s+palat\s+gayi\b|"
+        r"\btruck\s+ne\s+takkar\b|\bphas\s+gaya\s+hai\b[^.]{0,40}"
+        r"\b(?:gaadi|aag|lift|paani)\b",
+    ),
     (
         "medical",
         # Bijli ka taar chhoo jana + jhatka: "bijli ka taar chhoo
@@ -470,8 +607,7 @@ def social_fallback(message: str, language: str = "hi-Latn") -> SocialReply:
         ),
         "identity": (
             "I'm Vaani, an AI companion. We can talk while I help you browse.",
-            "Main Vaani hoon, ek AI saathi. "
-            "Mujhse baat karke shopping mein help le sakte ho.",
+            "Main Vaani hoon, ek AI saathi. Mujhse baat karke shopping mein help le sakte ho.",
         ),
         "help": (
             "I can help you browse supported stores and compare product details. "

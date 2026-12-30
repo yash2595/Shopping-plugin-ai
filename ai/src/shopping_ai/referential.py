@@ -225,7 +225,7 @@ def _ordinal_of(text: str) -> tuple[int | None, int]:
         # "reviews dikha do pehle" / "pehle reminder laga do" me pehle
         # kram ka shabd hai, pehla product nahi.
         if match.group(1) == "pehle" and not re.match(
-            r"\s+(?:wala|wale|wali)\b", text[match.end():]
+            r"\s+(?:wala|wale|wali)\b", text[match.end() :]
         ):
             continue
         return _ORDINALS[match.group(1)], match.start()
@@ -408,10 +408,7 @@ def parse_referential(message: str) -> ReferentialParse | None:
         kept = [
             clause
             for clause in (c.strip() for c in _CLAUSE_SPLIT_RE.split(text))
-            if clause
-            and not (
-                re.search(r"\bcart\b", clause) and _clause_negated(clause)
-            )
+            if clause and not (re.search(r"\bcart\b", clause) and _clause_negated(clause))
         ]
         if kept and not any(re.search(r"\bcart\b", clause) for clause in kept):
             text = ", ".join(kept)
@@ -430,10 +427,7 @@ def parse_referential(message: str) -> ReferentialParse | None:
     ordinal_values = {
         _ORDINALS[m.group(1)]
         for m in _ORDINAL_RE.finditer(text)
-        if not (
-            m.group(1) == "pehle"
-            and not re.match(r"\s+(?:wala|wale|wali)\b", text[m.end():])
-        )
+        if not (m.group(1) == "pehle" and not re.match(r"\s+(?:wala|wale|wali)\b", text[m.end() :]))
     }
     if len(ordinal_values) > 1 and "," not in text:
         # "open first and second offers" uljhan hai, guess nahi karenge.
@@ -500,9 +494,7 @@ def parse_referential(message: str) -> ReferentialParse | None:
     primary = actions[-1]
     # "ye wala nahi, dusra wala kholo": mana hissa deictic hai, koi
     # ordinal replacement nahi — partial negation, correction nahi.
-    deictic_negated = bool(
-        re.search(r"\b(?:ye|yeh|wo|woh)\s+wala\s+(?:nahi|nahin)\b", text)
-    )
+    deictic_negated = bool(re.search(r"\b(?:ye|yeh|wo|woh)\s+wala\s+(?:nahi|nahin)\b", text))
     return ReferentialParse(
         intent=primary.tool,
         actions=tuple(actions),

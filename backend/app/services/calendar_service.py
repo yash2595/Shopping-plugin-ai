@@ -135,12 +135,40 @@ class CalendarService:
         if data.remind_at.astimezone(timezone.utc) <= (now or utc_now()):
             return None, "REMINDER_IN_PAST"
         settings = get_settings()
+        remind_at = data.remind_at.astimezone(timezone.utc)
+        # Double-click / double-POST idempotency: thodi der ke andar
+        # bilkul wahi reminder dobara aaye to wahi row wapas milegi,
+        # dusri row nahi banegi. Advisory lock concurrent request
+        # ko bhi kram me rakhta hai.
+        window = settings.REMINDER_DUPLICATE_WINDOW_SECONDS
+        if window > 0:
+            fingerprint = "|".join(
+                [
+                    data.title,
+                    remind_at.isoformat(),
+                    data.recurrence,
+                    data.note or "",
+                ]
+            )
+            self.repo.lock_reminder_create(db, user.id, fingerprint)
+            existing = self.repo.find_recent_duplicate_reminder(
+                db,
+                user_id=user.id,
+                title=data.title,
+                remind_at=remind_at,
+                recurrence=data.recurrence,
+                note=data.note,
+                since=(now or utc_now()) - timedelta(seconds=window),
+            )
+            if existing is not None:
+                db.commit()
+                db.refresh(existing)
+                return existing, None
         if (
             self.repo.count_active_reminders(db, user.id)
             >= settings.MAX_ACTIVE_REMINDERS_PER_USER
         ):
             return None, "REMINDER_LIMIT_REACHED"
-        remind_at = data.remind_at.astimezone(timezone.utc)
         reminder = self.repo.create_reminder(
             db,
             user_id=user.id,

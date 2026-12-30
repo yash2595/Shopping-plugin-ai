@@ -4,9 +4,14 @@ import type { MarketResult } from '../../types/assistant.ts'
 import { safeConversationUrl } from '../../utils/browserConversation.ts'
 import {
   BUYER_GUIDE_FEEDBACK_NOTE,
+  BUYER_GUIDE_LOADING_LABEL,
+  BUYER_GUIDE_LOCAL_FALLBACK_LABEL,
+  BUYER_GUIDE_SERVER_LABEL,
   applyBuyerFeedback,
   buildBuyerGuide,
+  buyerGuideRequestPayload,
   offersFromMarketResult,
+  type BuyerGuide,
   type BuyerGuideFeedback,
   type BuyerGuidePick,
 } from '../../utils/buyerGuide.ts'
@@ -24,8 +29,11 @@ const priceLabel = (pick: BuyerGuidePick) =>
 /**
  * Buyer guide (parity C5/C6/C7): top picks wajah ke saath, trade-off,
  * tulna table, saboot/source link, keemat badal sakti hai chetaavni,
- * "pasand nahi / aisa aur dikhao" feedback. Data sirf page/backend
- * saboot se; khaali ho to imaandaar khaali haalat, nakli pick kabhi nahi.
+ * "pasand nahi / aisa aur dikhao" feedback. Guide pehle server se
+ * aati hai (POST /v1/buyer-guide); server na mile to isi screen ka
+ * local hisaab saaf label ke saath dikhta hai — dono me data sirf
+ * page/backend saboot se, khaali ho to imaandaar khaali haalat,
+ * nakli pick kabhi nahi.
  */
 export const BuyerGuidePanel: React.FC<BuyerGuidePanelProps> = ({ marketResult, category, budgetMax }) => {
   const [feedback, setFeedback] = useState<BuyerGuideFeedback>({ notInterested: [], moreLikeThis: [] })
@@ -44,15 +52,45 @@ export const BuyerGuidePanel: React.FC<BuyerGuidePanelProps> = ({ marketResult, 
     }).catch(() => { /* account/backend na ho to imaandaar khaali haalat */ })
   }, [])
 
-  const guide = useMemo(() => {
-    const { offers, skippedWithoutEvidence } = offersFromMarketResult(marketResult)
-    return buildBuyerGuide(
-      { category: category ?? marketResult?.discovery?.query ?? null, budgetMax: budgetMax ?? null },
-      offers,
-      feedback,
-      skippedWithoutEvidence,
-    )
-  }, [marketResult, category, budgetMax, feedback])
+  const need = useMemo(() => ({
+    category: category ?? marketResult?.discovery?.query ?? null,
+    budgetMax: budgetMax ?? null,
+  }), [marketResult, category, budgetMax])
+  const { offers, skippedWithoutEvidence } = useMemo(
+    () => offersFromMarketResult(marketResult), [marketResult])
+  // Local hisaab hamesha tayyar: server jawab aane tak yahi dikhta hai
+  // (label ke saath), server na mile to yahi imaandaar fallback hai.
+  const localGuide = useMemo(
+    () => buildBuyerGuide(need, offers, feedback, skippedWithoutEvidence),
+    [need, offers, feedback, skippedWithoutEvidence],
+  )
+  const [serverGuide, setServerGuide] = useState<{ key: string; guide: BuyerGuide } | null>(null)
+  const [serverFailedKey, setServerFailedKey] = useState<string | null>(null)
+  // Request ki pehchan: need/offers/feedback badle to nayi server
+  // guide; purana jawab nayi haalat par kabhi nahi chipkega.
+  const requestKey = useMemo(
+    () => (offers.length ? JSON.stringify(buyerGuideRequestPayload(need, offers, feedback)) : ''),
+    [need, offers, feedback],
+  )
+  useEffect(() => {
+    if (!requestKey) return
+    let cancelled = false
+    apiClient.fetchBuyerGuide(need, offers, feedback, skippedWithoutEvidence)
+      .then((guide) => { if (!cancelled) setServerGuide({ key: requestKey, guide }) })
+      .catch(() => { if (!cancelled) setServerFailedKey(requestKey) })
+    return () => { cancelled = true }
+    // need/offers/feedback requestKey me bandhe hain; wahi badlav ka sanket hai.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [requestKey])
+
+  const guide = serverGuide?.key === requestKey && requestKey ? serverGuide.guide : localGuide
+  const guideLabel = !requestKey
+    ? null
+    : guide.source === 'server'
+      ? BUYER_GUIDE_SERVER_LABEL
+      : serverFailedKey === requestKey
+        ? BUYER_GUIDE_LOCAL_FALLBACK_LABEL
+        : BUYER_GUIDE_LOADING_LABEL
 
   const giveFeedback = (pick: BuyerGuidePick, kind: 'not_interested' | 'more_like_this') => {
     setFeedback((current) => applyBuyerFeedback(current, pick.title, kind))
@@ -71,6 +109,7 @@ export const BuyerGuidePanel: React.FC<BuyerGuidePanelProps> = ({ marketResult, 
     <section aria-label="Kharidne ki guide" className="rounded-xl border border-emerald-900 bg-emerald-950/20 p-3 space-y-3 text-xs text-neutral-200 select-text">
       <div>
         <h3 className="font-semibold text-emerald-200">Kharidne ki guide — saboot ke saath</h3>
+        {guideLabel && <p className="mt-1 text-neutral-400">{guideLabel}</p>}
         <p className="mt-1 text-amber-200">{guide.honestNote}</p>
         <p className="mt-1 text-neutral-400">{guide.checkoutNote}</p>
       </div>
@@ -90,6 +129,7 @@ export const BuyerGuidePanel: React.FC<BuyerGuidePanelProps> = ({ marketResult, 
             Abhi guide banane layak saboot wala option nahi hai. Pehle bolo kya kharidna hai —
             dukaan ke page se keemat aur saboot milega tabhi top picks dikhaungi, andaze se kuch nahi banaungi.
             {guide.skippedWithoutEvidence > 0 && ` (${guide.skippedWithoutEvidence} option bina pakki keemat/saboot ke bahar rakhe hain.)`}
+            {guide.screenedOut > 0 && ` (${guide.screenedOut} option server ne suraksha jaanch me bahar rakhe hain.)`}
           </p>
         )
         : (
@@ -153,6 +193,9 @@ export const BuyerGuidePanel: React.FC<BuyerGuidePanelProps> = ({ marketResult, 
             )}
             {guide.skippedWithoutEvidence > 0 && (
               <p className="text-neutral-400">{guide.skippedWithoutEvidence} option bina pakki keemat/saboot ke guide se bahar rakhe hain.</p>
+            )}
+            {guide.screenedOut > 0 && (
+              <p className="text-neutral-400">{guide.screenedOut} option server ne suraksha jaanch me bahar rakhe hain (page text me chhupe nirdesh ka shak tha).</p>
             )}
           </>
         )}

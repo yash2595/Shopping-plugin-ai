@@ -131,8 +131,8 @@ test('backend status taaza, web preview nakli tab title nahi, reminder seema scr
 test('shortcut trigger phrase boli se milti hai, ho gaya sirf workflow done par', () => {
   const app = src('src/App.tsx')
   assert.match(app, /normalizePhrase\(row\.trigger_phrase\) === normalizePhrase\(question\)/)
-  assert.match(app, /apiClient\.runShortcut\(spokenShortcut\.id\)/)
-  assert.match(app, /\['done', 'completed'\]\.includes\(run\.workflow_status\)/)
+  assert.match(app, /apiClient\.runShortcutByPhrase\(question\)/)
+  assert.match(app, /\['done', 'completed'\]\.includes\(workflowStatus\)/)
   const panel = src('src/components/saarthi/ShortcutSchedulePanel.tsx')
   assert.match(panel, /onShortcutsChanged/)
   assert.match(panel, /runDone \? 'verified' : 'doing'/)

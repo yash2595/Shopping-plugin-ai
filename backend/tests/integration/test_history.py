@@ -79,7 +79,10 @@ def test_history_returns_accepted_only_and_insufficient_data_with_less_than_3(
     assert h1["count"] == 1
     assert h1["verdict"] == "insufficient_data"
     assert h1["reason"] == "not_enough_observations"
-    assert h1["min"] is None
+    # Data hai to stats sahi aayenge; verdict hi insufficient hai.
+    assert decimal.Decimal(h1["min"]) == decimal.Decimal("200.00")
+    assert decimal.Decimal(h1["max"]) == decimal.Decimal("200.00")
+    assert decimal.Decimal(h1["average"]) == decimal.Decimal("200.00")
     assert h1["observations"][0]["price"] == "200.00"
 
     # 3. Add 2nd accepted observation -> still < 3 -> insufficient_data
@@ -99,7 +102,9 @@ def test_history_returns_accepted_only_and_insufficient_data_with_less_than_3(
     assert h2["count"] == 2
     assert h2["verdict"] == "insufficient_data"
     assert h2["reason"] == "not_enough_observations"
-    assert h2["min"] is None
+    assert decimal.Decimal(h2["min"]) == decimal.Decimal("190.00")
+    assert decimal.Decimal(h2["max"]) == decimal.Decimal("200.00")
+    assert decimal.Decimal(h2["average"]) == decimal.Decimal("195.00")
 
     # 4. Add 3rd accepted observation across 8 days -> count=3, span=8 days -> computes real verdict and stats
     obs3 = PriceObservation(

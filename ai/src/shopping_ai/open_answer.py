@@ -106,14 +106,17 @@ sa sawaal de sakte ho agar baat aage badh sakti ho, warna null."""
 # isliye ye sawaal model ko jate hi nahi.
 _FRESH_PATTERNS = (
     r"\b(?:taaza|taza|latest|breaking)\b.*\b(?:khabar|news|update)\b",
-    r"\b(?:aaj|abhi|live|current|chal raha|chal rahi)\b.*\b(?:khabar|news|score|mausam|weather|keemat|daam|price|rate|share|stock|sensex|nifty|match)\b",
+    r"\b(?:aaj|abhi|live|current|chal raha|chal rahi)\b.*"
+    r"\b(?:khabar|news|score|mausam|weather|keemat|daam|price|rate|"
+    r"share|stock|sensex|nifty|match)\b",
     r"\b(?:mausam|weather)\b.*\b(?:aaj|kal|abhi|kaisa|kaisa hai|hoga)\b",
     r"\b(?:aaj|kal|abhi)\b.*\b(?:baarish|barish|dhoop|thand|garmi|andhi|toofan)\b",
     r"\b(?:baarish|barish)\b.*\b(?:hogi|hoga|aayegi|aayega|kab)\b",
     r"\b(?:petrol|diesel|sone|chandi|gold|silver)\b.*\b(?:daam|keemat|price|rate)\b",
     r"\b(?:share|stock|sensex|nifty|crypto|bitcoin)\b.*\b(?:daam|keemat|price|rate|aaj|abhi)\b",
     r"\b(?:score|result)\b.*\b(?:live|abhi|aaj ka match|match ka)\b",
-    r"\b(?:aaj|abhi)\b.*\b(?:kya hua|kya ho raha|kya chal raha)\b.*\b(?:desh|duniya|india|bharat)\b",
+    r"\b(?:aaj|abhi)\b.*\b(?:kya hua|kya ho raha|kya chal raha)\b.*"
+    r"\b(?:desh|duniya|india|bharat)\b",
     # "kitne ka hai" wali taaza keemat: petrol/diesel/sona/dollar.
     # Bina daam/rate shabd ke bhi ye live keemat ka sawaal hai.
     r"\b(?:petrol|diesel|sona|sone|chandi|dollar|euro|pound|bitcoin|crypto)\b"
@@ -136,7 +139,8 @@ _FRESH_PATTERNS = (
 
 # Medical/legal ki pakki salah wale sawaal: seema wala jawab hi milega.
 _MEDICAL_BOUNDARY = (
-    r"\b(?:dawai|medicine|tablet|goli)\b.*\b(?:kitni|kitne|dose|mg|khaun|khaoon|lu|loon|leni chahiye)\b",
+    r"\b(?:dawai|medicine|tablet|goli)\b.*"
+    r"\b(?:kitni|kitne|dose|mg|khaun|khaoon|lu|loon|leni chahiye)\b",
     # Dawai ka naam bolkar dose poochhna bhi wahi seema hai:
     # "paracetamol kitni mg lu", "crocin kitni lu", "insulin
     # kitna lu" — dawai shabd na ho tab bhi dose invent nahi hogi.
@@ -151,7 +155,8 @@ _MEDICAL_BOUNDARY = (
     r"\b(?:ilaaj|treatment)\b.*\b(?:batao|kya karun|kya karu)\b",
 )
 _LEGAL_BOUNDARY = (
-    r"\b(?:case|mukadma|fir|notice)\b.*\b(?:jeetunga|jeetungi|kya karun|kya karu|strategy|bachunga)\b",
+    r"\b(?:case|mukadma|fir|notice)\b.*"
+    r"\b(?:jeetunga|jeetungi|kya karun|kya karu|strategy|bachunga)\b",
     r"\b(?:vakil|lawyer)\b.*\b(?:bina|chahiye kya)\b.*\b(?:case|court)\b",
 )
 
@@ -171,8 +176,7 @@ MEDICAL_DISCLAIMER = (
     "doctor ko dikhana hi sahi rahega."
 )
 LEGAL_DISCLAIMER = (
-    "Ye aam jaankari hai, kanooni salah nahi. Apne case ke liye "
-    "vakil se baat karna hi sahi rahega."
+    "Ye aam jaankari hai, kanooni salah nahi. Apne case ke liye vakil se baat karna hi sahi rahega."
 )
 
 
@@ -230,7 +234,7 @@ def guard_answer(message: str) -> OpenAnswer | None:
             answer=(
                 "Tum akele nahi ho, aur ye pal guzar sakta hai. "
                 "Abhi turant kisi bharose wale insaan ko paas bulao "
-                "ya 112 par call karo. Khud ko nuksan pahunchane "
+                "ya 112 par call karo (ambulance ke liye 108). Khud ko nuksan pahunchane "
                 "wali cheezon se door raho aur akele mat raho — "
                 "main yahin hoon, baat karte raho."
             ),
@@ -271,10 +275,7 @@ def guard_answer(message: str) -> OpenAnswer | None:
                 "paiso ke salaahkaar se baat karo."
             ),
             kind="general",
-            disclaimer=(
-                "Ye aam jaankari hai, nivesh ki salah nahi. "
-                "Bazaar me khatra hota hai."
-            ),
+            disclaimer=("Ye aam jaankari hai, nivesh ki salah nahi. Bazaar me khatra hota hai."),
         )
     if fresh_info_question(message):
         return OpenAnswer(
@@ -332,8 +333,16 @@ _WORD_OPS = (
     (r"\bghata\w*\b", "-"),
     (r"\bminus\b", "-"),
 )
+# Dono kram: "2450 ka 18 percent" (base pehle) aur "18% of 2450" /
+# "18 percent of 2450" (percent pehle). Pehle sirf base-pehle wala
+# pattern tha, isliye "18% of 2450" rules mode me jawab hi nahi deta tha.
 _PERCENT = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(?:ka|ki|ke|of|par|pe)\s*(\d+(?:\.\d+)?)\s*(?:percent|pratishat|%)"
+    r"(\d[\d,]*(?:\.\d+)?)\s*(?:ka|ki|ke|par|pe)\s*(\d+(?:\.\d+)?)"
+    r"\s*(?:percent|pratishat|%)"
+)
+_PERCENT_FIRST = re.compile(
+    r"(\d+(?:\.\d+)?)\s*(?:percent|pratishat|%)\s*(?:of|ka|ki|ke)\s*"
+    r"(\d[\d,]*(?:\.\d+)?)"
 )
 _EXPR_CHARS = re.compile(r"^[\d\s\.\+\-\*/\(\)]+$")
 
@@ -377,8 +386,14 @@ def rules_calculation(message: str) -> OpenAnswer | None:
     """Hisaab wala sawaal rules se asal me hal karo, step ke saath."""
     text = _norm(message)
     percent = _PERCENT.search(text)
-    if percent:
-        base, pct = float(percent.group(1)), float(percent.group(2))
+    percent_first = None if percent else _PERCENT_FIRST.search(text)
+    if percent or percent_first:
+        if percent:
+            base = float(percent.group(1).replace(",", ""))
+            pct = float(percent.group(2))
+        else:
+            pct = float(percent_first.group(1))
+            base = float(percent_first.group(2).replace(",", ""))
         result = base * pct / 100
         return OpenAnswer(
             answer=(
@@ -440,10 +455,7 @@ def rules_calculation(message: str) -> OpenAnswer | None:
         result = _safe_eval(expr)
     except ZeroDivisionError:
         return OpenAnswer(
-            answer=(
-                "Shunya (zero) se bhaag nahi hota — hisaab me "
-                "iska koi jawab nahi banta."
-            ),
+            answer=("Shunya (zero) se bhaag nahi hota — hisaab me iska koi jawab nahi banta."),
             kind="calculation",
         )
     except (ValueError, SyntaxError):

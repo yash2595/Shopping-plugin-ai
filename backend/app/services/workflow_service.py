@@ -38,6 +38,7 @@ from app.schemas.tool_flow import (
     ToolContextRead,
 )
 from app.services.review_verdict_service import prepare_reviews
+from app.services.text_safety import mask_secrets
 from app.services.snapshot_service import SnapshotService
 from app.services.workflow_tool_handlers import WorkflowToolHandlers, clean_offers
 
@@ -72,7 +73,7 @@ async def _local_handler(step):
         )
     if step.tool == "emergency_guidance":
         return StepOutcome(
-            verified=True, detail="112 par call karne ki jaankari di gayi."
+            verified=True, detail="112 (ambulance ke liye 108) par call karne ki jaankari di gayi."
         )
     if step.tool in {"propose_answer", "email_draft"}:
         return StepOutcome(
@@ -114,8 +115,11 @@ class WorkflowService:
             understood=payload.understood or "Samajh gaya.",
             clarification_question=payload.clarification_question,
         )
+        # heard/goal DB me plain secret ke saath kabhi nahi:
+        # password/OTP/CVV/PIN mask karke hi state banta hai.
+        goal, _ = mask_secrets(payload.goal)
         state = self.orchestrator.create_from_intent(
-            _principal(user), intent, goal=payload.goal, heard=payload.goal
+            _principal(user), intent, goal=goal, heard=goal
         )
         return self._insert(db, user, state)
 
@@ -139,12 +143,13 @@ class WorkflowService:
             )
             for s in payload.steps
         )
+        goal, _ = mask_secrets(payload.goal)
         state = self.orchestrator.create_custom(
             _principal(user),
             skill=payload.skill,
             intent_name=payload.intent,
-            goal=payload.goal,
-            heard=payload.goal,
+            goal=goal,
+            heard=goal,
             understood=payload.understood or "Samajh gaya.",
             steps=steps,
         )

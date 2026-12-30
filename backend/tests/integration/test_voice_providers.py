@@ -101,8 +101,12 @@ def test_elevenlabs_without_key_is_not_ready_and_503_never_fake(client, auth_hea
     assert stt.status_code == 503
     assert stt.json()["error"]["code"] == "ELEVENLABS_STT_NOT_CONFIGURED"
     assert "text" not in stt.json()
+    # Anokha text: chhoti awaaz cache se baj sakti hai, provider fail
+    # par bhi cache hit 200 dega — fail raasta jaanchne ke liye naya text.
     tts = client.post(
-        "/v1/ai/voice/synthesize", headers=auth_headers, json={"text": "Namaste"}
+        "/v1/ai/voice/synthesize",
+        headers=auth_headers,
+        json={"text": "Namaste, ye fail jaanch wali anokhi line hai"},
     )
     assert tts.status_code == 503
     assert tts.json()["error"]["code"] == "ELEVENLABS_TTS_NOT_CONFIGURED"
@@ -377,8 +381,12 @@ def test_gemini_provider_failure_is_503_and_never_leaks(client, auth_headers):
     )
     assert stt.status_code == 503
     assert stt.json()["error"]["code"] == "GEMINI_STT_FAILED"
+    # Anokha text: chhoti awaaz cache se baj sakti hai, provider fail
+    # par bhi cache hit 200 dega — fail raasta jaanchne ke liye naya text.
     tts = client.post(
-        "/v1/ai/voice/synthesize", headers=auth_headers, json={"text": "Namaste"}
+        "/v1/ai/voice/synthesize",
+        headers=auth_headers,
+        json={"text": "Namaste, ye gemini fail jaanch wali anokhi line hai"},
     )
     assert tts.status_code == 503
     assert tts.json()["error"]["code"] == "GEMINI_TTS_FAILED"

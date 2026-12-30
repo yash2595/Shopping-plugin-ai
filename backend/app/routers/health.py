@@ -12,7 +12,7 @@ def get_health_service() -> HealthService:
     return HealthService()
 
 
-@router.get("/health")
+@router.api_route("/health", methods=["GET", "HEAD"])
 def health_check():
     """Process up check. Also reports AI provider state so a mock provider
     is never mistaken for a real model (provider names only, no secrets).
@@ -49,7 +49,7 @@ def health_check():
             "reminders_enabled": True,
             "bills_enabled": True,
             "timezone": "Asia/Calcutta",
-            "due_notifications": "worker_or_internal_job",
+            "due_notifications": "internal_worker_loop",
             "payment_execution": False,
         },
         # Travel haalat: plan/options/compare chalu hai, options
@@ -109,7 +109,7 @@ def _unique_health(settings) -> dict:
     }
 
 
-@router.get("/health/ready")
+@router.api_route("/health/ready", methods=["GET", "HEAD"])
 def readiness(
     db: Session = Depends(get_db),
     health_service: HealthService = Depends(get_health_service),
@@ -124,7 +124,7 @@ def readiness(
     return {"status": "ready"}
 
 
-@router.get("/health/db")
+@router.api_route("/health/db", methods=["GET", "HEAD"])
 def db_health_check(
     db: Session = Depends(get_db),
     health_service: HealthService = Depends(get_health_service),

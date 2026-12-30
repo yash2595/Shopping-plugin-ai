@@ -47,6 +47,7 @@ from app.models.integration import (
     IntegrationAuditEvent,
 )
 from app.models.user import User
+from app.services.text_safety import mask_secrets
 
 logger = logging.getLogger("ai_shopping_copilot.integrations")
 
@@ -155,14 +156,20 @@ class IntegrationService:
                 f"Email body {self.settings.EMAIL_MAX_BODY_CHARS} characters "
                 "se badi nahi ho sakti.",
             )
+        # Bola/likha gaya password/OTP/CVV/PIN draft me plain kabhi
+        # store nahi hoga — mask karke hi DB me jayega, aur content
+        # hash bhi usi masked roop par bandhega taaki confirmation
+        # gate wahi bheje jo store hai.
+        subject, _ = mask_secrets(payload.subject)
+        body_text, _ = mask_secrets(payload.body_text)
         draft = EmailDraft(
             user_id=user.id,
             recipient_email=payload.recipient_email,
-            subject=payload.subject,
-            body_text=payload.body_text,
+            subject=subject,
+            body_text=body_text,
             status="draft",
             content_hash=email_content_hash(
-                payload.recipient_email, payload.subject, payload.body_text
+                payload.recipient_email, subject, body_text
             ),
         )
         db.add(draft)

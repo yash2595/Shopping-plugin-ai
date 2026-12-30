@@ -47,7 +47,8 @@ _FALLBACK_WORD = r"\bemergency\b|इमरजेंसी|आपातकाल"
 _FALLBACK_NEGATED = r"emergency (?:nahi|nahin|nhi)|koi emergency nahi|इमरजेंसी नहीं"
 
 EMERGENCY_GUIDANCE = (
-    "Ye emergency lagti hai. Turant 112 par call karo. "
+    "Ye emergency lagti hai. Turant 112 par call karo; "
+    "ambulance ke liye 108 par bhi call kar sakte ho. "
     "Shopping ya memory ka jawab iske baad hi milega."
 )
 
