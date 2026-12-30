@@ -2,7 +2,7 @@ import decimal
 import uuid
 from datetime import datetime, timezone
 from typing import TYPE_CHECKING, Any, List, Optional
-from sqlalchemy import Boolean, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Numeric, String, Text, UniqueConstraint, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -113,6 +113,15 @@ class ProductSnapshot(Base):
         nullable=False,
     )
 
+    __table_args__ = (
+        Index(
+            "ix_product_snapshots_user_created",
+            "user_id",
+            text("created_at DESC"),
+        ),
+        Index("ix_product_snapshots_created", "created_at"),
+    )
+
     # Relationships
     user: Mapped["User"] = relationship(
         "User",
@@ -162,9 +171,12 @@ class PriceObservation(Base):
         default=utc_now,
         nullable=False,
     )
+    # index=True matches ix_price_observations_recorded_at created by
+    # migration 234eb99aacb2 (time-window queries filter on recorded_at).
     recorded_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=utc_now,
+        index=True,
         nullable=False,
     )
     status: Mapped[str] = mapped_column(
@@ -172,6 +184,25 @@ class PriceObservation(Base):
         default="accepted",
         nullable=False,
     )  # 'accepted' | 'pending' | 'rejected'
+
+    __table_args__ = (
+        Index(
+            "ix_price_observations_listing_status_captured",
+            "listing_id",
+            "status",
+            text("captured_at DESC"),
+        ),
+        Index(
+            "ix_price_observations_user_captured",
+            "user_id",
+            text("captured_at DESC"),
+        ),
+        Index(
+            "ix_price_observations_captured_recorded",
+            "captured_at",
+            "recorded_at",
+        ),
+    )
 
     # Relationships
     listing: Mapped["Listing"] = relationship(
