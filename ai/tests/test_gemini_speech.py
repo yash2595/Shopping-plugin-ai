@@ -468,5 +468,6 @@ def test_tts_38_interactions_api_tez_raasta():
         assert body["response_format"] == {"type": "audio"}
         assert body["generation_config"]["speech_config"] == [{"voice": "Kore"}]
         assert body["store"] is False
+        assert body["input"] == "Namaste, main Vaani hoon."
 
     asyncio.run(scenario())

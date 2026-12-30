@@ -275,7 +275,9 @@ class GeminiSpeechProvider:
         WAV aaye to waisa, raw PCM aaye to 24kHz WAV me lapeto."""
         body = {
             "model": self.tts_model,
-            "input": _TTS_INSTRUCTIONS[language] + text,
+            # Interactions model input ko shabd-dar-shabd bolta hai:
+            # instruction yahan joda to wo bhi sunai dega (live proof).
+            "input": text,
             "response_format": {"type": "audio"},
             "generation_config": {"speech_config": [{"voice": self.voice}]},
             "store": False,
