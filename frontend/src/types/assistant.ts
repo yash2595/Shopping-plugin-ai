@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { AgentEvent, AgentRunState } from './agentEvents'
 
 export interface AnalysisProduct {
@@ -26,7 +27,7 @@ export interface ShoppingAnalysis {
   inference_fallback?: 'deterministic' | 'cloud' | null
 }
 
-export interface ConversationTurn { id: string; role: 'user' | 'assistant'; text: string }
+export interface ConversationTurn { id: string; role: 'user' | 'assistant'; text: string; /** Brain route jis par ye jawab bana (feedback ke liye). */ route?: string }
 export interface BrowserGoalPlan {
   plan_id: string; status: 'ready' | 'needs_input' | 'not_navigation'; processing: 'rules' | 'model';
   inference_fallback: 'deterministic' | 'cloud' | null;
@@ -45,6 +46,14 @@ export interface ShoppingPanelIntegration {
   onEraseStoredData?: () => Promise<void>
   onCheckUsage?: () => Promise<void>
   privacyStatus?: string
+  /** Settings jagah: data export, izaazat record, yaadein, account delete (App banata hai). */
+  privacySettings?: ReactNode
+  /** Vaani ki khaas madad panel: review bharosa, daam rakshak, form madad (App banata hai). */
+  uniquePanel?: ReactNode
+  /** Reminder + bill panel: yaad dilana, bill/recharge yaad (App banata hai). */
+  reminderBillPanel?: ReactNode
+  /** Yatra panel: train/flight/hotel plan, tulna, booking seema (App banata hai). */
+  travelPanel?: ReactNode
   diagnosticReport?: string
   conversation?: ConversationTurn[]
   onVoiceListening?: (listening: boolean) => void
@@ -56,6 +65,46 @@ export interface ShoppingPanelIntegration {
   onVoiceTurn?: (question: string) => Promise<string | import('../services/voiceConversation').VoiceTurnResult>
   onStopShopping?: () => void
   onInterruptShopping?: () => void
+  ledger?: import('../skills/saarthiSkills.ts').LedgerEntry[]
+  /** Save kiya kaam / samay wala kaam bhi white-box ledger me jaye. */
+  onShortcutLedger?: (phase: import('../skills/saarthiSkills.ts').LedgerPhase, message: string) => void
+  /** Kisi bhi feature ka kadam sahi feature naam ke saath hisaab me. */
+  onLedger?: (phase: import('../skills/saarthiSkills.ts').LedgerPhase,
+    skill: import('../skills/saarthiSkills.ts').SkillId, message: string) => void
+  /** Save kiye kaam ki taaza list — boli hui line se wahi kaam chale. */
+  onShortcutsChanged?: (rows: import('./parity.ts').ShortcutRead[]) => void
+  /** Site niyam ki taaza list — band site asal navigation par bhi ruke. */
+  onSiteRulesChanged?: (rules: import('../utils/sitePermissions.ts').SitePermissionRule[]) => void
+  refinementChips?: Array<{ key: string; label: string; value: string }>
+  emailDraft?: import('../skills/saarthiSkills.ts').EmailDraft | null
+  emailStage?: import('../skills/saarthiSkills.ts').EmailStage
+  /** Email card par antim haalat (bhej raha/gaya/nahi gaya + wajah), tika rehta hai. */
+  emailStatus?: string | null
+  /** Appointment card par antim haalat (book kar raha/book hua/nahi hua + wajah). */
+  healthStatus?: string | null
+  /** Send/book koshish chal rahi hai — confirm button band rahega, duplicate nahi jayega. */
+  integrationBusy?: boolean
+  healthChips?: Array<{ key: string; label: string; value: string }>
+  healthSummary?: string | null
+  healthStage?: import('../skills/saarthiSkills.ts').HealthStage
+  reviewCard?: import('../services/pageActionExecutor.ts').ReviewSuggestionCard | null
+  onDismissReviewCard?: () => void
+  onDismissEmailDraft?: () => void
+  onDismissHealthSummary?: () => void
+  brainRoute?: import('./workflow.ts').BrainRouteResponse | null
+  workflow?: import('./workflow.ts').WorkflowRead | null
+  workflowBusy?: boolean
+  workflowError?: string
+  onStartWorkflow?: () => void
+  onConfirmWorkflowStep?: (stepId: string, approved: boolean) => void
+  onCancelWorkflow?: () => void
+  /** Har assistant jawab par Sahi tha/Galat tha — haalat ka message wapas. */
+  onSubmitFeedback?: (turn: ConversationTurn, userMessage: string,
+    verdict: import('../services/feedbackKnowledge.ts').FeedbackVerdict,
+    correction: string) => Promise<string>
+  /** 'Apne data me khojo' — grounded jawab source ke saath. */
+  onSearchKnowledge?: (query: string) => Promise<import('../services/feedbackKnowledge.ts').KnowledgeAnswer>
+  onListFeedback?: () => Promise<import('../services/feedbackKnowledge.ts').FeedbackRead[]>
 }
 
 export interface UsageRead {
