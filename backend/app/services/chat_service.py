@@ -4,7 +4,7 @@ import hashlib
 import json
 import re
 import uuid
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy.orm import Session
 
@@ -35,31 +35,6 @@ from app.services.context_service import ContextService
 from app.services.snapshot_service import SnapshotService
 
 settings = get_settings()
-
-
-def extract_money_amounts(text: str) -> List[decimal.Decimal]:
-    """Extract currency values matching ₹, Rs, or INR patterns."""
-    amounts: List[decimal.Decimal] = []
-    pattern = r"(?:₹|rs\.?|inr)\s*([\d,]+(?:\.\d+)?)"
-    for match in re.finditer(pattern, text, re.IGNORECASE):
-        cleaned = match.group(1).replace(",", "")
-        try:
-            amounts.append(decimal.Decimal(cleaned))
-        except decimal.InvalidOperation:
-            pass
-    return amounts
-
-
-def is_grounded(
-    extracted_amounts: List[decimal.Decimal],
-    allowed_amounts: Set[decimal.Decimal],
-) -> bool:
-    """Check that every extracted currency amount matches one of the known factual amounts."""
-    for amt in extracted_amounts:
-        matched = any(abs(amt - allowed) < decimal.Decimal("0.01") for allowed in allowed_amounts)
-        if not matched:
-            return False
-    return True
 
 
 def build_templated_answer(
@@ -134,7 +109,8 @@ class ChatService:
         - Enforces daily AI limit on usage_counters ("ai_daily").
         - Invokes AIProvider with timeout.
         - Emits safe fallback reply (reply.kind = 'fallback') on error/timeout.
-        - Runs grounding check on Answer text (including budget_max).
+        - Never renders provider prose: Answer/Clarification replies are
+          deterministic templates from observed facts (legacy route).
         - Validates ToolProposal through policies and executes server-side tool once.
         """
         # Authenticate ownership before even looking up a request replay.
@@ -197,12 +173,13 @@ class ChatService:
             if history_resp:
                 price_history = history_resp
                 span_days: float = 0.0
-                obs_list = self.snapshot_repo.get_all_accepted_observations(
+                stats = self.snapshot_repo.accepted_observation_stats(
                     db, listing_id=listing_id
                 )
-                if len(obs_list) >= 2:
-                    ts_list = [(o.recorded_at or o.captured_at) for o in obs_list]
-                    span_seconds = (max(ts_list) - min(ts_list)).total_seconds()
+                if stats["count"] >= 2 and stats["first_ts"] and stats["latest_ts"]:
+                    span_seconds = (
+                        stats["latest_ts"] - stats["first_ts"]
+                    ).total_seconds()
                     if span_seconds < 86400:
                         span_days = round(span_seconds / 86400.0, 2)
                     else:
