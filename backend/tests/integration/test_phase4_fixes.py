@@ -172,8 +172,13 @@ def test_a1_recorded_at_server_time_and_future_timestamp_rejected(
         headers=h3,
     )
     assert obs2.status_code == 200
-    # Alert triggers because recorded_at (not client-sent captured_at) governed the 24h window
-    assert len(obs2.json()["triggered_alerts"]) == 1
+    # Alert triggers for its owner because recorded_at (not client-sent
+    # captured_at) governed the 24h window; the confirming stranger does
+    # not receive the owner's alert details in the response.
+    assert len(obs2.json()["triggered_alerts"]) == 0
+    db_session.expire_all()
+    alert = db_session.get(PriceAlert, uuid.UUID(alert_resp["id"]))
+    assert alert.status == "triggered"
 
 
 def test_d1_history_daily_resolution_lowest_price_per_day_and_raw(
