@@ -1,7 +1,16 @@
-"""Bounded local Whisper input and explicitly selected Windows/Inworld speech.
+"""Bounded voice input/output: Gemini primary STT/TTS, Inworld/
+ElevenLabs optional cloud adapter, aur local Whisper/Windows raasta.
 
 No recording, model downloads, shell interpolation or audio persistence.
-Only the Inworld output provider sends reply text to its fixed HTTPS endpoint.
+Inworld STT audio aur Inworld TTS reply text uske fixed HTTPS endpoint
+(api.inworld.ai) par bhejte hain; Gemini provider
+(shopping_ai.providers.gemini_speech) lazy import hota hai. Key ya
+module na ho to bhi app chalti hai, voice status imaandaar not-ready
+dikhata hai aur endpoint 503 deta hai — nakli success ya chupke doosre
+provider par fallback kabhi nahi. Cloud provider chuna ho to audio/
+jawab-text us cloud jata hai; ye operator ka explicit chunav hai
+(AI_STT_PROVIDER / AI_VOICE_OUTPUT_PROVIDER), code default local hai
+aur .env.example ka primary setup Inworld hai.
 """
 
 import asyncio
@@ -25,8 +34,14 @@ class VoiceStatus(BaseModel):
     enabled: bool
     transcription_ready: bool
     playback_ready: bool
-    processing: Literal["local", "hybrid"] = "local"
-    output_provider: Literal["windows", "inworld"] = "windows"
+    # processing ka matlab: "local" sab local; "inworld"/"gemini"
+    # sunna ya bolna (ya dono) usi ek cloud par, doosra hissa local
+    # ya wahi cloud; "hybrid" local sunna + Inworld bolna (purana
+    # matlab) ya do alag cloud (inworld+gemini). Kaunsa hissa kahan
+    # hai, ye stt_provider/output_provider hamesha saaf batate hain.
+    processing: Literal["local", "hybrid", "gemini", "inworld", "elevenlabs"] = "local"
+    stt_provider: Literal["local", "gemini", "inworld", "elevenlabs"] = "local"
+    output_provider: Literal["windows", "gemini", "inworld", "elevenlabs"] = "windows"
     voice_name: str = "Windows installed voice"
 
 
@@ -43,15 +58,22 @@ class VoiceText(BaseModel):
 
 class TranscriptRead(BaseModel):
     text: str
-    confidence: float
-    duration_seconds: float
-    processing: Literal["local"] = "local"
+    # Confidence/duration jo provider asal me de wahi jayega. Gemini
+    # transcript confidence nahi deta, Inworld jawab me mile to hi
+    # aata hai, aur cloud raaston par hum audio decode karke duration
+    # nahi naapte — isliye na mile to imaandaari se null, nakli 0 ya
+    # 1 kabhi nahi. Frontend ko null ko "confidence uplabdh nahi"
+    # samajhna hoga (unclear wala floor sirf asal number par lage),
+    # warna cloud transcript galti se unclear mana jayega.
+    confidence: float | None
+    duration_seconds: float | None
+    processing: Literal["local", "gemini", "inworld", "elevenlabs"] = "local"
 
 
 class SpeechRead(BaseModel):
     audio_base64: str
     content_type: Literal["audio/wav"] = "audio/wav"
-    processing: Literal["local", "inworld"] = "local"
+    processing: Literal["local", "gemini", "inworld", "elevenlabs"] = "local"
 
 
 # Constant executable code; untrusted text enters only through JSON stdin and Speak,
@@ -101,32 +123,179 @@ class LocalVoice:
         voice_id="",
         voice_name="Aarav",
         model_id="inworld-tts-2",
+        *,
+        stt_provider="local",
+        gemini_api_key="",
+        gemini_stt_model="gemini-3.5-flash-lite",
+        gemini_tts_model="gemini-2.5-flash-preview-tts",
+        gemini_tts_voice="Kore",
+        gemini_timeout_seconds=30.0,
+        gemini_min_interval_seconds=0.0,
+        gemini_provider=None,
+        gemini_provider_factory=None,
+        inworld_stt_model="inworld/inworld-stt-1.5",
+        inworld_stt_language="hi-IN",
+        inworld_transport=None,
+        elevenlabs_api_key="",
+        elevenlabs_voice_id="",
+        elevenlabs_stt_model="scribe_v1",
+        elevenlabs_tts_model="eleven_multilingual_v2",
+        elevenlabs_transport=None,
     ):
         self.enabled, self.model_path = enabled, model_path
         self.output_provider, self.api_key = output_provider, api_key
         self.voice_id, self.voice_name, self.model_id = voice_id, voice_name, model_id
+        self.stt_provider = stt_provider
+        # Key sirf server .env se aati hai (router config se deta hai);
+        # yahan store hoti hai par status/health/log me kabhi nahi jati.
+        self.gemini_api_key = gemini_api_key or ""
+        self.gemini_stt_model = gemini_stt_model
+        self.gemini_tts_model = gemini_tts_model
+        self.gemini_tts_voice = gemini_tts_voice
+        self.gemini_timeout_seconds = gemini_timeout_seconds
+        # Free tier pacing (config se 4s default): call shuru hone
+        # ke beech antar, taaki 15 request/minute seema na toote.
+        self.gemini_min_interval_seconds = gemini_min_interval_seconds
+        self._gemini_pace_lock = asyncio.Lock()
+        self._gemini_last_call_at = 0.0
+        # Tests fake provider/factory de sakte hain; asal raaste me
+        # provider pehli Gemini call par lazy banta hai.
+        self._gemini_provider = gemini_provider
+        self._gemini_provider_factory = gemini_provider_factory
+        self._gemini_import_ok: bool | None = None
+        self.inworld_stt_model = inworld_stt_model
+        self.inworld_stt_language = inworld_stt_language
+        # Tests fake httpx transport de sakte hain; asal raaste me
+        # None hai aur fixed https://api.inworld.ai par call jati hai.
+        self.inworld_transport = inworld_transport
+        # ElevenLabs key sirf server .env se; status/health/log me
+        # kabhi nahi jati, sirf xi-api-key header me fixed origin par.
+        self.elevenlabs_api_key = elevenlabs_api_key or ""
+        self.elevenlabs_voice_id = elevenlabs_voice_id or ""
+        self.elevenlabs_stt_model = elevenlabs_stt_model
+        self.elevenlabs_tts_model = elevenlabs_tts_model
+        self.elevenlabs_transport = elevenlabs_transport
         self.voice_verified = False
         self.model = None
         self.model_lock = threading.Lock()
         self.capacity = asyncio.Semaphore(1)
 
+    @property
+    def gemini_configured(self) -> bool:
+        """Gemini key set hai ya nahi (key kabhi nahi, sirf bool)."""
+        return bool(self.gemini_api_key.strip())
+
+    @property
+    def inworld_configured(self) -> bool:
+        """Inworld key set hai ya nahi (key kabhi nahi, sirf bool)."""
+        return bool(self.api_key.strip())
+
+    @property
+    def elevenlabs_configured(self) -> bool:
+        """ElevenLabs key set hai ya nahi (key kabhi nahi, sirf bool)."""
+        return bool(self.elevenlabs_api_key.strip())
+
+    def _gemini_ready(self) -> bool:
+        """Gemini asal me chal sakta hai ya nahi: injected provider/
+        factory ho, ya key ke saath provider module import ho jaye.
+        Module abhi na bana ho to ready imaandaari se False rahega."""
+        if self._gemini_provider is not None or self._gemini_provider_factory is not None:
+            return True
+        if not self.gemini_configured:
+            return False
+        if self._gemini_import_ok is None:
+            try:
+                from shopping_ai.providers.gemini_speech import (  # noqa: F401
+                    GeminiSpeechProvider,
+                )
+
+                self._gemini_import_ok = True
+            except Exception:
+                self._gemini_import_ok = False
+        return self._gemini_import_ok
+
+    def _build_gemini_provider(self):
+        if self._gemini_provider is not None:
+            return self._gemini_provider
+        if self._gemini_provider_factory is not None:
+            factory = self._gemini_provider_factory
+        elif self.gemini_configured:
+            # Lazy import: bina provider module ke app/status chalte
+            # hain; import sirf asal Gemini call par hota hai.
+            from shopping_ai.providers.gemini_speech import GeminiSpeechProvider
+
+            factory = GeminiSpeechProvider
+        else:
+            raise RuntimeError("GEMINI_NOT_CONFIGURED")
+        self._gemini_provider = factory(
+            self.gemini_api_key.strip(),
+            stt_model=self.gemini_stt_model,
+            tts_model=self.gemini_tts_model,
+            voice=self.gemini_tts_voice,
+            timeout_seconds=self.gemini_timeout_seconds,
+        )
+        return self._gemini_provider
+
     def status(self):
+        gemini_ready = self._gemini_ready()
+        if self.stt_provider == "gemini":
+            transcription_ready = self.enabled and gemini_ready
+        elif self.stt_provider == "inworld":
+            transcription_ready = self.enabled and self.inworld_configured
+        elif self.stt_provider == "elevenlabs":
+            transcription_ready = self.enabled and self.elevenlabs_configured
+        else:
+            transcription_ready = (
+                self.enabled
+                and bool(self.model_path)
+                and (Path(self.model_path) / "model.bin").is_file()
+            )
+        if self.output_provider == "inworld":
+            playback_ready = self.enabled and self.inworld_configured
+        elif self.output_provider == "gemini":
+            playback_ready = self.enabled and gemini_ready
+        elif self.output_provider == "elevenlabs":
+            # Bolne ke liye key ke saath voice id bhi chahiye.
+            playback_ready = (
+                self.enabled
+                and self.elevenlabs_configured
+                and bool(self.elevenlabs_voice_id.strip())
+            )
+        else:
+            playback_ready = self.enabled and os.name == "nt"
+        cloud = {
+            provider
+            for provider in (self.stt_provider, self.output_provider)
+            if provider in {"gemini", "inworld", "elevenlabs"}
+        }
+        if not cloud:
+            processing = "local"
+        elif cloud == {"inworld"} and self.stt_provider == "local":
+            processing = "hybrid"  # Purana matlab: local sunna + Inworld bolna.
+        elif len(cloud) == 1:
+            processing = cloud.pop()
+        else:
+            processing = "hybrid"  # Do alag cloud provider.
+        if self.output_provider == "inworld":
+            voice_name = self.voice_name
+        elif self.output_provider == "gemini":
+            voice_name = f"Gemini {self.gemini_tts_voice}"
+        elif self.output_provider == "elevenlabs":
+            voice_name = (
+                f"ElevenLabs {self.elevenlabs_voice_id}"
+                if self.elevenlabs_voice_id.strip()
+                else "ElevenLabs voice"
+            )
+        else:
+            voice_name = "Windows installed voice"
         return VoiceStatus(
             enabled=self.enabled,
-            transcription_ready=self.enabled
-            and bool(self.model_path)
-            and (Path(self.model_path) / "model.bin").is_file(),
-            playback_ready=self.enabled
-            and (
-                bool(self.api_key.strip())
-                if self.output_provider == "inworld"
-                else os.name == "nt"
-            ),
-            processing="hybrid" if self.output_provider == "inworld" else "local",
+            transcription_ready=transcription_ready,
+            playback_ready=playback_ready,
+            processing=processing,
+            stt_provider=self.stt_provider,
             output_provider=self.output_provider,
-            voice_name=self.voice_name
-            if self.output_provider == "inworld"
-            else "Windows installed voice",
+            voice_name=voice_name,
         )
 
     async def run(self, function, *args):
@@ -141,9 +310,26 @@ class LocalVoice:
         task.add_done_callback(release)
         return await asyncio.wait_for(asyncio.shield(task), timeout=60)
 
-    def transcribe(self, data: VoiceAudio):
-        if not self.status().transcription_ready:
-            raise RuntimeError("LOCAL_TRANSCRIPTION_UNAVAILABLE")
+    async def run_async(self, factory):
+        """Gemini jaisi async call ke liye wahi ek-slot capacity aur
+        60s seema jo thread wale run() me hai; local raasta waisa hi
+        rehta hai, ye uske saath alag saaf raasta hai."""
+        await asyncio.wait_for(self.capacity.acquire(), timeout=0.5)
+        task = asyncio.create_task(factory())
+
+        def release(done):
+            self.capacity.release()
+            if not done.cancelled():
+                done.exception()  # Consume late exceptions after a disconnected client.
+
+        task.add_done_callback(release)
+        return await asyncio.wait_for(asyncio.shield(task), timeout=60)
+
+    @staticmethod
+    def _decode_audio(data: VoiceAudio) -> bytes:
+        """Dono STT raaston (local/Gemini) par ek jaisi size/container
+        jaanch: galat base64, seema se bahar size, ya content_type se
+        na milta container provider tak jata hi nahi."""
         raw = base64.b64decode(data.audio_base64, validate=True)
         if not 44 <= len(raw) <= 180000:
             raise ValueError("INVALID_AUDIO_SIZE")
@@ -154,6 +340,311 @@ class LocalVoice:
         }
         if not raw.startswith(signatures[data.content_type]):
             raise ValueError("INVALID_AUDIO_CONTAINER")
+        return raw
+
+    async def _pace_gemini(self):
+        interval = self.gemini_min_interval_seconds
+        if interval <= 0:
+            return
+        async with self._gemini_pace_lock:
+            wait = self._gemini_last_call_at + interval - time.monotonic()
+            if wait > 0:
+                await asyncio.sleep(wait)
+            self._gemini_last_call_at = time.monotonic()
+
+    @staticmethod
+    def _gemini_rate_limited(exc: Exception) -> bool:
+        text = f"{type(exc).__name__} {exc}".upper()
+        return any(
+            marker in text
+            for marker in ("429", "RESOURCE_EXHAUSTED", "RATE_LIMIT", "RATE LIMIT")
+        )
+
+    async def transcribe_gemini(self, data: VoiceAudio, language="hi-Latn"):
+        if not self.enabled or not self._gemini_ready():
+            raise RuntimeError("GEMINI_STT_NOT_CONFIGURED")
+        raw = self._decode_audio(data)
+        if data.content_type == "audio/wav" and raw[8:12] != b"WAVE":
+            raise ValueError("INVALID_AUDIO_CONTAINER")
+        from shopping_ai.voice import AudioClip
+
+        clip = AudioClip(
+            format=data.content_type.removeprefix("audio/"), data=raw
+        )
+        provider = self._build_gemini_provider()
+        await self._pace_gemini()
+        try:
+            result = await provider.transcribe(clip, language=language)
+        except Exception as exc:
+            if self._gemini_rate_limited(exc):
+                raise RuntimeError("GEMINI_STT_RATE_LIMITED") from None
+            raise
+        text = str(getattr(result, "text", "") or "").strip()
+        if len(text) > 2000:
+            raise RuntimeError("GEMINI_TRANSCRIPT_TOO_LONG")
+        # Provider ne confidence diya hi nahi (ya galat diya):
+        # imaandaar null, nakli number kabhi nahi.
+        confidence = self._honest_confidence(getattr(result, "confidence", None))
+        return TranscriptRead(
+            text=text,
+            confidence=confidence,
+            duration_seconds=None,
+            processing="gemini",
+        )
+
+    async def synthesize_gemini(self, data: VoiceText, language="hi-Latn"):
+        if not self.enabled or not self._gemini_ready():
+            raise RuntimeError("GEMINI_TTS_NOT_CONFIGURED")
+        if not data.text.strip():
+            raise ValueError("EMPTY_SPEECH")
+        provider = self._build_gemini_provider()
+        await self._pace_gemini()
+        try:
+            clip = await provider.synthesize(data.text, language=language)
+        except Exception as exc:
+            if self._gemini_rate_limited(exc):
+                raise RuntimeError("GEMINI_TTS_RATE_LIMITED") from None
+            raise
+        raw = getattr(clip, "data", None)
+        if (
+            getattr(clip, "format", None) != "wav"
+            or not isinstance(raw, (bytes, bytearray))
+            or not 44 < len(raw) <= 1000000
+            or raw[:4] != b"RIFF"
+            or raw[8:12] != b"WAVE"
+        ):
+            raise RuntimeError("INVALID_GEMINI_SPEECH")
+        return SpeechRead(
+            audio_base64=base64.b64encode(bytes(raw)).decode("ascii"),
+            processing="gemini",
+        )
+
+    @staticmethod
+    def _honest_confidence(value):
+        if (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and math.isfinite(value)
+            and 0 <= value <= 1
+        ):
+            return float(value)
+        return None
+
+    def transcribe_inworld(self, data: VoiceAudio):
+        """Inworld STT (primary): POST /stt/v1/transcribe, fixed
+        origin, Basic key header me, audio base64 JSON me. Sync
+        formats docs me LINEAR16/MP3/OGG_OPUS/FLAC/AUTO_DETECT hain;
+        webm seedha listed nahi hai, isliye sab audio AUTO_DETECT par
+        bheja jata hai — webm par provider mana kare to imaandaar
+        INWORLD_STT_FAILED milega, nakli transcript kabhi nahi.
+        Live vyavhaar NOT VERIFIED hai (asli key se test baaki hai);
+        wav/ogg pakka raasta hai."""
+        if not self.enabled or not self.inworld_configured:
+            raise RuntimeError("INWORLD_STT_NOT_CONFIGURED")
+        raw = self._decode_audio(data)
+        if data.content_type == "audio/wav" and raw[8:12] != b"WAVE":
+            raise ValueError("INVALID_AUDIO_CONTAINER")
+
+        deadline = time.monotonic() + 25
+        with self._inworld_client() as client:
+            result = self.inworld_json(
+                client,
+                "POST",
+                "/stt/v1/transcribe",
+                deadline=deadline,
+                json={
+                    "transcribeConfig": {
+                        "modelId": self.inworld_stt_model,
+                        "audioEncoding": "AUTO_DETECT",
+                        "language": self.inworld_stt_language,
+                    },
+                    "audioData": {
+                        "content": base64.b64encode(raw).decode("ascii")
+                    },
+                },
+            )
+        if not isinstance(result, dict) or "transcription" not in result:
+            raise RuntimeError("INWORLD_STT_INVALID_RESPONSE")
+        transcription = result["transcription"]
+        confidence = None
+        duration = None
+        if isinstance(transcription, str):
+            text = transcription.strip()
+        elif isinstance(transcription, dict):
+            raw_text = None
+            for key in ("text", "transcript", "transcription"):
+                if isinstance(transcription.get(key), str):
+                    raw_text = transcription[key]
+                    break
+            if raw_text is None:
+                raise RuntimeError("INWORLD_STT_INVALID_RESPONSE")
+            text = raw_text.strip()
+            confidence = self._honest_confidence(transcription.get("confidence"))
+            for key in ("durationSeconds", "duration_seconds"):
+                value = transcription.get(key)
+                if (
+                    isinstance(value, (int, float))
+                    and not isinstance(value, bool)
+                    and math.isfinite(value)
+                    and 0 <= value <= 3600
+                ):
+                    duration = float(value)
+                    break
+        else:
+            raise RuntimeError("INWORLD_STT_INVALID_RESPONSE")
+        if len(text) > 2000:
+            raise RuntimeError("INWORLD_TRANSCRIPT_TOO_LONG")
+        # Khali transcription (chuppi) imaandaar khali text hai,
+        # local raaste jaisa; field hi na mile to upar error hai.
+        return TranscriptRead(
+            text=text,
+            confidence=confidence,
+            duration_seconds=duration,
+            processing="inworld",
+        )
+
+    def _elevenlabs_client(self):
+        import httpx
+
+        options = {}
+        if self.elevenlabs_transport is not None:
+            options["transport"] = self.elevenlabs_transport
+        return httpx.Client(
+            timeout=20, follow_redirects=False, trust_env=False, **options
+        )
+
+    def _elevenlabs_bytes(self, client, method, path, *, deadline, **kwargs):
+        # Fixed origin, no redirects/proxies/retries, key sirf
+        # xi-api-key header me, jawab size seema ke andar.
+        key = self.elevenlabs_api_key.strip()
+        if not key or any(char.isspace() for char in key):
+            raise RuntimeError("ELEVENLABS_AUTH_UNAVAILABLE")
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            raise RuntimeError("ELEVENLABS_TIMEOUT")
+        with client.stream(
+            method,
+            "https://api.elevenlabs.io" + path,
+            headers={"xi-api-key": key},
+            timeout=min(20, remaining),
+            **kwargs,
+        ) as response:
+            if response.status_code != 200:
+                raise RuntimeError("ELEVENLABS_REQUEST_FAILED")
+            content_type = response.headers.get("content-type", "").split(";")[0]
+            chunks, size = [], 0
+            for chunk in response.iter_bytes():
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("ELEVENLABS_TIMEOUT")
+                size += len(chunk)
+                if size > 1400000:
+                    raise RuntimeError("ELEVENLABS_RESPONSE_TOO_LARGE")
+                chunks.append(chunk)
+        return content_type, b"".join(chunks)
+
+    def transcribe_elevenlabs(self, data: VoiceAudio):
+        """ElevenLabs STT dhaancha: POST /v1/speech-to-text,
+        multipart file + model_id, xi-api-key header. Key aate hi
+        chalega; live vyavhaar NOT VERIFIED hai."""
+        if not self.enabled or not self.elevenlabs_configured:
+            raise RuntimeError("ELEVENLABS_STT_NOT_CONFIGURED")
+        raw = self._decode_audio(data)
+        if data.content_type == "audio/wav" and raw[8:12] != b"WAVE":
+            raise ValueError("INVALID_AUDIO_CONTAINER")
+        extension = data.content_type.removeprefix("audio/")
+        deadline = time.monotonic() + 25
+        with self._elevenlabs_client() as client:
+            content_type, body = self._elevenlabs_bytes(
+                client,
+                "POST",
+                "/v1/speech-to-text",
+                deadline=deadline,
+                data={"model_id": self.elevenlabs_stt_model},
+                files={
+                    "file": (f"audio.{extension}", raw, data.content_type)
+                },
+            )
+        if content_type != "application/json":
+            raise RuntimeError("ELEVENLABS_STT_INVALID_RESPONSE")
+        try:
+            result = json.loads(body)
+        except ValueError:
+            raise RuntimeError("ELEVENLABS_STT_INVALID_RESPONSE") from None
+        if not isinstance(result, dict) or not isinstance(
+            result.get("text"), str
+        ):
+            raise RuntimeError("ELEVENLABS_STT_INVALID_RESPONSE")
+        text = result["text"].strip()
+        if len(text) > 2000:
+            raise RuntimeError("ELEVENLABS_TRANSCRIPT_TOO_LONG")
+        return TranscriptRead(
+            text=text,
+            # language_probability transcript confidence nahi hai;
+            # asal confidence mile to hi, warna imaandaar null.
+            confidence=self._honest_confidence(result.get("confidence")),
+            duration_seconds=None,
+            processing="elevenlabs",
+        )
+
+    def synthesize_elevenlabs(self, data: VoiceText):
+        """ElevenLabs TTS dhaancha: POST /v1/text-to-speech/{voice},
+        xi-api-key header, JSON text/model_id. Jawab pcm_16000 manga
+        jata hai aur use saaf WAV header me lapeta jata hai, taaki
+        frontend ko hamesha asal WAV mile; mp3 aaye to imaandaar
+        error, nakli WAV kabhi nahi. Live NOT VERIFIED hai."""
+        voice_id = self.elevenlabs_voice_id.strip()
+        if (
+            not self.enabled
+            or not self.elevenlabs_configured
+            or not voice_id
+            or not re.fullmatch(r"[A-Za-z0-9_-]+", voice_id)
+        ):
+            raise RuntimeError("ELEVENLABS_TTS_NOT_CONFIGURED")
+        if not data.text.strip():
+            raise ValueError("EMPTY_SPEECH")
+        deadline = time.monotonic() + 25
+        with self._elevenlabs_client() as client:
+            content_type, raw = self._elevenlabs_bytes(
+                client,
+                "POST",
+                f"/v1/text-to-speech/{voice_id}",
+                deadline=deadline,
+                params={"output_format": "pcm_16000"},
+                json={
+                    "text": data.text,
+                    "model_id": self.elevenlabs_tts_model,
+                },
+            )
+        if raw[:4] == b"RIFF" and raw[8:12] == b"WAVE":
+            wav = raw
+        elif content_type in {
+            "audio/pcm",
+            "audio/x-pcm",
+            "application/octet-stream",
+            "",
+        } and len(raw) % 2 == 0:
+            import wave
+
+            buffer = io.BytesIO()
+            with wave.open(buffer, "wb") as output:
+                output.setnchannels(1)
+                output.setsampwidth(2)
+                output.setframerate(16000)
+                output.writeframes(raw)
+            wav = buffer.getvalue()
+        else:
+            raise RuntimeError("INVALID_ELEVENLABS_SPEECH")
+        if not 44 < len(wav) <= 1000000:
+            raise RuntimeError("INVALID_ELEVENLABS_SPEECH")
+        return SpeechRead(
+            audio_base64=base64.b64encode(wav).decode("ascii"),
+            processing="elevenlabs",
+        )
+
+    def transcribe(self, data: VoiceAudio):
+        if not self.status().transcription_ready:
+            raise RuntimeError("LOCAL_TRANSCRIPTION_UNAVAILABLE")
+        raw = self._decode_audio(data)
         import av
         import numpy as np
         from faster_whisper import WhisperModel
@@ -253,6 +744,18 @@ class LocalVoice:
             raise RuntimeError("INVALID_LOCAL_SPEECH")
         return SpeechRead(audio_base64=base64.b64encode(raw).decode("ascii"))
 
+    def _inworld_client(self):
+        import httpx
+
+        # Fake transport sirf tests me aata hai; asal raaste me
+        # transport pass hi nahi hota (fixed origin inworld_json me).
+        options = {}
+        if self.inworld_transport is not None:
+            options["transport"] = self.inworld_transport
+        return httpx.Client(
+            timeout=20, follow_redirects=False, trust_env=False, **options
+        )
+
     def inworld_json(self, client, method, path, *, deadline, **kwargs):
         # Fixed origin, no redirects, proxies, retries, user-controlled URL or logs.
         if not self.api_key.strip() or any(char.isspace() for char in self.api_key):
@@ -287,8 +790,6 @@ class LocalVoice:
         return json.loads(b"".join(chunks))
 
     def synthesize_inworld(self, data: VoiceText):
-        import httpx
-
         # Inworld interprets square brackets/markup as performance instructions.
         # Only our constant direction may control delivery; product/user text is
         # spoken as plain data. Do not translate identifiers, sizes or prices.
@@ -303,9 +804,7 @@ class LocalVoice:
             "Articulate names and numbers carefully.] "
         ) if self.model_id == "inworld-tts-2" else ""
         deadline = time.monotonic() + 25
-        with httpx.Client(
-            timeout=20, follow_redirects=False, trust_env=False
-        ) as client:
+        with self._inworld_client() as client:
             if not self.voice_verified:
                 matches, token = set(), ""
                 for _ in range(10):
@@ -365,7 +864,7 @@ class LocalVoice:
         )
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=4)
 def local_voice(
     enabled: bool,
     model_path: str,
@@ -374,7 +873,68 @@ def local_voice(
     voice_id="",
     voice_name="Aarav",
     model_id="inworld-tts-2",
+    stt_provider="local",
+    gemini_api_key="",
+    gemini_stt_model="gemini-3.5-flash-lite",
+    gemini_tts_model="gemini-2.5-flash-preview-tts",
+    gemini_tts_voice="Kore",
+    gemini_min_interval_seconds=0.0,
+    inworld_stt_model="inworld/inworld-stt-1.5",
+    inworld_stt_language="hi-IN",
+    elevenlabs_api_key="",
+    elevenlabs_voice_id="",
+    elevenlabs_stt_model="scribe_v1",
+    elevenlabs_tts_model="eleven_multilingual_v2",
 ):
     return LocalVoice(
-        enabled, model_path, output_provider, api_key, voice_id, voice_name, model_id
+        enabled,
+        model_path,
+        output_provider,
+        api_key,
+        voice_id,
+        voice_name,
+        model_id,
+        stt_provider=stt_provider,
+        gemini_api_key=gemini_api_key,
+        gemini_stt_model=gemini_stt_model,
+        gemini_tts_model=gemini_tts_model,
+        gemini_tts_voice=gemini_tts_voice,
+        gemini_min_interval_seconds=gemini_min_interval_seconds,
+        inworld_stt_model=inworld_stt_model,
+        inworld_stt_language=inworld_stt_language,
+        elevenlabs_api_key=elevenlabs_api_key,
+        elevenlabs_voice_id=elevenlabs_voice_id,
+        elevenlabs_stt_model=elevenlabs_stt_model,
+        elevenlabs_tts_model=elevenlabs_tts_model,
+    )
+
+
+def engine_from_settings(config):
+    """Router aur /health dono ek hi tareeke se config pass karein,
+    taaki status aur health kabhi alag kahani na sunayein. Key sirf
+    engine ke andar jati hai, bahar kabhi nahi."""
+    return local_voice(
+        config.AI_LOCAL_VOICE_ENABLED,
+        config.AI_LOCAL_STT_MODEL_PATH,
+        config.AI_VOICE_OUTPUT_PROVIDER,
+        config.INWORLD_API_KEY.get_secret_value() if config.INWORLD_API_KEY else "",
+        config.INWORLD_VOICE_ID,
+        config.INWORLD_VOICE_NAME,
+        config.INWORLD_MODEL_ID,
+        stt_provider=config.AI_STT_PROVIDER,
+        gemini_api_key=config.GEMINI_API_KEY or "",
+        gemini_stt_model=config.GEMINI_STT_MODEL,
+        gemini_tts_model=config.GEMINI_TTS_MODEL,
+        gemini_tts_voice=config.GEMINI_TTS_VOICE,
+        gemini_min_interval_seconds=config.GEMINI_SPEECH_MIN_INTERVAL_SECONDS,
+        inworld_stt_model=config.INWORLD_STT_MODEL,
+        inworld_stt_language=config.INWORLD_STT_LANGUAGE,
+        elevenlabs_api_key=(
+            config.ELEVENLABS_API_KEY.get_secret_value()
+            if config.ELEVENLABS_API_KEY
+            else ""
+        ),
+        elevenlabs_voice_id=config.ELEVENLABS_VOICE_ID,
+        elevenlabs_stt_model=config.ELEVENLABS_STT_MODEL,
+        elevenlabs_tts_model=config.ELEVENLABS_TTS_MODEL,
     )
