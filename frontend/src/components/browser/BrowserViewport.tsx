@@ -1,11 +1,5 @@
-import React, { useState, useEffect, useLayoutEffect, useRef } from 'react'
-import {
-  Search,
-  Mic,
-  Camera,
-  Grid,
-  MoreVertical,
-} from 'lucide-react'
+import React, { useLayoutEffect, useRef } from 'react'
+import { Compass } from 'lucide-react'
 
 interface BrowserViewportProps {
   currentUrl: string
@@ -15,19 +9,23 @@ interface BrowserViewportProps {
   onSearch?: (query: string) => void
 }
 
+/**
+ * Beech wala hissa.
+ * Desktop app me yahan asal website khulti hai (Electron WebContentsView).
+ * Web preview me asal website nahi khul sakti, isliye yahan nakli Google
+ * page ya nakli search result kabhi nahi dikhaya jata — saaf Hinglish me
+ * bataya jata hai ki Vaani kya hai, kya kar sakti hai, aur asal kaam
+ * kahan hoga.
+ */
 export const BrowserViewport: React.FC<BrowserViewportProps> = ({
-  currentUrl: _currentUrl,
-  activeTabTitle: _activeTabTitle,
+  currentUrl,
+  activeTabTitle,
   layoutVersion,
-  searchQuery: externalQuery = '',
-  onSearch,
+  searchQuery = '',
+  onSearch: _onSearch,
 }) => {
   const viewportRef = useRef<HTMLDivElement>(null)
   const isElectron = typeof window !== 'undefined' && Boolean(window.electronAPI)
-
-  const [internalQuery, setInternalQuery] = useState(externalQuery)
-  const [hasSearched, setHasSearched] = useState(false)
-  const [submittedQuery, setSubmittedQuery] = useState('')
 
   // Dynamically sync WebContentsView bounds with this React viewport area
   useLayoutEffect(() => {
@@ -69,33 +67,6 @@ export const BrowserViewport: React.FC<BrowserViewportProps> = ({
     }
   }, [isElectron, layoutVersion])
 
-  useEffect(() => {
-    if (externalQuery) {
-      setInternalQuery(externalQuery)
-      setSubmittedQuery(externalQuery)
-      setHasSearched(true)
-    } else {
-      setHasSearched(false)
-      setSubmittedQuery('')
-      setInternalQuery('')
-    }
-  }, [externalQuery])
-
-  const handleSearchSubmit = (e?: React.FormEvent) => {
-    if (e) e.preventDefault()
-    const q = internalQuery.trim()
-    if (!q) return
-    setSubmittedQuery(q)
-    setHasSearched(true)
-    onSearch?.(q)
-  }
-
-  const handleResetToHome = () => {
-    setHasSearched(false)
-    setSubmittedQuery('')
-    setInternalQuery('')
-  }
-
   // Real Electron WebContentsView mount container
   if (isElectron) {
     return (
@@ -107,274 +78,65 @@ export const BrowserViewport: React.FC<BrowserViewportProps> = ({
     )
   }
 
-  // Fallback for standard browser preview
+  // Web preview: imaandaar khaali haalat, nakli page bilkul nahi.
+  const features = [
+    ['Shopping', 'Bolke product dhoondho, daam aur reviews ki salah lo — “10,000 ke andar ghadi dilwao”.'],
+    ['Email draft', 'Bolke email likhwao, bhejne se pehle do baar pakki haan li jati hai.'],
+    ['Doctor / hospital', 'Dikkat batao, sahi type ke doctor ke options screen par dikhenge.'],
+    ['Form bharna', 'Form ke sawaal ek-ek karke poochhe jate hain, haan kahein tabhi page par bharti hai.'],
+    ['Yaad aur bill', 'Reminder aur bill/recharge ki due tareekh yaad rakhti hai — paisa yahan se nahi jata.'],
+    ['Yatra', 'Train/flight/hotel ke plan aur tulna — asli booking yahan nahi hoti.'],
+  ] as const
+
   return (
-    <div className="flex-1 h-full overflow-y-auto bg-white text-gray-800 flex flex-col select-text font-sans antialiased">
-      {/* Search Results View */}
-      {hasSearched ? (
-        <div className="flex flex-col min-h-full">
-          {/* Results Top Header */}
-          <header className="sticky top-0 z-10 bg-white border-b border-gray-200 px-6 py-3 flex flex-wrap items-center justify-between gap-4 shadow-xs">
-            <div className="flex items-center gap-6 flex-1 max-w-3xl">
-              {/* Google Wordmark Logo */}
-              <button
-                type="button"
-                onClick={handleResetToHome}
-                className="text-xl font-medium tracking-tight select-none cursor-pointer flex items-center font-serif"
-                title="Back to Google Home"
-              >
-                <span className="text-[#4285F4] font-bold">G</span>
-                <span className="text-[#EA4335] font-bold">o</span>
-                <span className="text-[#FBBC05] font-bold">o</span>
-                <span className="text-[#4285F4] font-bold">g</span>
-                <span className="text-[#34A853] font-bold">l</span>
-                <span className="text-[#EA4335] font-bold">e</span>
-              </button>
-
-              {/* Search Bar in Header */}
-              <form onSubmit={handleSearchSubmit} className="flex-1 max-w-2xl">
-                <div className="flex items-center bg-white border border-gray-200 hover:shadow-md focus-within:shadow-md rounded-full px-4 py-2 gap-3 transition-shadow">
-                  <input
-                    type="text"
-                    value={internalQuery}
-                    onChange={(e) => setInternalQuery(e.target.value)}
-                    placeholder="Search Google or type a URL"
-                    className="flex-1 bg-transparent text-sm text-gray-900 focus:outline-none"
-                  />
-                  <div className="flex items-center gap-2 text-gray-500">
-                    <Mic className="w-4 h-4 text-[#4285F4] cursor-pointer hover:opacity-80" />
-                    <Camera className="w-4 h-4 text-[#EA4335] cursor-pointer hover:opacity-80" />
-                    <Search
-                      onClick={() => handleSearchSubmit()}
-                      className="w-4 h-4 text-[#4285F4] cursor-pointer hover:opacity-80 ml-1"
-                    />
-                  </div>
-                </div>
-              </form>
-            </div>
-
-            {/* Profile / Controls */}
-            <div className="flex items-center gap-3">
-              <button type="button" className="p-2 text-gray-600 hover:bg-gray-100 rounded-full" title="Google apps">
-                <Grid className="w-4 h-4" />
-              </button>
-              <div className="w-8 h-8 rounded-full bg-[#1a73e8] text-white flex items-center justify-center text-xs font-semibold shadow-xs">
-                S
-              </div>
-            </div>
-          </header>
-
-          {/* Search Filter Tabs */}
-          <div className="border-b border-gray-200 px-6 sm:px-36 text-xs text-gray-600 flex items-center gap-6 py-2">
-            <span className="text-[#1a73e8] border-b-2 border-[#1a73e8] pb-1.5 font-medium cursor-pointer">
-              All
-            </span>
-            <span className="hover:text-gray-900 cursor-pointer pb-1.5">Images</span>
-            <span className="hover:text-gray-900 cursor-pointer pb-1.5">Videos</span>
-            <span className="hover:text-gray-900 cursor-pointer pb-1.5">News</span>
-            <span className="hover:text-gray-900 cursor-pointer pb-1.5">Tools</span>
+    <div className="flex-1 h-full overflow-y-auto bg-neutral-950 text-neutral-200 flex flex-col select-text font-sans antialiased">
+      <main className="mx-auto w-full max-w-2xl px-6 py-10 space-y-6">
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-cyan-300">
+            <Compass className="h-6 w-6" aria-hidden />
+            <h1 className="text-2xl font-semibold text-white">Vaani, aapki dost jaisi saathi</h1>
           </div>
-
-          {/* Results Content */}
-          <main className="flex-1 px-6 sm:px-36 py-4 max-w-4xl">
-            <div className="text-xs text-gray-500 mb-5">
-              About 1,420,000 results (0.28 seconds) for <strong className="text-gray-700">"{submittedQuery}"</strong>
-            </div>
-
-            {/* Simulated Realistic Search Result 1 */}
-            <div className="mb-7 group">
-              <div className="flex items-center gap-2 text-xs text-gray-600 mb-1">
-                <span className="w-4 h-4 rounded-full bg-gray-100 flex items-center justify-center text-[10px]">🌐</span>
-                <span className="truncate">https://github.com › browser-use › browser-use</span>
-                <MoreVertical className="w-3 h-3 text-gray-400 opacity-0 group-hover:opacity-100" />
-              </div>
-              <h3 className="text-lg text-[#1a0dab] hover:underline cursor-pointer font-medium leading-snug">
-                browser-use: Open-Source Web Automation Agent with LLMs
-              </h3>
-              <p className="text-xs text-gray-700 mt-1.5 leading-relaxed">
-                Connect your AI agents with the browser. <strong>browser-use</strong> makes websites accessible to LLMs by parsing DOM elements, clicking, typing, and extracting structured information autonomously.
-              </p>
-              <div className="flex items-center gap-3 mt-2 text-xs text-gray-500">
-                <span>⭐ 34.8k stars</span>
-                <span>•</span>
-                <span>Python & Playwright backend</span>
-                <span>•</span>
-                <span>Supports Claude 3.7 & GPT-4o</span>
-              </div>
-            </div>
-
-            {/* Simulated Realistic Search Result 2 */}
-            <div className="mb-7 group">
-              <div className="flex items-center gap-2 text-xs text-gray-600 mb-1">
-                <span className="w-4 h-4 rounded-full bg-gray-100 flex items-center justify-center text-[10px]">📄</span>
-                <span className="truncate">https://arxiv.org › abs › 2402.04561</span>
-              </div>
-              <h3 className="text-lg text-[#1a0dab] hover:underline cursor-pointer font-medium leading-snug">
-                A Survey on Autonomous Web Navigation & GUI Grounding Agents
-              </h3>
-              <p className="text-xs text-gray-700 mt-1.5 leading-relaxed">
-                Comprehensive evaluation of multimodal LLM agents operating real web browsers. Benchmarks on Mind2Web, WebArena, and complex multi-page task completion.
-              </p>
-            </div>
-
-            {/* Simulated Realistic Search Result 3 */}
-            <div className="mb-7 group">
-              <div className="flex items-center gap-2 text-xs text-gray-600 mb-1">
-                <span className="w-4 h-4 rounded-full bg-gray-100 flex items-center justify-center text-[10px]">⚡</span>
-                <span className="truncate">https://anthropic.com › research › computer-use</span>
-              </div>
-              <h3 className="text-lg text-[#1a0dab] hover:underline cursor-pointer font-medium leading-snug">
-                Anthropic Computer Use & Browser Agent Evaluation
-              </h3>
-              <p className="text-xs text-gray-700 mt-1.5 leading-relaxed">
-                Developing AI that can use a computer the way people do — by looking at a screen, moving a cursor, clicking buttons, and typing text.
-              </p>
-            </div>
-          </main>
-
-          {/* Minimal Search Footer */}
-          <footer className="bg-[#f2f2f2] text-xs text-gray-600 border-t border-gray-200 px-6 sm:px-36 py-3 flex items-center justify-between">
-            <span>India • From your IP address</span>
-            <div className="flex items-center gap-4">
-              <span className="hover:underline cursor-pointer">Help</span>
-              <span className="hover:underline cursor-pointer">Send feedback</span>
-              <span className="hover:underline cursor-pointer">Privacy</span>
-              <span className="hover:underline cursor-pointer">Terms</span>
-            </div>
-          </footer>
+          <p className="text-sm leading-relaxed text-neutral-300">
+            Bolke ya type karke kaam karwao. Vaani pehle sunti hai, phir jo samjha wo
+            screen par dikhati hai, kaam karti hai, aur ho jaye to check karke batati hai.
+            Kuch chhupa nahi rehta.
+          </p>
+          <p className="rounded-lg border border-amber-800 bg-amber-950/30 p-3 text-sm leading-relaxed text-amber-100">
+            Ye web preview hai — yahan asal website nahi khulti, isliye nakli page ya
+            nakli search result nahi dikhaya jayega. Asal website desktop app ya Chrome
+            extension me khulti hai. Vaani se baat daayein wale panel se yahin ho sakti hai.
+          </p>
+          {searchQuery && (
+            <p role="status" className="text-sm text-cyan-200">
+              Aapne ye manga tha: “{searchQuery}” — asal results yahan nahi dikhenge,
+              desktop app ya extension me khulenge.
+            </p>
+          )}
+          {currentUrl && (
+            <p className="break-all text-xs text-neutral-400">
+              Abhi wala tab: {activeTabTitle || 'Bina naam ka tab'} · {currentUrl}
+            </p>
+          )}
         </div>
-      ) : (
-        /* Pristine Google Homepage View */
-        <div className="flex flex-col justify-between min-h-full">
-          {/* Top Navigation Links */}
-          <header className="flex items-center justify-end px-6 py-3.5 gap-4 text-xs text-gray-700 font-normal select-none">
-            <a href="#gmail" onClick={(e) => e.preventDefault()} className="hover:underline">
-              Gmail
-            </a>
-            <a href="#images" onClick={(e) => e.preventDefault()} className="hover:underline">
-              Images
-            </a>
-            <button
-              type="button"
-              className="p-2 text-gray-600 hover:bg-gray-100 rounded-full transition-colors"
-              title="Google apps"
-            >
-              <Grid className="w-4 h-4" />
-            </button>
-            <button
-              type="button"
-              className="bg-[#1a73e8] hover:bg-[#1557b0] text-white px-5 py-2 rounded font-medium text-xs shadow-xs transition-colors"
-            >
-              Sign in
-            </button>
-          </header>
 
-          {/* Main Centered Google Search Hero */}
-          <main className="flex flex-col items-center justify-center px-4 py-8 flex-1">
-            {/* Google Colorful Wordmark Logo */}
-            <div className="mb-7 select-none">
-              <h1 className="text-7xl sm:text-8xl font-normal tracking-tight font-sans">
-                <span className="text-[#4285F4] font-semibold">G</span>
-                <span className="text-[#EA4335] font-semibold">o</span>
-                <span className="text-[#FBBC05] font-semibold">o</span>
-                <span className="text-[#4285F4] font-semibold">g</span>
-                <span className="text-[#34A853] font-semibold">l</span>
-                <span className="text-[#EA4335] font-semibold">e</span>
-              </h1>
-            </div>
+        <section aria-label="Vaani kya-kya kar sakti hai" className="space-y-2">
+          <h2 className="text-sm font-semibold text-white">Vaani kya-kya kar sakti hai</h2>
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {features.map(([title, detail]) => (
+              <li key={title} className="rounded-xl border border-neutral-800 bg-neutral-900/70 p-3">
+                <p className="text-sm font-semibold text-cyan-200">{title}</p>
+                <p className="mt-1 text-xs leading-relaxed text-neutral-300">{detail}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
 
-            {/* Large Centered Search Box */}
-            <form onSubmit={handleSearchSubmit} className="w-full max-w-[584px] mb-7">
-              <div className="flex items-center w-full bg-white border border-[#dfe1e5] hover:border-transparent hover:shadow-[0_1px_6px_rgba(32,33,36,0.28)] focus-within:border-transparent focus-within:shadow-[0_1px_6px_rgba(32,33,36,0.28)] rounded-full px-4 py-3 gap-3 transition-all">
-                <Search className="w-4 h-4 text-[#9aa0a6] shrink-0" />
-                <input
-                  type="text"
-                  value={internalQuery}
-                  onChange={(e) => setInternalQuery(e.target.value)}
-                  placeholder=""
-                  className="w-full bg-transparent text-sm text-gray-900 focus:outline-none"
-                  autoFocus
-                />
-                <div className="flex items-center gap-2.5 text-[#4285F4] shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setInternalQuery('open-source AI browser agents')
-                    }}
-                    title="Search by voice"
-                    className="hover:opacity-80"
-                  >
-                    <Mic className="w-4 h-4 text-[#4285F4]" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleSearchSubmit()}
-                    title="Search by image"
-                    className="hover:opacity-80"
-                  >
-                    <Camera className="w-4 h-4 text-[#EA4335]" />
-                  </button>
-                </div>
-              </div>
-
-              {/* Action Buttons: "Google Search" and "I'm Feeling Lucky" */}
-              <div className="flex items-center justify-center gap-3 mt-6">
-                <button
-                  type="submit"
-                  className="bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#3c4043] border border-[#f8f9fa] hover:border-[#dadce0] hover:shadow-xs px-4 py-2 rounded text-xs font-normal transition-all"
-                >
-                  Google Search
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setInternalQuery('autonomous browser navigation')
-                    setSubmittedQuery('autonomous browser navigation')
-                    setHasSearched(true)
-                  }}
-                  className="bg-[#f8f9fa] hover:bg-[#f1f3f4] text-[#3c4043] border border-[#f8f9fa] hover:border-[#dadce0] hover:shadow-xs px-4 py-2 rounded text-xs font-normal transition-all"
-                >
-                  I'm Feeling Lucky
-                </button>
-              </div>
-            </form>
-
-            {/* Languages offered */}
-            <div className="text-xs text-[#4d5156] text-center flex flex-wrap items-center justify-center gap-1.5 select-none">
-              <span>Google offered in:</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">हिन्दी</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">বাংলা</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">తెలుగు</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">मराठी</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">தமிழ்</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">ગુજરાતી</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">ಕನ್ನಡ</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">മലയാളം</span>
-              <span className="text-[#1a0dab] hover:underline cursor-pointer">ਪੰਜਾਬੀ</span>
-            </div>
-          </main>
-
-          {/* Authentic Google Footer */}
-          <footer className="bg-[#f2f2f2] text-xs text-[#70757a] select-none">
-            <div className="px-6 py-3 border-b border-[#dadce0]">
-              <span>India</span>
-            </div>
-            <div className="px-6 py-3 flex flex-wrap items-center justify-between gap-4">
-              <div className="flex items-center gap-6">
-                <span className="hover:underline cursor-pointer">About</span>
-                <span className="hover:underline cursor-pointer">Advertising</span>
-                <span className="hover:underline cursor-pointer">Business</span>
-                <span className="hover:underline cursor-pointer">How Search works</span>
-              </div>
-              <div className="flex items-center gap-6">
-                <span className="hover:underline cursor-pointer">Privacy</span>
-                <span className="hover:underline cursor-pointer">Terms</span>
-                <span className="hover:underline cursor-pointer">Settings</span>
-              </div>
-            </div>
-          </footer>
-        </div>
-      )}
+        <p className="text-xs leading-relaxed text-neutral-400">
+          Paise wala kaam — kharid, payment, asli booking — Vaani khud nahi karti.
+          Jahan pakki haan chahiye, wahan pehle poochhti hai. Jo cheez pakki nahi,
+          use pakka bolkar nahi dikhata.
+        </p>
+      </main>
     </div>
   )
 }
