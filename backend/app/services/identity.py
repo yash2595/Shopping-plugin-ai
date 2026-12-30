@@ -13,6 +13,7 @@ class IdentityVerifier:
     def __init__(self, settings: Settings):
         self.issuer = settings.AUTH_ISSUER
         self.audience = settings.AUTH_AUDIENCE
+        self.max_lifetime = settings.AUTH_MAX_TOKEN_LIFETIME_SECONDS
         self.keys = {}
         try:
             if len(settings.AUTH_JWKS_JSON.encode()) > 262_144:
@@ -54,6 +55,9 @@ class IdentityVerifier:
             configured = self.keys.get(header.get("kid"))
             if configured is None or header.get("alg") != configured[0]:
                 return None
+            # An ID token must not double as an API access token.
+            if header.get("typ") not in (None, "JWT", "at+jwt"):
+                return None
             claims = jwt.decode(
                 token,
                 configured[1],
@@ -76,6 +80,8 @@ class IdentityVerifier:
                 ):
                     return None
             if claims["exp"] <= claims["iat"]:
+                return None
+            if claims["exp"] - claims["iat"] > self.max_lifetime:
                 return None
             return claims
         except (jwt.PyJWTError, ValueError, TypeError, OverflowError, UnicodeError, RecursionError):
