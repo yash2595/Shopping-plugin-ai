@@ -87,3 +87,63 @@ def test_gemini_network_error_is_retryable(monkeypatch, ai_request, now):
         )
     assert error.value.code == "MODEL_CONNECTION_ERROR"
     assert error.value.retryable
+
+
+def _understand_provider(monkeypatch, response=None, error=None):
+    fake_client(monkeypatch, response=response, error=error)
+    config = AIConfig(provider="gemini", model="account-model")
+    return GeminiProvider(config, api_key="fake-key")
+
+
+def test_gemini_understand_success_is_structured_intent(monkeypatch):
+    provider = _understand_provider(
+        monkeypatch,
+        response=(
+            '{"skill":"shopping","intent":"requirements","confidence":0.9,'
+            '"understood":"Shoes chahiye."}'
+        ),
+    )
+    intent = asyncio.run(provider.understand("mujhe shoes chahiye"))
+    assert intent.skill == "shopping" and intent.intent == "requirements"
+
+
+@pytest.mark.parametrize(
+    "status,code,retryable",
+    [
+        (429, "MODEL_RATE_LIMIT", True),
+        (401, "MODEL_AUTH_ERROR", False),
+        (503, "MODEL_API_ERROR", True),
+    ],
+)
+def test_gemini_understand_api_errors(monkeypatch, status, code, retryable):
+    errors = pytest.importorskip("google.genai.errors")
+    provider = _understand_provider(
+        monkeypatch,
+        error=errors.ClientError(status, {"error": {"message": "private detail"}}),
+    )
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(provider.understand("shoes chahiye"))
+    assert caught.value.code == code
+    assert caught.value.retryable is retryable
+    assert "private detail" not in str(caught.value)
+
+
+@pytest.mark.parametrize(
+    "response", ["not json", '{"skill":"made_up"}', "", '{"skill":"shopping"}']
+)
+def test_gemini_understand_invalid_output_fails_closed(monkeypatch, response):
+    provider = _understand_provider(monkeypatch, response=response)
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(provider.understand("shoes chahiye"))
+    assert caught.value.code in ("MODEL_INVALID_OUTPUT", "EMPTY_MODEL_RESPONSE")
+    assert caught.value.retryable is False
+
+
+def test_gemini_understand_timeout_is_retryable_connection_error(monkeypatch):
+    httpx = pytest.importorskip("httpx")
+    provider = _understand_provider(monkeypatch, error=httpx.ReadTimeout("private timeout detail"))
+    with pytest.raises(ProviderError) as caught:
+        asyncio.run(provider.understand("shoes chahiye"))
+    assert caught.value.code == "MODEL_CONNECTION_ERROR"
+    assert caught.value.retryable is True
+    assert "private" not in str(caught.value)
