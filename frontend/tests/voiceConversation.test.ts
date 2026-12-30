@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import {
-  VoiceConversation, createLocalVoiceIO, describeVoiceStatus,
+  VOICE_CAPTURE_LIMITS, VoiceConversation, createLocalVoiceIO, describeVoiceStatus,
   playbackNotReadyMessage, transcriptionNotReadyMessage,
   type LocalVoiceApi, type VoiceIO, type VoiceState,
 } from '../src/services/voiceConversation.ts'
@@ -12,11 +12,16 @@ const settle = () => new Promise((resolve) => setTimeout(resolve, 390))
 const tick = () => new Promise((resolve) => setImmediate(resolve))
 
 function harness(speakImpl?: VoiceIO['speak']) {
-  const calls = { listened: 0, speakCancelled: 0, interrupted: 0, turns: [] as string[], spoken: [] as string[] }
+  const calls = { listened: 0, listenFinished: 0, speakCancelled: 0, interrupted: 0, turns: [] as string[], spoken: [] as string[] }
   let input!: Parameters<VoiceIO['listen']>[0]
   let finishSpeak!: () => void
   const io: VoiceIO = {
-    listen: (callbacks) => { input = callbacks; calls.listened++; return () => {} },
+    listen: (callbacks) => {
+      input = callbacks; calls.listened++
+      const cancel = (() => {}) as ReturnType<VoiceIO['listen']>
+      cancel.finish = () => { calls.listenFinished++; callbacks.processing?.(); callbacks.final('lambi baat bol li', 0.95) }
+      return cancel
+    },
     speak: speakImpl ?? ((text, done) => { calls.spoken.push(text); finishSpeak = done; return () => { calls.speakCancelled++ } }),
   }
   const states: VoiceState[] = []
@@ -204,4 +209,26 @@ test('panel wiring: confirm card, Bolna roko, awaaz ki haalat; auto-send wala te
     assert.ok(!panel.includes(gone), gone)
     assert.ok(!voice.includes(gone), gone)
   }
+})
+
+
+test('lambi baat seema: 90 second bolna, 4 second chuppi, Bol liya se khud bhejna', async () => {
+  assert.deepEqual(VOICE_CAPTURE_LIMITS, {
+    maxSpeechMs: 90_000, silenceMs: 4_000, maxWaitMs: 20_000,
+    maxTotalMs: 110_000, maxAudioBytes: 960_000,
+  })
+  const h = harness()
+  try {
+    h.loop.start(); h.finish(); await settle()
+    assert.equal(h.loop.snapshot().phase, 'listening')
+    assert.match(h.loop.snapshot().message, /90 second tak bol sakte ho; 4 second chup/)
+    h.loop.finishListening()
+    assert.equal(h.calls.listenFinished, 1)
+    assert.equal(h.loop.snapshot().phase, 'confirming')
+    assert.equal(h.loop.snapshot().pendingTranscript, 'lambi baat bol li')
+    const panel = src('src/components/saarthi/SaarthiPanel.tsx')
+    assert.match(panel, /Bol liya — ab bhejo/)
+    assert.match(panel, /finishListening\(\)/)
+    assert.match(panel, /\/90 second/)
+  } finally { h.loop.stop(false) }
 })

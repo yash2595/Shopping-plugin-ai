@@ -485,6 +485,18 @@ def test_local_audio_rejects_invalid_input_before_loading_optional_model(tmp_pat
         with pytest.raises(ValueError):
             engine.transcribe(VoiceAudio(audio_base64=raw, content_type="audio/webm"))
     assert engine.model is None
+    # 90 second ki 64kbps recording lagbhag 720 KB hoti hai; purani
+    # 240 KB seema use reject kar deti thi, nayi 960 KB seema nahi.
+    long_webm = b"\x1aE\xdf\xa3" + b"\0" * 720000
+    decoded = engine._decode_audio(
+        VoiceAudio(audio_base64=base64.b64encode(long_webm).decode(), content_type="audio/webm")
+    )
+    assert len(decoded) == 720004
+    too_long = b"\x1aE\xdf\xa3" + b"\0" * 960000
+    with pytest.raises(ValueError, match="INVALID_AUDIO_SIZE"):
+        engine._decode_audio(
+            VoiceAudio(audio_base64=base64.b64encode(too_long).decode(), content_type="audio/webm")
+        )
 
 
 def test_local_decoder_bounds_duration_and_silence_without_hallucinated_commands(tmp_path):
@@ -507,7 +519,7 @@ def test_local_decoder_bounds_duration_and_silence_without_hallucinated_commands
         return VoiceAudio(audio_base64=base64.b64encode(output.getvalue()).decode(), content_type="audio/wav")
 
     with pytest.raises(ValueError, match="AUDIO_TOO_LONG"):
-        engine.transcribe(clip(21))
+        engine.transcribe(clip(121))
     with pytest.raises(ValueError, match="AUDIO_TOO_SHORT"):
         engine.transcribe(clip(0.1))
     silent = engine.transcribe(clip(1))

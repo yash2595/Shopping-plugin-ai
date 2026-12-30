@@ -67,7 +67,14 @@ class BoundedJSONRequests:
             and re.fullmatch(r"/v1/ai/conversations/[a-zA-Z0-9_.:-]{1,100}/audio", scope["path"])
             and content_type in {b"audio/wav", b"audio/webm", b"audio/ogg", b"audio/mpeg"}
         )
-        limit = 5_000_000 if audio else self.max_bytes
+        voice_transcribe = (
+            scope.get("method") == "POST"
+            and scope["path"] == "/v1/ai/voice/transcribe"
+            and content_type == b"application/json"
+        )
+        # 90 second ki 64kbps recording base64 me lagbhag 0.96 MB hoti hai;
+        # sirf isi authenticated voice raaste ko badi seema, baaki JSON waisa hi.
+        limit = 5_000_000 if audio else 1_400_000 if voice_transcribe else self.max_bytes
         while True:
             message = await receive()
             if message["type"] == "http.disconnect":

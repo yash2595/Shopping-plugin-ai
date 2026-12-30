@@ -1,7 +1,18 @@
 import { SAARTHI_GREETING } from '../skills/saarthiSkills.ts'
 
 export type VoicePhase = 'idle' | 'listening' | 'confirming' | 'thinking' | 'speaking' | 'error'
-export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number; pendingTranscript?: string }
+export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number; pendingTranscript?: string; listeningSeconds?: number; speechStarted?: boolean }
+
+/** Lambi baat ke liye ek hi jagah seema: bolna shuru hone ke baad
+ * 90 second tak, beech me 4 second ki chuppi par apne aap bhejta hai.
+ * Bolna shuru karne ke liye 20 second intezaar; kul capture 110 second. */
+export const VOICE_CAPTURE_LIMITS = {
+  maxSpeechMs: 90_000,
+  silenceMs: 4_000,
+  maxWaitMs: 20_000,
+  maxTotalMs: 110_000,
+  maxAudioBytes: 960_000,
+} as const
 
 /** Backend /v1/ai/voice/status ka jawab. Key kabhi frontend me nahi aati —
  * sirf provider ka naam aur taiyaar hai ya nahi, yahi dikhta hai. */
@@ -104,10 +115,12 @@ export function describeVoiceStatus(status: VoiceStatusInfo | null): string[] {
   }
   return lines
 }
+export type ListenHandle = (() => void) & { finish?: () => void }
 export interface VoiceIO {
   listen(callbacks: { partial: (text: string) => void; final: (text: string, confidence?: number) => void;
     error: (message: string) => void; end: () => void; processing?: () => void;
-    inputLevel?: (level: number) => void; microphone?: (name: string) => void }): () => void
+    inputLevel?: (level: number) => void; microphone?: (name: string) => void;
+    listeningProgress?: (seconds: number, speechStarted: boolean) => void }): ListenHandle
   speak(text: string, done: () => void, error: (message: string) => void, started?: () => void): () => void
   dispose?: () => void
 }
@@ -120,7 +133,7 @@ const shortReadOnlyCommand = /^(?:(?:open|visit|go to) (?:amazon|flipkart|google
 /** One opt-in, half-duplex conversation. Epochs fence late audio and task replies. */
 export class VoiceConversation {
   private epoch = 0
-  private cancelIO: (() => void) | null = null
+  private cancelIO: ListenHandle | (() => void) | null = null
   private timer: ReturnType<typeof setTimeout> | undefined
   private emptyTurns = 0
   private unclearTurns = 0
@@ -168,6 +181,15 @@ export class VoiceConversation {
     this.epoch++; this.cancel(); this.handlers.interrupt(); this.emptyTurns = 0
     this.listen(this.epoch)
   }
+  /** User khud bole ki baat ho gayi — recording wahin band karke
+   * transcription ko bhejta hai, session band nahi hota. */
+  finishListening() {
+    if (!this.state.enabled || this.state.phase !== 'listening') return
+    const finish = (this.cancelIO as ListenHandle | null)?.finish
+    if (!finish) { this.publish({ message: 'Sun rahi hoon… 4 second chup rahoge to baat apne aap bhej dungi.' }); return }
+    this.publish({ message: 'Bol liya — aapki awaaz samajhne bhej rahi hoon…' })
+    finish()
+  }
   submit(text: string) {
     if (!this.state.enabled) return
     // Type ki hui baat user khud likh ke bhej raha hai — wahi uska confirm hai.
@@ -205,10 +227,10 @@ export class VoiceConversation {
     this.epoch++; this.cancel(); this.io.dispose?.(); this.handlers.interrupt()
     this.publish({ enabled: false, phase: 'error', audible: false, pendingTranscript: '', message })
   }
-  private listen(epoch: number, message = 'Sun rahi hoon… bolo. Jawab ke waqt mic band rahega.') {
+  private listen(epoch: number, message = 'Sun rahi hoon… aaram se bolo. 90 second tak bol sakte ho; 4 second chup rahoge to baat bhej dungi, ya “Bol liya — ab bhejo” dabao.') {
     if (!this.valid(epoch)) { this.stop(); return }
     this.cancel()
-    this.publish({ phase: 'listening', audible: false, transcript: '', pendingTranscript: '', message })
+    this.publish({ phase: 'listening', audible: false, transcript: '', pendingTranscript: '', listeningSeconds: 0, speechStarted: false, message })
     let settled = false
     const ended = () => {
       if (settled || !this.valid(epoch)) return
@@ -219,12 +241,16 @@ export class VoiceConversation {
     try {
       this.cancelIO = this.io.listen({
         inputLevel: (level) => { if (!settled && this.valid(epoch)) this.publish({ inputLevel: level }) },
+        listeningProgress: (seconds, speechStarted) => {
+          if (settled || !this.valid(epoch)) return
+          if (this.state.listeningSeconds !== seconds || this.state.speechStarted !== speechStarted) this.publish({ listeningSeconds: seconds, speechStarted })
+        },
         microphone: (name) => { if (!settled && this.valid(epoch)) this.publish({ microphone: name }) },
         processing: () => {
           if (settled || !this.valid(epoch)) return
           clearTimeout(this.timer)
           this.publish({ phase: 'thinking', message: 'Aapki awaaz samajh rahi hoon…' })
-          this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Bolte-bolte samay khatm ho gaya. Chhoti si baat bolkar try karo.') }, 65000)
+          this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Awaaz samajhne me bahut der ho gayi. Dobara bolo ya type karke bhej do.') }, 120000)
         },
         partial: (text) => { if (!settled && this.valid(epoch)) this.publish({ transcript: Array.from(text).slice(0, 2000).join('') }) },
         final: (text, confidence) => {
@@ -245,7 +271,7 @@ export class VoiceConversation {
         error: (message) => { if (!settled && this.valid(epoch)) { settled = true; this.fail(message) } }, end: ended,
       })
       if (settled || !this.valid(epoch)) { const stop = this.cancelIO; this.cancelIO = null; stop?.() }
-      else this.timer = setTimeout(ended, 32000)
+      else this.timer = setTimeout(ended, VOICE_CAPTURE_LIMITS.maxTotalMs + 5000)
     } catch (error) { this.fail(error instanceof Error ? error.message : 'Sunna shuru nahi ho paya.') }
   }
   private isEcho(text: string) {
@@ -343,7 +369,7 @@ export class VoiceConversation {
 
 interface RecognitionResult { isFinal: boolean; 0: { transcript: string; confidence?: number } }
 interface Recognition {
-  lang: string; continuous: boolean; interimResults: boolean; start: () => void; abort: () => void
+  lang: string; continuous: boolean; interimResults: boolean; start: () => void; abort: () => void; stop: () => void
   onresult: ((event: { results: ArrayLike<RecognitionResult> }) => void) | null
   onerror: ((event: { error?: string }) => void) | null
   onend: (() => void) | null
@@ -455,7 +481,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       return cancel
     },
     listen(callbacks) {
-      let cancelled = false, stream: MediaStream | null = null, recorder: MediaRecorder | null = null
+      let cancelled = false, finishRequested = false, stream: MediaStream | null = null, recorder: MediaRecorder | null = null
       let input: MediaStreamAudioSourceNode | null = null, analyser: AnalyserNode | null = null
       let timer: ReturnType<typeof setInterval> | undefined
       const chunks: Blob[] = []
@@ -476,7 +502,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
         if (!mimeType) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
         recorder = new Recorder(stream, { mimeType, audioBitsPerSecond: 64000 })
-        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > 240000) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat bahut lambi ho gayi. 20 second ke andar chhoti si baat bolo.'); return }; chunks.push(data) } }
+        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > VOICE_CAPTURE_LIMITS.maxAudioBytes) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat 90 second ki seema se lambi ho gayi. Dobara bolo, ya baat do hisso me bolo.'); return }; chunks.push(data) } }
         recorder.onerror = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic ki recording nahi ho payi. Bolke baat dobara shuru karo.') } }
         recorder.onstop = () => {
           cleanup()
@@ -491,6 +517,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           }).catch((reason) => { if (!cancelled) callbacks.error(failure(reason)) })
         }
         totalAt = Date.now(); recorder.start(200)
+        if (finishRequested) stop()
         const samples = new Float32Array(analyser.fftSize)
         timer = setInterval(() => {
           if (cancelled || !analyser) return
@@ -502,14 +529,20 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           // already buffers from listen-start, so the first syllable is retained.
           voicedFrames = rms > 0.006 ? voicedFrames + 1 : 0
           if (voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
-          if (speechAt && (now - lastSpeech > 1800 && now - speechAt > 500 || now - speechAt > 20000) || now - totalAt > 25000) stop()
+          callbacks.listeningProgress?.(Math.floor(((speechAt || totalAt) ? now - (speechAt || totalAt) : 0) / 1000), Boolean(speechAt))
+          const silenceDone = speechAt && now - lastSpeech > VOICE_CAPTURE_LIMITS.silenceMs && now - speechAt > 500
+          const speechDone = speechAt && now - speechAt > VOICE_CAPTURE_LIMITS.maxSpeechMs
+          const waitDone = !speechAt && now - totalAt > VOICE_CAPTURE_LIMITS.maxWaitMs
+          if (silenceDone || speechDone || waitDone || now - totalAt > VOICE_CAPTURE_LIMITS.maxTotalMs) stop()
         }, 60)
       })().catch((reason) => { cleanup(); if (!cancelled) callbacks.error(failure(reason)) })
-      return () => {
+      const cancel = (() => {
         cancelled = true
         if (recorder) { recorder.ondataavailable = null; recorder.onstop = null; recorder.onerror = null; stop() }
         cleanup()
-      }
+      }) as ListenHandle
+      cancel.finish = () => { if (!cancelled) { finishRequested = true; stop() } }
+      return cancel
     },
   }
 }
@@ -537,7 +570,9 @@ export function createBrowserVoiceIO(host: Window = window): VoiceIO {
       }
       recorder.onend = callbacks.end
       try { recorder.start() } catch (error) { recorder.onresult = null; recorder.onerror = null; recorder.onend = null; recorder.abort(); throw error }
-      return () => { recorder.onresult = null; recorder.onerror = null; recorder.onend = null; recorder.abort() }
+      const cancel = (() => { recorder.onresult = null; recorder.onerror = null; recorder.onend = null; recorder.abort() }) as ListenHandle
+      cancel.finish = () => { callbacks.processing?.(); recorder.stop() }
+      return cancel
     },
     speak(text, done, error, started) {
       const synth = host.speechSynthesis

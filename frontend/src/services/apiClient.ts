@@ -530,7 +530,7 @@ export class ShoppingApiClient {
 
   async transcribeLocalAudio(audio: Blob): Promise<{ text: string; confidence: number | null; processing?: string }> {
     const contentType = audio.type.split(';')[0]
-    if (!audio.size || audio.size > 240000 || !['audio/webm', 'audio/wav', 'audio/ogg'].includes(contentType)) throw new ApiError('Baat thodi chhoti rakho — 20 second ke andar bolo.', 413)
+    if (!audio.size || audio.size > 960000 || !['audio/webm', 'audio/wav', 'audio/ogg'].includes(contentType)) throw new ApiError('Baat 90 second ki seema se lambi ho gayi — do hisso me bolo.', 413)
     const bytes = new Uint8Array(await audio.arrayBuffer())
     let binary = ''
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))

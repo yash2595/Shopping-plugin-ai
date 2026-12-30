@@ -48,7 +48,7 @@ class VoiceStatus(BaseModel):
 
 class VoiceAudio(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    audio_base64: str = Field(min_length=1, max_length=320000)
+    audio_base64: str = Field(min_length=1, max_length=1280000)
     content_type: Literal["audio/webm", "audio/wav", "audio/ogg"]
 
 
@@ -133,7 +133,7 @@ class LocalVoice:
         gemini_stt_model="gemini-3.5-flash-lite",
         gemini_tts_model="gemini-2.5-flash-preview-tts",
         gemini_tts_voice="Kore",
-        gemini_timeout_seconds=30.0,
+        gemini_timeout_seconds=90.0,
         gemini_min_interval_seconds=0.0,
         gemini_provider=None,
         gemini_provider_factory=None,
@@ -312,11 +312,11 @@ class LocalVoice:
                 done.exception()  # Consume late exceptions after a disconnected client.
 
         task.add_done_callback(release)
-        return await asyncio.wait_for(asyncio.shield(task), timeout=60)
+        return await asyncio.wait_for(asyncio.shield(task), timeout=120)
 
     async def run_async(self, factory):
         """Gemini jaisi async call ke liye wahi ek-slot capacity aur
-        60s seema jo thread wale run() me hai; local raasta waisa hi
+        120s seema jo thread wale run() me hai; local raasta waisa hi
         rehta hai, ye uske saath alag saaf raasta hai."""
         await asyncio.wait_for(self.capacity.acquire(), timeout=0.5)
         task = asyncio.create_task(factory())
@@ -327,7 +327,7 @@ class LocalVoice:
                 done.exception()  # Consume late exceptions after a disconnected client.
 
         task.add_done_callback(release)
-        return await asyncio.wait_for(asyncio.shield(task), timeout=60)
+        return await asyncio.wait_for(asyncio.shield(task), timeout=120)
 
     @staticmethod
     def _decode_audio(data: VoiceAudio) -> bytes:
@@ -335,7 +335,7 @@ class LocalVoice:
         jaanch: galat base64, seema se bahar size, ya content_type se
         na milta container provider tak jata hi nahi."""
         raw = base64.b64decode(data.audio_base64, validate=True)
-        if not 44 <= len(raw) <= 240000:
+        if not 44 <= len(raw) <= 960000:
             raise ValueError("INVALID_AUDIO_SIZE")
         signatures = {
             "audio/webm": b"\x1aE\xdf\xa3",
@@ -676,7 +676,7 @@ class LocalVoice:
             for frame in container.decode(audio=0):
                 for converted in resampler.resample(frame):
                     samples += converted.samples
-                    if samples > 320000:
+                    if samples > 1920000:
                         raise ValueError("AUDIO_TOO_LONG")
                     chunks.append(converted.to_ndarray().reshape(-1))
         if samples < 4000:

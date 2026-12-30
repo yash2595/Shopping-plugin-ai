@@ -250,7 +250,12 @@ test('quiet microphone speech is transcribed after silence and capture is releas
     io.listen({ partial() {}, final: (text) => { result = text }, inputLevel: (value) => { inputLevel = Math.max(inputLevel, value) }, microphone: (name) => { microphone = name }, error: (message) => assert.fail(message), end: () => assert.fail('Quiet speech was discarded') })
     await new Promise((resolve) => setImmediate(resolve))
     tick(); now += 60; tick(); now += 500; tick()
+    // 2 second ka sochne wala pause baat nahi kaat-ta.
     level = 0; now += 2000; tick()
+    await new Promise((resolve) => setImmediate(resolve))
+    assert.equal(transcribed, 0); assert.equal(stopped, 0)
+    // Kul 4.1 second chuppi par apne aap bhejta hai.
+    now += 2100; tick()
     await new Promise((resolve) => setImmediate(resolve))
     assert.equal(transcribed, 1); assert.equal(stopped, 1); assert.equal(result, 'search mobile phones')
     assert.ok(inputLevel > 0.16); assert.equal(microphone, 'Mic (naam nahi mila)')

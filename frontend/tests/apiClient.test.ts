@@ -69,7 +69,7 @@ describe('ShoppingApiClient Integration Unit Tests', () => {
     await client.synthesizeLocalSpeech('Namaste')
     assert.deepEqual(bodies[1], { text: 'Namaste' })
     await assert.rejects(client.transcribeLocalAudio(new Blob(['video'], { type: 'video/webm' })))
-    await assert.rejects(client.transcribeLocalAudio(new Blob([new Uint8Array(240001)], { type: 'audio/webm' })))
+    await assert.rejects(client.transcribeLocalAudio(new Blob([new Uint8Array(960001)], { type: 'audio/webm' })))
     await assert.rejects(client.synthesizeLocalSpeech('x'.repeat(601)))
     assert.equal(bodies.length, 2)
   })
