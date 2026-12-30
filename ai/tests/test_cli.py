@@ -24,7 +24,9 @@ def test_offline_cli_runs_without_any_model_key():
         check=False,
     )
     assert result.returncode == 0, result.stderr
+    assert "MOCK provider" in result.stderr
     response = json.loads(result.stdout)
+    assert response["provider"] == "mock"
     assert response["status"] == "tool_proposed"
     assert response["tool"]["name"] == "add_to_cart"
 
@@ -105,6 +107,8 @@ def test_capture_cli_normalizes_and_answers_without_loading_live_provider(tmp_pa
     assert result.returncode == 0, result.stderr
     output = json.loads(result.stdout)
     assert output["mode"] == "offline-capture"
+    assert output["provider"] == "mock"
+    assert output["answer"]["provider"] == "mock"
     assert output["product"]["product_id"] == "demo-product"
     assert output["product"]["price"] == "100.10"
     assert output["answer"]["status"] == "answered" and output["answer"]["tool"] is None
