@@ -314,7 +314,8 @@ def test_hindi_spoken_intake_preserves_exact_identity_and_reads_postcode_digits(
     text = draft.spoken_prompt("hi-Latn")
     for literal in ("Puma", "Runner-X", "black", "UK size 10", "2 0 1 0 0 1"):
         assert literal in text
-    assert "हाँ" in text
+    assert "Haan" in text
+    assert not any("\u0900" <= char <= "\u097f" for char in text)
     assert draft.spoken_prompt("en") == draft.prompt("en")
 
 
@@ -379,7 +380,7 @@ def test_spoken_puma_shoes_retain_details_and_clarify_model_and_size_system(setu
     assert reply.state.market_draft.attributes == {"colour": "black", "size": "10"}
     assert reply.state.market_draft.missing == "model"
     reply = say(conversation, principal, reply.state, "Flyer Runner")
-    assert "UK, US ya EU" in reply.message
+    assert "UK, US or EU" in reply.message
     assert not reply.search_tasks
     reply = say(conversation, principal, reply.state, "UK")
     assert reply.state.market_draft.missing == "condition"
