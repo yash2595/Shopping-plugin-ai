@@ -1,6 +1,7 @@
 import React from 'react'
 import { CheckCircle2, Circle, Loader2, XCircle } from 'lucide-react'
 import type { ExecutionStep } from '../../types/agentEvents'
+import { actionLabel, statusLabel } from '../../utils/statusLabels'
 
 interface ExecutionTimelineProps {
   steps: ExecutionStep[]
@@ -14,24 +15,23 @@ function StepIcon({ status }: { status: ExecutionStep['status'] }) {
 }
 
 function formatActionType(action?: string): string {
-  if (!action) return 'ACTION'
-  return action.replace(/_/g, ' ').toUpperCase()
+  return actionLabel(action)
 }
 
 export const ExecutionTimeline: React.FC<ExecutionTimelineProps> = ({ steps }) => {
   if (steps.length === 0) {
     return (
       <div className="rounded-xl border border-dashed border-neutral-800 bg-neutral-900/40 p-4 text-center">
-        <p className="text-[11px] font-medium text-neutral-300">Execution timeline ready</p>
+        <p className="text-[11px] font-medium text-neutral-300">Jo hoga, yahan step-by-step dikhega</p>
         <p className="mt-1 text-[10px] leading-relaxed text-neutral-500">
-          Observable browser actions (Navigate, Type, Click, Extract) will appear here.
+          Page kholna, scroll karna, reviews padhna — jo bhi hoga, yahan dikhega.
         </p>
       </div>
     )
   }
 
   return (
-    <ol className="space-y-1.5" aria-label="Observable browser execution timeline">
+    <ol className="space-y-1.5" aria-label="Browser me jo hua, step-by-step">
       {steps.map((step) => {
         const isCurrent = step.status === 'running'
         return (
@@ -67,7 +67,7 @@ export const ExecutionTimeline: React.FC<ExecutionTimelineProps> = ({ steps }) =
                     ? 'text-rose-400'
                     : 'text-neutral-500'
             }`}>
-              {step.status}
+              {statusLabel(step.status)}
             </span>
           </li>
         )
