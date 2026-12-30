@@ -1,5 +1,65 @@
 # Copilot Browser
 
+## Brain/orchestration white-box + pending-action wiring
+
+Har user turn par (analysis consent on ho tab) frontend `POST /v1/brain/route`
+parallel me bulata hai — jawab block nahi hota. Panel me dikhta hai Saarthi
+ne kya samjha, kis source se samjha (`brain_source`: asli model ya rules
+fallback — rules ko model kabhi nahi bola jaata), purani yaad lagi ya nahi
+(`memory_used`), aur plan ke steps. Plan workflow me sirf user ke explicit
+click ("Ye plan workflow me chalao") par banta/chalta hai; apne aap browser
+action kabhi shuru nahi hota. Consent + panel open par pehle se chal raha
+workflow bhi `GET /v1/workflows` se mil jaata hai.
+
+Workflow ke browser-action steps backend pending command banata hai (30
+minute TTL). `src/services/pendingActionRunner.ts` unhe seema wali polling
+(active 2s, khaali cycles par 5s->30s backoff, error par 60s tak, tab
+hidden/consent band/bridge na ho to band jaisa) se uthata hai, visible
+browser me asal me karta hai (open_offer URL verify ke saath,
+scroll_to_reviews, capture_reviews seema ke saath, doctor_search Maps page
+kholta hai par results capture reader na hone par imaandaar fail report
+karta hai — khaali list success kabhi nahi), aur asal result
+`POST /v1/workflows/{id}/pending-actions/{action_id}/report` par report
+karta hai. Ek command dobara nahi chalta (handled-id guard); report network
+par atke to sirf report retry hota hai. Confirmation gate par panel me saaf
+Haan/Nahi hai jo `POST /v1/workflows/{id}/confirm` se juda hai; na par
+workflow band, action kabhi nahi hota.
+
+## Universal Saarthi skills — Phase 1 + Phase 2 (doctor/hospital)
+
+Saarthi sirf shopping nahi hai. Panel khulte hi greeting dikhta hai aur voice
+session shuru hone par wahi bola jaata hai: "Hi, main Saarthi hoon. Main aapki
+kis tarah sahayata kar sakta hoon?" Poori baat-cheet normal everyday Hinglish
+me hoti hai, dost jaisi — formal Hindi/English ya "sir" wala tone nahi.
+
+`src/skills/saarthiSkills.ts` me ek hi shape har field ke liye hai:
+intent -> slot filling -> action -> narration -> verification receipt.
+Abhi do skills hain: shopping/navigation (Flipkart pe le chalo -> budget ->
+brand -> colour -> material, sab ek hi state me judta hai, chips me dikhta
+hai, undo/chip-remove/correction chalta hai) aur email draft (recipient ->
+purpose -> details -> preview -> edit -> do-step confirm; koi mail provider
+connect nahi hai, isliye stub sach bolta hai ki email bheja nahi gaya).
+Panel me white-box action ledger hai: suna / samjha / kar raha hoon /
+ho gaya, check kar liya / nahi ho paya. Retailer ka apna filter verify na ho
+to Saarthi saaf bolta hai ki sab search words me lagaya hai.
+
+Phase 2 me teesri skill hai: doctor/hospital. "Mujhe daant me dard hai,
+nearby acha doctor suggest karo" -> Saarthi dikkat se specialty samajhta hai
+(daant -> dentist, bukhar -> general physician, bachcha -> pediatrician),
+confirm karta hai, area poochhta hai (location khud nahi leta), phir Google
+Maps search user ki screen par kholta hai taaki options, rating aur distance
+sab aankhon ke saamne hon — Saarthi koi doctor/rating/fee/slot invent nahi
+karta. Phir poochhta hai "appointment schedule karni hai?", pasand (naam ya
+number, jo screen par hai), date/time, patient ka naam aur phone (skip
+option ke saath, summary me masked) slot-fill karke summary card dikhata hai.
+Booking do-step confirm ke bina kabhi nahi hoti, aur abhi koi hospital
+booking account/API connect nahi hai, isliye stub sach bolta hai ki
+appointment book NAHI hui aur call/site se book karne ko kehta hai — jhootha
+token number kabhi nahi. Guardrails: diagnosis kabhi nahi, dawa kabhi
+suggest nahi, aur red-flag symptoms (seene me dard, saans ki dikkat,
+behoshi, zyada khoon, stroke signs) par booking flow ruk ke turant
+112/108 ya paas ke hospital emergency ki salah milti hai.
+
 ## Voice and personal suggestions — 1 November 2026
 
 The exact reported request, a camera-priority phone under INR 20,000, now retains
@@ -338,7 +398,7 @@ successful receipts, cleared for unrelated/manual navigation, and reset with Cle
 Ambiguous feedback asks a follow-up instead of guessing an action. Price feedback
 refines a search and the explicit budget; it does not prove a cheapest-price result.
 
-The current client suite has 105 passing checks, including local audio playback,
+The current client suite has 368 passing checks (2026-12-26), including local audio playback,
 late microphone-permission cancellation, speech segmentation, ASR punctuation,
 voice lifecycle, native tab restoration and feedback. An isolated Electron fixture
 also passes real generated audio -> MediaRecorder -> local Whisper -> two-step
@@ -504,7 +564,7 @@ output is schema-checked and policy-checked again before entering the controller
 planner model; blank values reuse the current provider's configured model. Setting
 a name does not install or download it. Cloud fallback remains explicitly opt-in.
 
-Latest checks: 645 core tests, 199 backend tests and 105 client tests passed (949).
+Latest checks (2026-12-27): 1070 AI tests, 534 backend tests (embedded PostgreSQL) and 369 client tests passed (1973 total).
 TypeScript/Vite, native TypeScript and Electron bundles passed. The hidden Electron
 fixture smoke exercises real HTTPS-intercepted DOM/native loads and the local API: a
 three-step website/search/product journey, a separately planned backend goal, Stop
