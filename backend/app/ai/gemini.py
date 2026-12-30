@@ -19,6 +19,22 @@ from google.genai import types
 settings = get_settings()
 
 
+def _error_code(exc: Exception, default: str) -> str:
+    """Provider galti ko saaf code me badlo; asal message kabhi bahar nahi.
+
+    429 -> PROVIDER_RATE_LIMIT, timeout -> PROVIDER_TIMEOUT, invalid
+    JSON/schema -> PROVIDER_INVALID_RESPONSE, baaki default code.
+    """
+    code = getattr(exc, "code", None)
+    if code == 429 or getattr(exc, "status_code", None) == 429:
+        return "PROVIDER_RATE_LIMIT"
+    if isinstance(exc, TimeoutError) or "timeout" in type(exc).__name__.casefold():
+        return "PROVIDER_TIMEOUT"
+    if isinstance(exc, (json.JSONDecodeError, ValueError)):
+        return "PROVIDER_INVALID_RESPONSE"
+    return default
+
+
 class GeminiProvider(AIProvider):
     """
     Real AI Provider using Google GenAI SDK.
@@ -52,7 +68,14 @@ class GeminiProvider(AIProvider):
             raise AIProviderError("Gemini API key is not configured")
 
         system_instruction = (
-            "You are an AI Shopping Copilot assistant. "
+            "You are Vaani, the user's dost-style AI saathi. The user speaks "
+            "normal everyday Hinglish in Roman script, sometimes roundabout, "
+            "half-finished or with spelling mistakes; understand the concept, "
+            "not just keywords. Reply text in the same everyday Hinglish "
+            "(Roman script, never Devanagari, never formal/bookish Hindi). "
+            "EMERGENCY FIRST: chest pain, breathing trouble, unconscious, "
+            "bleeding, accident, fire or self-harm talk means answer telling "
+            "the user to call 112 immediately, whatever the shopping context. "
             "You help shoppers make decisions using verified product facts. "
             "Respond in JSON matching one of these shapes:\n"
             '1. {"text": "factual answer..."}\n'
@@ -100,8 +123,10 @@ class GeminiProvider(AIProvider):
                 return Answer.model_validate(parsed)
 
             raise AIProviderError("PROVIDER_INVALID_RESPONSE")
-        except Exception:
-            raise AIProviderError("PROVIDER_GENERATION_FAILED") from None
+        except AIProviderError:
+            raise
+        except Exception as exc:
+            raise AIProviderError(_error_code(exc, "PROVIDER_GENERATION_FAILED")) from None
 
     def summarize_reviews(self, request: ReviewSummaryRequest) -> ReviewSummary:
         if not self.client:
@@ -145,6 +170,6 @@ class GeminiProvider(AIProvider):
             raw_text = response.text.strip() if response and response.text else "{}"
             parsed = json.loads(raw_text)
             return ReviewSummary.model_validate(parsed)
-        except Exception:
-            raise AIProviderError("PROVIDER_REVIEW_FAILED") from None
+        except Exception as exc:
+            raise AIProviderError(_error_code(exc, "PROVIDER_REVIEW_FAILED")) from None
 
