@@ -71,7 +71,7 @@ class AlertRepository:
             stmt = stmt.where(PriceAlert.status == status)
         if listing_id:
             stmt = stmt.where(PriceAlert.listing_id == listing_id)
-        stmt = stmt.order_by(PriceAlert.created_at.desc())
+        stmt = stmt.order_by(PriceAlert.created_at.desc()).limit(100)
         return list(db.scalars(stmt).all())
 
     def update_alert_optimistic(
@@ -135,12 +135,22 @@ class AlertRepository:
         db: Session,
         listing_id: uuid.UUID,
         price: decimal.Decimal,
+        *,
+        limit: int = 500,
+        after_id: Optional[uuid.UUID] = None,
     ) -> List[PriceAlert]:
+        """Id-cursor batch: caller loop karke saare qualifying alerts
+        process karta hai, par ek baar me bounded rows hi load hoti
+        hain (popular listing par lakhon alerts bhi memory nahi
+        khayenge, aur koi alert chhootega bhi nahi)."""
         stmt = select(PriceAlert).where(
             PriceAlert.listing_id == listing_id,
             PriceAlert.status == "active",
             PriceAlert.target_price >= price,
         )
+        if after_id is not None:
+            stmt = stmt.where(PriceAlert.id > after_id)
+        stmt = stmt.order_by(PriceAlert.id.asc()).limit(max(1, min(limit, 5000)))
         return list(db.scalars(stmt).all())
 
     def trigger_alert_atomic(
