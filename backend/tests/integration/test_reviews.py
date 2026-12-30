@@ -50,6 +50,9 @@ def test_review_stats_ignore_hallucinated_model_prose_and_require_seen_listing(
     assert result.status_code == 200
     data = result.json()
     assert data["pros"] == [] and data["cons"] == [] and data["themes"] == []
+    assert data["kind"] == "sample_stats" and data["summary_available"] is False
+    assert "No AI pros/cons/themes summary" in data["overall"]
+    assert "not available from this endpoint" in data["caveat"]
     assert "3 reviews" in data["overall"] and "not all reviews" in data["caveat"]
     other_token = client.post("/v1/auth/register").json()["access_token"]
     assert (
@@ -155,7 +158,8 @@ def test_review_summary_created_and_stored_without_raw_text(
     data = resp.json()
     assert data["sample_size"] == 3
     assert data["cached"] is False
-    assert data["kind"] == "summary"
+    assert data["kind"] == "sample_stats"
+    assert data["summary_available"] is False
     assert "Based on 3 reviews" in data["caveat"]
 
     # 1. Assert raw text is NOT in any database row
@@ -422,7 +426,8 @@ def test_prompt_injection_inside_review_does_not_break_contract_or_execute_tools
     )
     assert res.status_code == 200
     data = res.json()
-    assert data["kind"] == "summary"
+    assert data["kind"] == "sample_stats"
+    assert data["summary_available"] is False
     assert "overall" in data
     assert isinstance(data["pros"], list)
     assert isinstance(data["cons"], list)
@@ -459,7 +464,8 @@ def test_review_stats_remain_available_without_invoking_provider(
     )
     assert res.status_code == 200
     data = res.json()
-    assert data["kind"] == "summary"
+    assert data["kind"] == "sample_stats"
+    assert data["summary_available"] is False
     assert "Captured review sample" in data["overall"]
     assert data["sample_size"] == 3
 
@@ -560,8 +566,6 @@ def test_ai_daily_limit_429_on_chat_and_reviews_cached_does_not_count(
 
 def test_gemini_review_path_with_mocked_client():
     """Proves GeminiProvider.summarize_reviews returns valid ReviewSummary when mocked."""
-    provider = GeminiProvider(api_key="mock-key", model="gemini-2.5-flash")
-
     mock_client = MagicMock()
     mock_response = MagicMock()
     mock_response.text = (
@@ -569,7 +573,11 @@ def test_gemini_review_path_with_mocked_client():
         '"cons": ["Loose cable"], "themes": ["Audio", "Build"], "caveat": "Based on 3 reviews shown."}'
     )
     mock_client.models.generate_content.return_value = mock_response
-    provider.client = mock_client
+    # Mock client constructor se do: asal genai.Client banana hi nahi hai
+    # (wo httpx client banata hai jo kharab proxy env par phat sakta hai).
+    provider = GeminiProvider(
+        api_key="mock-key", model="gemini-2.5-flash", client=mock_client
+    )
 
     req = ReviewSummaryRequest(
         listing_title="Test Headphones",
