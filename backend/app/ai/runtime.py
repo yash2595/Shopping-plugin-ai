@@ -5,10 +5,10 @@ from contextlib import AsyncExitStack, asynccontextmanager
 from contextvars import ContextVar
 from urllib.parse import urlsplit
 
+from shopping_ai.brain import BrainInterpreter
 from shopping_ai.config import AIConfig
 from shopping_ai.intents import (
     BasicInterpreter,
-    explicit_refresh_request,
     social_fallback,
 )
 from shopping_ai.market import Store, india_store_catalogue
@@ -78,15 +78,47 @@ class LocalFirstProvider:
         return await self._call("decide", self.decisions, context)
 
     async def interpret(self, message, awaiting):
+        # Literal/validated exact routes deterministic hain (market ke
+        # seedhe sawaal, refresh, shoe intake): model ka intezaar nahi,
+        # model override bhi nahi. Baaki concept samajh local model ki hai,
+        # rules sirf flagged fallback hain.
+        from shopping_ai.intents import explicit_refresh_request
+        from shopping_ai.market_dialogue import is_shoe_shopping_request
+
         known = await BasicInterpreter().interpret(message, awaiting)
         if known.intent in {
             "market_costs", "market_savings", "market_coverage",
             "market_exclusions", "market_availability",
         }:
             return known
-        if is_shopping_request(message) or explicit_refresh_request(message):
+        if is_shoe_shopping_request(message) or explicit_refresh_request(message):
             return await BasicInterpreter().interpret(message, awaiting)
         return await self._call("interpret", self.interpreter, message, awaiting)
+
+    async def understand(self, message, *, active_flow=None, memory_context=None):
+        """Brain samajh: pehle Ollama local, fail par flagged fallback.
+
+        Cloud fallback sirf explicit opt-in (cloud_fallback_allowed) par;
+        warna imaandaar rules. Cancellation kabhi fallback nahi chalata.
+        memory_context (consent-wali yaad) local ko jata hai; cloud par
+        bhi sirf usi explicit opt-in ke saath jata hai.
+        """
+        extra = {"memory_context": memory_context} if memory_context else {}
+        try:
+            async with asyncio.timeout(self.timeout):
+                return await self.local.understand(
+                    message, active_flow=active_flow, **extra
+                )
+        except (ProviderError, TimeoutError):
+            if self.fallback_kind == "cloud" and cloud_fallback_allowed.get():
+                inference_fallback.set("cloud")
+                return await self.interpreter.understand(
+                    message, active_flow=active_flow, **extra
+                )
+            # Rules ko model bolkar mat do: error uthao taaki BrainInterpreter
+            # flagged rules fallback chalaye (fallback_used=True, reason ke saath).
+            inference_fallback.set("deterministic")
+            raise ProviderError("LOCAL_MODEL_UNAVAILABLE") from None
 
     async def converse(self, message, language, history):
         # Social remarks stay local even when an optional cloud fallback is enabled.
@@ -165,12 +197,27 @@ async def configured_runtime(settings):
         raise ValueError(
             "Search requires 2-32 distinct stores with explicitly allowed browser origins"
         )
+    real_model = settings.AI_PROVIDER == "gemini" or settings.AI_RUNTIME_PROVIDER in {
+        "chat",
+        "local",
+    }
     config = AIConfig(
+        provider="gemini" if real_model else "mock",
+        model=(
+            settings.GEMINI_MODEL
+            if settings.AI_PROVIDER == "gemini"
+            else settings.AI_CHAT_MODEL or settings.AI_LOCAL_MODEL or None
+        )
+        if real_model
+        else None,
         timeout_seconds=float(settings.AI_CORE_TIMEOUT_SECONDS),
         max_concurrent_calls=settings.AI_MAX_CONCURRENT_CALLS,
         max_steps=settings.AI_MAX_STEPS,
         max_snapshot_age_seconds=settings.AI_MAX_SNAPSHOT_AGE_SECONDS,
         search_timeout_seconds=settings.AI_SEARCH_TIMEOUT_SECONDS,
+        brain_max_attempts=getattr(settings, "AI_BRAIN_MAX_ATTEMPTS", 2),
+        environment=settings.ENV,
+        demo_mode=getattr(settings, "AI_DEMO_MODE", False),
     )
     async with AsyncExitStack() as stack:
         decisions, interpreter, details = (
@@ -220,6 +267,22 @@ async def configured_runtime(settings):
                 fallback_kind=settings.AI_LOCAL_FALLBACK,
             )
             interpreter = details = decisions
+        # Brain: asli model primary interpreter hai. Mock/demo me provider
+        # None hai, result me rules_only saaf dikhta hai. Har model attempt
+        # admission cap se guzarta hai; fallback inference_fallback me
+        # flagged hota hai taaki reply me chhupa na rahe.
+        from app.ai.execution import BrainAdmission
+
+        if settings.AI_RUNTIME_PROVIDER in {"chat", "local"}:
+            interpreter = BrainInterpreter(
+                interpreter,
+                max_attempts=config.brain_max_attempts,
+                timeout_seconds=float(settings.AI_CORE_TIMEOUT_SECONDS),
+                admission=BrainAdmission(settings.GLOBAL_AI_REQUESTS_PER_DAY),
+                on_fallback=lambda _reason: inference_fallback.set("deterministic"),
+            )
+        else:
+            interpreter = BrainInterpreter(None)
         speech = None
         if settings.AI_STT_ENDPOINT or settings.AI_TTS_ENDPOINT:
             speech = await stack.enter_async_context(
