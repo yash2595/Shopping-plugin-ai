@@ -199,7 +199,7 @@ test('local reply reaches decoded audio playback; cancellation fences late speec
     synthesizeLocalSpeech: async () => ({ audio_base64: wav, content_type: 'audio/wav' }),
     transcribeLocalAudio: async () => { transcribed++; return { text: 'open flipkart', confidence: 0.9 } } }
   const host = { AudioContext: AudioEngine, navigator: { mediaDevices: { getUserMedia: (constraints: unknown) => {
-    assert.deepEqual(constraints, { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false })
+    assert.deepEqual(constraints, { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
     return new Promise((resolve) => { releaseMic = resolve })
   } } } } as unknown as Window
   const io = createLocalVoiceIO(api, host)
@@ -218,7 +218,7 @@ test('local reply reaches decoded audio playback; cancellation fences late speec
 test('speech segments preserve Unicode and words within the authenticated audio response bounds', () => {
   const original = 'नमस्ते '.repeat(80) + '😀'.repeat(45) + ' This is the next sentence. ' + 'x'.repeat(240)
   const parts = speechSegments(original)
-  assert.ok(parts.length > 1); assert.ok(parts.every((part) => Array.from(part).length <= 200))
+  assert.ok(parts.length > 1); assert.ok(parts.every((part) => Array.from(part).length <= 450))
   assert.equal(parts.join(' ').replace(/\s+/g, ''), original.trim().replace(/\s+/g, ''))
 })
 
@@ -250,7 +250,7 @@ test('quiet microphone speech is transcribed after silence and capture is releas
     io.listen({ partial() {}, final: (text) => { result = text }, inputLevel: (value) => { inputLevel = Math.max(inputLevel, value) }, microphone: (name) => { microphone = name }, error: (message) => assert.fail(message), end: () => assert.fail('Quiet speech was discarded') })
     await new Promise((resolve) => setImmediate(resolve))
     tick(); now += 60; tick(); now += 500; tick()
-    level = 0; now += 1200; tick()
+    level = 0; now += 2000; tick()
     await new Promise((resolve) => setImmediate(resolve))
     assert.equal(transcribed, 1); assert.equal(stopped, 1); assert.equal(result, 'search mobile phones')
     assert.ok(inputLevel > 0.16); assert.equal(microphone, 'Mic (naam nahi mila)')

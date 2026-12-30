@@ -245,7 +245,7 @@ export class VoiceConversation {
         error: (message) => { if (!settled && this.valid(epoch)) { settled = true; this.fail(message) } }, end: ended,
       })
       if (settled || !this.valid(epoch)) { const stop = this.cancelIO; this.cancelIO = null; stop?.() }
-      else this.timer = setTimeout(ended, 25000)
+      else this.timer = setTimeout(ended, 32000)
     } catch (error) { this.fail(error instanceof Error ? error.message : 'Sunna shuru nahi ho paya.') }
   }
   private isEcho(text: string) {
@@ -359,12 +359,12 @@ export function speechSegments(text: string): string[] {
   const characters = Array.from(text.trim()).slice(0, 2000)
   const segments: string[] = []
   while (characters.length) {
-    let count = Math.min(200, characters.length)
+    let count = Math.min(450, characters.length)
     if (characters.length > count) {
       let boundary = -1
       for (let i = 0; i < count; i++) if ('.!?।'.includes(characters[i])) boundary = i
-      if (boundary >= 60) count = boundary + 1
-      else { const space = characters.slice(0, count).lastIndexOf(' '); if (space > 60) count = space }
+      if (boundary >= 120) count = boundary + 1
+      else { const space = characters.slice(0, count).lastIndexOf(' '); if (space > 120) count = space }
     }
     const segment = characters.splice(0, count).join('').trim()
     if (segment) segments.push(segment)
@@ -387,7 +387,23 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
     void context.resume().catch(() => {})
     return context
   }
-  const failure = (error: unknown) => error instanceof Error ? error.message : 'Awaaz wali seva abhi nahi mil rahi. Backend dobara chalu karke try karo.'
+  let statusCache: { at: number; value: VoiceStatusInfo } | null = null
+  const voiceStatus = async () => {
+    if (statusCache && Date.now() - statusCache.at < 60000) return statusCache.value
+    const value = await api.getLocalVoiceStatus(); statusCache = { at: Date.now(), value }; return value
+  }
+  const failure = (error: unknown) => {
+    const code = (error as { code?: string } | null)?.code || ''
+    if (code.includes('RATE_LIMITED')) return 'Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.'
+    if (code.includes('STT_FAILED') || code.includes('TRANSCRIPTION_FAILED')) return 'Awaaz saaf samajh nahi aayi. Mic paas karke, dheere aur saaf bolo — ya type karke bhej do.'
+    if (code.includes('TTS_FAILED') || code.includes('VOICE_FAILED') || code.includes('PLAYBACK')) return 'Jawab ki awaaz nahi ban payi. Jawab screen par likha hai.'
+    if (code === 'INVALID_AUDIO' || code === 'INVALID_LOCAL_AUDIO') return 'Recording saaf nahi bani. Mic check karke dobara bolo.'
+    const name = (error as { name?: string } | null)?.name || ''
+    if (name === 'NotAllowedError' || name === 'SecurityError') return 'Mic ki izaazat nahi mili. Browser ke address bar me mic/lock icon dabakar is site ko mic Allow karo, phir “Baat shuru karo” dabao.'
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Mic nahi mila. Headset/mic jodo ya Windows sound setting me sahi mic chuno, phir dobara try karo.'
+    if (name === 'NotReadableError' || name === 'AbortError') return 'Mic kisi aur app me busy hai ya khul nahi raha. Doosri call/recording band karke dobara try karo.'
+    return error instanceof Error ? error.message : 'Awaaz wali seva abhi nahi mil rahi. Backend dobara chalu karke try karo.'
+  }
   return {
     dispose: () => { cancelActiveSpeak?.(); cancelActiveSpeak = null; const current = context; context = null; if (current && current.state !== 'closed') void current.close().catch(() => {}) },
     speak(text, done, error, started) {
@@ -398,7 +414,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       const cancel = () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancel) cancelActiveSpeak = null }
       cancelActiveSpeak = cancel
       void (async () => {
-        const status = await api.getLocalVoiceStatus()
+        const status = await voiceStatus()
         if (cancelled) return
         if (!status.enabled || !status.playback_ready) throw new Error(playbackNotReadyMessage(status))
         const prepare = async (part: string) => {
@@ -422,6 +438,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (prepared.error) throw prepared.error
           const buffer = prepared.buffer
           if (!buffer) return
+          await ctx.resume().catch(() => {})
           if (ctx.state !== 'running') throw new Error('Speaker par awaaz ruki hui hai. Ek baar “Awaaz check karo” dabao.')
           pending = index + 1 < parts.length ? next(parts[index + 1]) : null
           await new Promise<void>((resolve) => {
@@ -446,20 +463,20 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       const cleanup = () => { clearInterval(timer); timer = undefined; input?.disconnect(); input = null; analyser?.disconnect(); analyser = null; stream?.getTracks().forEach((track) => track.stop()); stream = null }
       const stop = () => { if (recorder?.state === 'recording') recorder.stop() }
       void (async () => {
-        const status = await api.getLocalVoiceStatus()
+        const status = await voiceStatus()
         if (cancelled) return
         if (!status.enabled || !status.transcription_ready) throw new Error(transcriptionNotReadyMessage(status))
         if (!host.navigator.mediaDevices?.getUserMedia) throw new Error('Is browser me mic se sunna uplabdh nahi hai.')
-        stream = await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false })
+        stream = await host.navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
         if (cancelled) { cleanup(); return }
         callbacks.microphone?.((stream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
-        const ctx = getContext()
+        const ctx = getContext(); await ctx.resume().catch(() => {})
         input = ctx.createMediaStreamSource(stream); analyser = ctx.createAnalyser(); analyser.fftSize = 2048; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
         const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
         if (!mimeType) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
-        recorder = new Recorder(stream, { mimeType, audioBitsPerSecond: 24000 })
-        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > 180000) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat bahut lambi ho gayi. 15 second ke andar chhoti si baat bolo.'); return }; chunks.push(data) } }
+        recorder = new Recorder(stream, { mimeType, audioBitsPerSecond: 64000 })
+        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > 240000) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat bahut lambi ho gayi. 20 second ke andar chhoti si baat bolo.'); return }; chunks.push(data) } }
         recorder.onerror = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic ki recording nahi ho payi. Bolke baat dobara shuru karo.') } }
         recorder.onstop = () => {
           cleanup()
@@ -483,9 +500,9 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           const now = Date.now()
           // Preserve quiet speech while ignoring isolated clicks. The recorder
           // already buffers from listen-start, so the first syllable is retained.
-          voicedFrames = rms > 0.008 ? voicedFrames + 1 : 0
+          voicedFrames = rms > 0.006 ? voicedFrames + 1 : 0
           if (voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
-          if (speechAt && (now - lastSpeech > 1000 && now - speechAt > 500 || now - speechAt > 12000) || now - totalAt > 18000) stop()
+          if (speechAt && (now - lastSpeech > 1800 && now - speechAt > 500 || now - speechAt > 20000) || now - totalAt > 25000) stop()
         }, 60)
       })().catch((reason) => { cleanup(); if (!cancelled) callbacks.error(failure(reason)) })
       return () => {

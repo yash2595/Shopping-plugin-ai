@@ -47,7 +47,8 @@ _STT_PROMPTS = {
         "roz-marra Hinglish style me; Devanagari bilkul mat use karo. "
         "English shabd English me hi rakho. Kuch jodo mat, kuch ghatao mat, "
         "matlab mat badlo, sawal ka jawab mat do, aur koi label, quote ya "
-        "explanation mat likho — sirf transcript likho. Agar audio me koi "
+        "explanation mat likho — sirf transcript likho. Naam aur number dhyaan se suno "
+        "(Vaani, Amazon, Flipkart jaise naam sahi likho). Agar audio me koi "
         f"saaf awaaz ya shabd na ho, to sirf {_NO_SPEECH} likho."
     ),
     "en": (

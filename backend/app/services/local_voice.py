@@ -47,13 +47,13 @@ class VoiceStatus(BaseModel):
 
 class VoiceAudio(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    audio_base64: str = Field(min_length=1, max_length=240000)
+    audio_base64: str = Field(min_length=1, max_length=320000)
     content_type: Literal["audio/webm", "audio/wav", "audio/ogg"]
 
 
 class VoiceText(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    text: str = Field(min_length=1, max_length=220)
+    text: str = Field(min_length=1, max_length=600)
 
 
 class TranscriptRead(BaseModel):

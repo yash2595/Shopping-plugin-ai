@@ -530,7 +530,7 @@ export class ShoppingApiClient {
 
   async transcribeLocalAudio(audio: Blob): Promise<{ text: string; confidence: number | null; processing?: string }> {
     const contentType = audio.type.split(';')[0]
-    if (!audio.size || audio.size > 180000 || !['audio/webm', 'audio/wav', 'audio/ogg'].includes(contentType)) throw new ApiError('Baat thodi chhoti rakho — 15 second ke andar bolo.', 413)
+    if (!audio.size || audio.size > 240000 || !['audio/webm', 'audio/wav', 'audio/ogg'].includes(contentType)) throw new ApiError('Baat thodi chhoti rakho — 20 second ke andar bolo.', 413)
     const bytes = new Uint8Array(await audio.arrayBuffer())
     let binary = ''
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192))
@@ -538,7 +538,7 @@ export class ShoppingApiClient {
   }
 
   async synthesizeLocalSpeech(text: string): Promise<{ audio_base64: string; content_type: 'audio/wav' }> {
-    if (!text.trim() || Array.from(text).length > 220) throw new ApiError('Jawab bolne ke liye bahut lamba hai.', 422)
+    if (!text.trim() || Array.from(text).length > 600) throw new ApiError('Jawab bolne ke liye bahut lamba hai.', 422)
     return this.runtimeJson('/v1/ai/voice/synthesize', 'POST', { text })
   }
 
