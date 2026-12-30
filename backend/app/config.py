@@ -142,6 +142,17 @@ class Settings(BaseSettings):
     TTS_PROVIDER: Literal["windows", "gemini", "inworld", "elevenlabs"] | None = None
     LLM_PROVIDER: Literal["mock", "gemini", "chat", "local"] | None = None
 
+    @field_validator("DATABASE_URL", "DIRECT_DATABASE_URL", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value):
+        # Render/Heroku jaise free host postgresql:// dete hain; hamara
+        # driver psycopg (v3) hai, isliye roop yahin theek kar do.
+        if isinstance(value, str):
+            for prefix in ("postgres://", "postgresql://"):
+                if value.startswith(prefix):
+                    return "postgresql+psycopg://" + value[len(prefix):]
+        return value
+
     @field_validator("STT_PROVIDER", "TTS_PROVIDER", "LLM_PROVIDER", mode="before")
     @classmethod
     def _clean_provider_alias(cls, value):
@@ -497,6 +508,17 @@ class Settings(BaseSettings):
         elif self.LLM_PROVIDER == "mock":
             self.AI_PROVIDER = "mock"
             self.AI_RUNTIME_PROVIDER = "mock"
+        if (
+            self.AI_RUNTIME_PROVIDER == "chat"
+            and not (self.AI_CHAT_API_KEY and self.AI_CHAT_API_KEY.strip())
+            and self.GEMINI_API_KEY
+            and self.GEMINI_API_KEY.strip()
+            and urlsplit(self.AI_CHAT_ENDPOINT).hostname
+            == "generativelanguage.googleapis.com"
+        ):
+            # Ek hi Gemini key server env me rakho; chat brain bhi wahi
+            # istemal karega, key do jagah bharne ki zaroorat nahi.
+            self.AI_CHAT_API_KEY = self.GEMINI_API_KEY
         if self.AUTH_MODE == "oidc":
             issuer = urlsplit(self.AUTH_ISSUER)
             if (

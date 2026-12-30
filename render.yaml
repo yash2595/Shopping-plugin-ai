@@ -1,0 +1,64 @@
+# Vaani AI — Render free tier blueprint (ek web service + free Postgres).
+# Dashboard me New > Blueprint se ye repo chuno; GEMINI_API_KEY wahi
+# secure env me bharna hai, code/chat me kabhi nahi.
+services:
+  - type: web
+    name: vaani-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    healthCheckPath: /health/ready
+    dockerCommand: sh -c "python -m alembic upgrade head && python -m app.server"
+    envVars:
+      - key: ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: vaani-db
+          property: connectionString
+      - key: DIRECT_DATABASE_URL
+        fromDatabase:
+          name: vaani-db
+          property: connectionString
+      - key: JOB_SECRET
+        generateValue: true
+      - key: AI_RUNTIME_ENABLED
+        value: "true"
+      - key: LLM_PROVIDER
+        value: gemini
+      - key: STT_PROVIDER
+        value: gemini
+      - key: TTS_PROVIDER
+        value: gemini
+      - key: AI_RUNTIME_PROVIDER
+        value: chat
+      - key: AI_CHAT_ENDPOINT
+        value: https://generativelanguage.googleapis.com/v1beta/openai/chat/completions
+      - key: AI_CHAT_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: AI_LOCAL_VOICE_ENABLED
+        value: "true"
+      - key: ALLOW_ANONYMOUS_REGISTRATION
+        value: "true"
+      - key: AUTH_MODE
+        value: anonymous
+      - key: EMAIL_PROVIDER
+        value: none
+      - key: CORS_ALLOWED_ORIGINS
+        value: '["https://vaani-ai.onrender.com"]'
+      - key: REGISTER_RATE_LIMIT_PER_HOUR
+        value: "200"
+      - key: HEALTH_RATE_LIMIT_PER_MINUTE
+        value: "600"
+      - key: RETENTION_CLEANUP_INTERVAL_SECONDS
+        value: "86400"
+databases:
+  - name: vaani-db
+    plan: free
+    region: singapore
+    databaseName: vaani
+    user: vaani

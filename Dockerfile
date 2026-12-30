@@ -1,5 +1,12 @@
 # Multi-stage: builder me install, runtime me sirf venv + app code.
 # Image chhota, aur build tools runtime me nahi jate.
+FROM node:24-slim AS frontend
+WORKDIR /srv/frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund
+COPY frontend ./
+RUN npm run build
+
 FROM python:3.12-slim-bookworm AS builder
 ENV PIP_NO_CACHE_DIR=1
 WORKDIR /srv
@@ -8,11 +15,11 @@ COPY backend /srv/backend
 # backend declares the sibling ai/ package as a path dependency, so this one
 # install pulls shopping-plugin-ai[chat,speech] from /srv/ai as well (naming
 # /srv/ai separately makes pip see two different direct references and fail).
-# [voice] installs faster-whisper so local transcription can run in the image;
-# the model weights are never baked in or downloaded at runtime (mount them
-# and set AI_LOCAL_STT_MODEL_PATH, see compose.yaml).
+# Local Whisper ([voice] extra) image me nahi hai: live awaaz Gemini se
+# aati hai, aur free tier ki memory me faster-whisper bojh banta hai.
+# Local STT chahiye to compose wala raasta alag se hai.
 RUN python -m venv /opt/venv \
-    && /opt/venv/bin/python -m pip install '/srv/backend[voice]'
+    && /opt/venv/bin/python -m pip install /srv/backend
 
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1 \
@@ -28,6 +35,7 @@ WORKDIR /srv/backend
 COPY backend/app /srv/backend/app
 COPY backend/alembic /srv/backend/alembic
 COPY backend/alembic.ini /srv/backend/alembic.ini
+COPY --from=frontend /srv/frontend/dist /srv/frontend-dist
 USER 10001:10001
 EXPOSE 8000
 STOPSIGNAL SIGTERM

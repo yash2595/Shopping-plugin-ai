@@ -1,6 +1,8 @@
 import json
 import logging
 import math
+import os
+from pathlib import Path
 import re
 import time
 import uuid
@@ -11,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.config import get_settings
 from app.deps import create_ai_provider
@@ -460,6 +463,14 @@ def create_app() -> FastAPI:
         from app.routers.runtime import router
 
         app.include_router(router)
+
+    # Live web deploy: frontend build yahin se serve hota hai taaki ek hi
+    # link par UI + API dono milein. API routes upar pehle lag chuke hain,
+    # isliye static mount unhe kabhi nahi dabata. Folder na ho (local dev,
+    # extension/Electron) to kuch nahi lagta.
+    dist = Path(os.environ.get("FRONTEND_DIST_DIR", "/srv/frontend-dist"))
+    if (dist / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=dist, html=True), name="frontend")
 
     return app
 

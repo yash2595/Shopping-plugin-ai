@@ -7,6 +7,8 @@ client IP ki pehchan app ke andar TRUSTED_PROXY_IPS se hoti hai, warna
 koi bhi X-Forwarded-For bana kar rate limit ghuma sakta tha.
 """
 
+import os
+
 import uvicorn
 
 from app.config import get_settings
@@ -17,7 +19,7 @@ def main() -> None:
     uvicorn.run(
         "app.main:app",
         host=settings.SERVER_HOST,
-        port=settings.SERVER_PORT,
+        port=int(os.environ.get("PORT") or settings.SERVER_PORT),  # Render PORT deta hai
         workers=settings.SERVER_WORKERS,
         timeout_keep_alive=settings.SERVER_KEEP_ALIVE_SECONDS,
         timeout_graceful_shutdown=settings.SERVER_GRACEFUL_SHUTDOWN_SECONDS,

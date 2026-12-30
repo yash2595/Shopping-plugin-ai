@@ -254,6 +254,16 @@ export const desktopFetch: typeof fetch = async (input, init) => {
   return fetch(input, init)
 }
 
+function defaultBaseUrl(): string {
+  // Live web par UI aur API ek hi origin se aate hain; extension/Electron
+  // aur local dev me backend localhost par rehta hai.
+  if (typeof window !== 'undefined' && /^https?:$/.test(window.location.protocol)
+      && !['localhost', '127.0.0.1'].includes(window.location.hostname)) {
+    return window.location.origin
+  }
+  return 'http://localhost:8000'
+}
+
 export class ShoppingApiClient {
   public readonly baseUrl: string
   private readonly fetchFn: typeof fetch
@@ -264,7 +274,7 @@ export class ShoppingApiClient {
   setCloudFallbackConsent(allowed: boolean) { this.cloudFallbackConsent = allowed === true }
 
   constructor(config: ApiClientConfig = {}) {
-    this.baseUrl = (config.baseUrl || 'http://localhost:8000').replace(/\/+$/, '')
+    this.baseUrl = (config.baseUrl || defaultBaseUrl()).replace(/\/+$/, '')
     this.fetchFn = config.customFetch || desktopFetch
     this.tokenProvider = config.tokenProvider || defaultTokenProvider
     this.allowAnonymousRegistration = config.allowAnonymousRegistration ?? true
