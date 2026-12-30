@@ -49,7 +49,7 @@ from app.services.local_voice import (
     VoiceAudio,
     VoiceStatus,
     VoiceText,
-    local_voice,
+    engine_from_settings,
 )
 from app.services.runtime_service import reject
 
@@ -78,11 +78,9 @@ def service(request: Request):
 
 
 def voice_service():
-    config = get_settings()
-    return local_voice(config.AI_LOCAL_VOICE_ENABLED, config.AI_LOCAL_STT_MODEL_PATH,
-                       config.AI_VOICE_OUTPUT_PROVIDER,
-                       config.INWORLD_API_KEY.get_secret_value() if config.INWORLD_API_KEY else "",
-                       config.INWORLD_VOICE_ID, config.INWORLD_VOICE_NAME, config.INWORLD_MODEL_ID)
+    # Config (STT/TTS provider, Gemini model/voice, key) ek hi jagah
+    # se engine me jata hai; key response/log me kabhi nahi aati.
+    return engine_from_settings(get_settings())
 
 
 def admit_local_speech(db, owner):
@@ -104,27 +102,74 @@ def voice_status(current: User = Depends(get_current_user), engine=Depends(voice
 @router.post("/voice/transcribe", response_model=TranscriptRead)
 async def voice_transcribe(data: VoiceAudio, current: User = Depends(get_current_user),
                            db: Session = Depends(get_db), engine=Depends(voice_service)):
-    if not engine.status().transcription_ready:
-        reject("LOCAL_TRANSCRIPTION_UNAVAILABLE", 503)
-    admit_local_speech(db, current.id)
+    status = engine.status()
+    provider = status.stt_provider
+    if not status.transcription_ready:
+        # Cloud provider chuna hai par key nahi: imaandaar 503,
+        # chupke doosre provider par fallback kabhi nahi.
+        reject(
+            "GEMINI_STT_NOT_CONFIGURED" if provider == "gemini"
+            else "INWORLD_STT_NOT_CONFIGURED" if provider == "inworld"
+            else "ELEVENLABS_STT_NOT_CONFIGURED" if provider == "elevenlabs"
+            else "LOCAL_TRANSCRIPTION_UNAVAILABLE",
+            503,
+        )
+    admit_local_speech(db, current.id)  # Quota sab raaston par lagta hai.
     try:
+        if provider == "gemini":
+            return await engine.run_async(lambda: engine.transcribe_gemini(data))
+        if provider == "inworld":
+            return await engine.run(engine.transcribe_inworld, data)
+        if provider == "elevenlabs":
+            return await engine.run(engine.transcribe_elevenlabs, data)
         return await engine.run(engine.transcribe, data)
     except ValueError:
-        reject("INVALID_LOCAL_AUDIO", 422)
-    except Exception:
-        reject("LOCAL_TRANSCRIPTION_FAILED", 503)
+        reject("INVALID_LOCAL_AUDIO" if provider == "local" else "INVALID_AUDIO", 422)
+    except Exception as exc:
+        if str(exc) == "GEMINI_STT_RATE_LIMITED":
+            reject("GEMINI_STT_RATE_LIMITED", 429)
+        reject(
+            "GEMINI_STT_FAILED" if provider == "gemini"
+            else "INWORLD_STT_FAILED" if provider == "inworld"
+            else "ELEVENLABS_STT_FAILED" if provider == "elevenlabs"
+            else "LOCAL_TRANSCRIPTION_FAILED",
+            503,
+        )
 
 
 @router.post("/voice/synthesize", response_model=SpeechRead)
 async def voice_synthesize(data: VoiceText, current: User = Depends(get_current_user),
                           db: Session = Depends(get_db), engine=Depends(voice_service)):
-    if not engine.status().playback_ready:
-        reject("INWORLD_VOICE_NOT_CONFIGURED" if engine.status().output_provider == "inworld" else "LOCAL_PLAYBACK_UNAVAILABLE", 503)
-    admit_local_speech(db, current.id)
+    status = engine.status()
+    if not status.playback_ready:
+        reject(
+            "GEMINI_TTS_NOT_CONFIGURED" if status.output_provider == "gemini"
+            else "ELEVENLABS_TTS_NOT_CONFIGURED" if status.output_provider == "elevenlabs"
+            else "INWORLD_VOICE_NOT_CONFIGURED" if status.output_provider == "inworld"
+            else "LOCAL_PLAYBACK_UNAVAILABLE",
+            503,
+        )
+    admit_local_speech(db, current.id)  # Quota dono raaston par lagta hai.
     try:
+        if status.output_provider == "gemini":
+            return await engine.run_async(lambda: engine.synthesize_gemini(data))
+        if status.output_provider == "elevenlabs":
+            return await engine.run(engine.synthesize_elevenlabs, data)
         return await engine.run(engine.synthesize, data)
-    except Exception:
-        reject("INWORLD_VOICE_FAILED_CHECK_KEY_OR_VOICE" if engine.status().output_provider == "inworld" else "LOCAL_PLAYBACK_FAILED", 503)
+    except ValueError:
+        if status.output_provider in {"gemini", "elevenlabs"}:
+            reject("INVALID_SPEECH_TEXT", 422)
+        reject("INWORLD_VOICE_FAILED_CHECK_KEY_OR_VOICE" if status.output_provider == "inworld" else "LOCAL_PLAYBACK_FAILED", 503)
+    except Exception as exc:
+        if str(exc) == "GEMINI_TTS_RATE_LIMITED":
+            reject("GEMINI_TTS_RATE_LIMITED", 429)
+        reject(
+            "GEMINI_TTS_FAILED" if status.output_provider == "gemini"
+            else "ELEVENLABS_TTS_FAILED" if status.output_provider == "elevenlabs"
+            else "INWORLD_VOICE_FAILED_CHECK_KEY_OR_VOICE" if status.output_provider == "inworld"
+            else "LOCAL_PLAYBACK_FAILED",
+            503,
+        )
 
 
 @router.post("/navigation/plan", response_model=BrowserGoalPlan)
