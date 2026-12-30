@@ -2,13 +2,17 @@ import { app, BrowserWindow, WebContentsView, ipcMain, session } from 'electron'
 import * as path from 'path'
 import * as fs from 'fs'
 import { extractStructuredOffers, extractOfferCandidates, extractShoppingListings, captureStructuredProduct, captureShoppingBenefits, readProductPricing, highlightObservedLink, filterRenderedReviews, retailerProfile } from '../src/utils/offerExtractor.js'
+import { readPageStateInPage, scrollToReviewsInPage, captureReviewsInPage, clickLoadMoreReviewsInPage, captureDoctorsInPage, readFormInPage, fillFormFieldInPage } from '../src/utils/pageActions.js'
+import { captureTravelOptionsInPage } from '../src/services/travelCapture.js'
+import { applyTabWorkOp, createTabWork, syncTabs, whiteBoxLines, type TabWorkOp, type TabWorkState } from '../src/utils/multiTab.js'
+import { cursorPlanFor, hideAgentCursorInPage, showAgentCursorInPage } from '../src/utils/agentCursor.js'
 
 // Keep Electron's runtime profile in the writable project workspace. The host
 // profile can be access-denied in managed environments, which breaks Chromium
 // cache/GPU startup before the renderer can paint the overlay.
 if (!app.isPackaged) app.setPath('userData', path.join(process.cwd(), '.electron-runtime'))
 app.disableHardwareAcceleration()
-app.name = 'Copilot Browser'
+app.name = 'Vaani'
 
 let mainWindow: BrowserWindow | null = null
 const views = new Map<string, WebContentsView>()
@@ -20,10 +24,35 @@ function isTrustedUi(event: Electron.IpcMainInvokeEvent | Electron.IpcMainEvent)
 
 function assertTrustedUi(event: Electron.IpcMainInvokeEvent) {
   if (!isTrustedUi(event)) {
-    throw new Error('Untrusted application frame')
+    throw new Error('Ye baat bharosemand jagah se nahi aayi, isliye nahi maani.')
   }
 }
 let activeTabId: string = 'tab-1'
+// Agent cursor: extension jaisa hi niyam desktop par bhi — har
+// click/scroll/type page par label ke saath dikhe, band option user
+// ke paas, password/OTP par kabhi nahi (in-page code khud rokta hai).
+let agentCursorEnabled = true
+async function showAgentCursor(wc: Electron.WebContents, kind: string, fieldKey?: string) {
+  if (!agentCursorEnabled) return
+  const plan = cursorPlanFor(kind, fieldKey)
+  if (!plan) return
+  try {
+    await wc.executeJavaScript(
+      `(${showAgentCursorInPage.toString()})(${JSON.stringify(plan.action)}, ${JSON.stringify(plan.label)}, ${JSON.stringify(plan.selector)})`, true)
+  } catch { /* cursor na dikhe to asal kaam nahi rukta */ }
+}
+ipcMain.handle('browser:agent-cursor', async (event, enabled: unknown) => {
+  assertTrustedUi(event)
+  // Bina value ke sirf asal haalat poochhi gayi hai — kuch badlo mat,
+  // taaki panel ka checkbox sach dikhaye.
+  if (typeof enabled !== 'boolean') return agentCursorEnabled
+  agentCursorEnabled = enabled
+  if (!agentCursorEnabled) {
+    const view = views.get(activeTabId)
+    try { await view?.webContents.executeJavaScript(`(${hideAgentCursorInPage.toString()})()`, true) } catch { /* page na mile to bhi band haalat darj hai */ }
+  }
+  return agentCursorEnabled
+})
 let currentBounds = { x: 0, y: 0, width: 0, height: 0 }
 let orbOverlayWindow: BrowserWindow | null = null
 let orbOverlayReady = false
@@ -169,7 +198,7 @@ function createTabView(tabId: string, rawUrl: string): WebContentsView {
 
   view.setBounds(currentBounds)
 
-  // Handle window.open & target="_blank" -> route into SAARTHI native browser tab
+  // Handle window.open & target="_blank" -> route into VAANI native browser tab
   view.webContents.setWindowOpenHandler(({ url }) => {
     console.log(`[WebContentsView:${tabId}] Intercepted new-tab request`)
     if (mainWindow && !mainWindow.isDestroyed()) {
@@ -286,6 +315,8 @@ function closeTabView(tabId: string) {
   } catch {}
 
   views.delete(tabId)
+  // Band tab ka bacha kaam imaandaar fail likho, "ho gaya" kabhi nahi.
+  try { refreshTabWorkState() } catch {}
   console.log(`[WebContentsView:${tabId}] Safely closed and destroyed. Remaining tabs: ${views.size}`)
 }
 
@@ -310,7 +341,7 @@ function waitForBrowserStop(view: WebContentsView, timeout = 15000) {
     const onFail = (_event: Electron.Event, errorCode: number, description: string, _url: string, isMainFrame: boolean) => {
       if (isMainFrame && errorCode !== -3) finish(new Error(description))
     }
-    const timer = setTimeout(() => finish(new Error('Browser action timed out')), timeout)
+    const timer = setTimeout(() => finish(new Error('Browser kaam me samay khatm ho gaya; hua ya nahi, pakka nahi hai.')), timeout)
     view.webContents.once('did-stop-loading', onStop)
     view.webContents.on('did-fail-load', onFail)
   })
@@ -318,7 +349,7 @@ function waitForBrowserStop(view: WebContentsView, timeout = 15000) {
 
 async function focusBrowserSearch(tabId?: string) {
   const view = getBrowserView(tabId)
-  if (!view) throw new Error('Active browser tab is unavailable')
+  if (!view) throw new Error('Saamne wala tab abhi uplabdh nahi hai.')
   view.webContents.focus()
   for (let attempt = 0; attempt < 12; attempt += 1) {
     const focused = await view.webContents.executeJavaScript(`(() => {
@@ -330,12 +361,12 @@ async function focusBrowserSearch(tabId?: string) {
     if (focused) return
     await new Promise((resolve) => setTimeout(resolve, 500))
   }
-  throw new Error('Google search field was not found')
+  throw new Error('Google ka search wala dabba nahi mila.')
 }
 
 async function typeBrowserText(text: string, tabId?: string) {
   const view = getBrowserView(tabId)
-  if (!view) throw new Error('Active browser tab is unavailable')
+  if (!view) throw new Error('Saamne wala tab abhi uplabdh nahi hai.')
   view.webContents.focus()
   for (const character of text) {
     try {
@@ -350,7 +381,7 @@ async function typeBrowserText(text: string, tabId?: string) {
 
 async function submitBrowserSearch(tabId?: string) {
   const view = getBrowserView(tabId)
-  if (!view) throw new Error('Active browser tab is unavailable')
+  if (!view) throw new Error('Saamne wala tab abhi uplabdh nahi hai.')
   view.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' })
   view.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' })
   await waitForBrowserStop(view)
@@ -358,7 +389,7 @@ async function submitBrowserSearch(tabId?: string) {
 
 async function collectBrowserResults(tabId?: string) {
   const view = getBrowserView(tabId)
-  if (!view) throw new Error('Active browser tab is unavailable')
+  if (!view) throw new Error('Saamne wala tab abhi uplabdh nahi hai.')
   const payload = await view.webContents.executeJavaScript(`(async () => {
     const seen = new Set();
     const diagnostics = [];
@@ -438,7 +469,7 @@ async function collectBrowserResults(tabId?: string) {
 
 async function openBrowserResult(index: number, tabId?: string) {
   const view = getBrowserView(tabId)
-  if (!view) throw new Error('Active browser tab is unavailable')
+  if (!view) throw new Error('Saamne wala tab abhi uplabdh nahi hai.')
   const opened = await view.webContents.executeJavaScript(`(async () => {
     const seen = new Set();
     const resolveDestination = async (raw) => {
@@ -480,7 +511,7 @@ async function openBrowserResult(index: number, tabId?: string) {
     target.click();
     return true;
   })()`)
-  if (!opened) throw new Error('Requested browser result was unavailable')
+  if (!opened) throw new Error('Manga hua result abhi uplabdh nahi hai.')
   await waitForBrowserStop(view)
 }
 
@@ -591,7 +622,7 @@ function syncOrbOverlayMode() {
 function ensureOrbOverlay(): BrowserWindow {
   if (orbOverlayWindow && !orbOverlayWindow.isDestroyed()) return orbOverlayWindow
   if (!mainWindow || mainWindow.isDestroyed()) {
-    throw new Error('Cannot create the SAARTHI orb overlay without a main window')
+    throw new Error('Main window ke bina Vaani ka gola nahi ban sakta.')
   }
 
   orbOverlayReady = false
@@ -679,7 +710,7 @@ function createWindow() {
     height: 900,
     minWidth: 1024,
     minHeight: 640,
-    title: 'Copilot Browser',
+    title: 'Vaani — bolke kaam karne wali saathi',
     backgroundColor: '#0a0a0a',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -876,7 +907,7 @@ const conversationNavigationCancels = new Map<string, () => void>()
 // Conversation navigation accepts bounded commands from the trusted UI only.
 function navigationContext() {
   const view = views.get(activeTabId)
-  if (!view || view.webContents.isDestroyed()) throw new Error('No active browser tab')
+  if (!view || view.webContents.isDestroyed()) throw new Error('Koi tab khula nahi hai.')
   return {
     tabId: activeTabId, url: view.webContents.getURL(),
     target: { tab_id: view.webContents.id, document_id: `document-${view.webContents.id}-${documentVersions.get(activeTabId) || 0}`,
@@ -884,6 +915,7 @@ function navigationContext() {
   }
 }
 ipcMain.handle('browser:navigation-context', (event) => { assertTrustedUi(event); return navigationContext() })
+
 const navigationExecutions = new Map<string, { fingerprint: string; result: Promise<{ success: boolean; message: string }> }>()
 async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent, data: {
   kind: string; tabId: string; expectedUrl: string; url?: string; targetTabId?: string; index?: number; executionId?: string; expectedDocumentId?: string;
@@ -891,48 +923,49 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
   assertTrustedUi(event)
   const view = views.get(data?.tabId)
   if (!view || data.tabId !== activeTabId || (!mainWindow?.isFocused() && data.kind !== 'stop') ||
-      (data.kind !== 'stop' && view.webContents.getURL() !== data.expectedUrl)) return { success: false, message: 'The active page changed. Please repeat your request.' }
+      (data.kind !== 'stop' && view.webContents.getURL() !== data.expectedUrl)) return { success: false, message: 'Saamne wala page badal gaya hai. Apni baat dobara bolo.' }
   const wc = view.webContents
-  if (data.executionId && data.kind !== 'stop' && data.expectedDocumentId !== `document-${wc.id}-${documentVersions.get(data.tabId) || 0}`) return { success: false, message: 'The source document changed before execution.' }
+  if (data.executionId && data.kind !== 'stop' && data.expectedDocumentId !== `document-${wc.id}-${documentVersions.get(data.tabId) || 0}`) return { success: false, message: 'Kaam shuru hone se pehle page badal gaya, isliye ruk gaya.' }
   if (data.kind === 'stop') {
     documentVersions.set(data.tabId, (documentVersions.get(data.tabId) || 0) + 1)
     conversationNavigationCancels.get(data.tabId)?.()
     wc.stop()
-    return { success: true, message: 'Navigation stopped.' }
+    return { success: true, message: 'Page kholna rok diya.' }
   }
   if (data.kind === 'open_result') {
-    if (!Number.isInteger(data.index) || data.index! < 1 || data.index! > 5) return { success: false, message: 'Choose a result number from 1 to 5.' }
+    if (!Number.isInteger(data.index) || data.index! < 1 || data.index! > 5) return { success: false, message: 'Result ka number 1 se 5 ke beech chuno.' }
     const source = new URL(wc.getURL())
     const profile = retailerProfile(source.href)
-    if (!profile?.search) return { success: false, message: 'Open a supported store search page first.' }
+    if (!profile?.search) return { success: false, message: 'Pehle dukaan ki khoj wala page kholo.' }
     const version = documentVersions.get(data.tabId) || 0
     try {
       const links = await wc.executeJavaScript(`(${extractOfferCandidates.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
-      if (wc.getURL() !== source.href || activeTabId !== data.tabId || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'Search results changed. Please repeat your request.' }
-      if (!Array.isArray(links) || typeof links[data.index! - 1] !== 'string') return { success: false, message: 'That product result is unavailable. Check the search page or scroll to load results.' }
+      if (wc.getURL() !== source.href || activeTabId !== data.tabId || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'Khoj ke results badal gaye hain. Apni baat dobara bolo.' }
+      if (!Array.isArray(links) || typeof links[data.index! - 1] !== 'string') return { success: false, message: 'Wo product abhi uplabdh nahi hai. Khoj wala page dekho ya neeche ghumakar results load karo.' }
       // Reuse URL validation and actual-load receipt; never click page-provided controls.
       const chosen = new URL(links[data.index! - 1])
       if (chosen.origin !== source.origin || retailerProfile(chosen.href)?.search !== false) throw new Error()
       data = { ...data, kind: 'navigate', url: chosen.href }
-    } catch { return { success: false, message: 'Product result navigation is unavailable.' } }
+    } catch { return { success: false, message: 'Product kholna abhi uplabdh nahi hai.' } }
   }
   if (data.kind === 'scroll_down' || data.kind === 'scroll_up') {
-    if (!/^https:\/\//i.test(wc.getURL())) return { success: false, message: 'Scrolling requires a web page.' }
+    if (!/^https:\/\//i.test(wc.getURL())) return { success: false, message: 'Page ghumane ke liye website wala page chahiye.' }
     const originalUrl = wc.getURL()
     try {
+      await showAgentCursor(wc, data.kind)
       // Fixed packaged code: no selectors, page text or model-authored JavaScript.
       const delta = data.kind === 'scroll_down' ? 600 : -600
       const moved = await wc.executeJavaScript(`(() => { const before = window.scrollY; window.scrollBy({ top: ${delta}, behavior: 'instant' }); return window.scrollY !== before })()`)
-      if (activeTabId !== data.tabId || wc.getURL() !== originalUrl) return { success: false, message: 'The active page changed.' }
-      return { success: moved === true, message: moved === true ? 'Page scrolled.' : 'The page did not scroll; it may already be at its edge.' }
-    } catch { return { success: false, message: 'Scrolling is unavailable on this page.' } }
+      if (activeTabId !== data.tabId || wc.getURL() !== originalUrl) return { success: false, message: 'Saamne wala page badal gaya hai.' }
+      return { success: moved === true, message: moved === true ? 'Page ghuma diya.' : 'Page nahi ghuma; shayad pehle se kinare par hai.' }
+    } catch { return { success: false, message: 'Is page ko ghumana uplabdh nahi hai.' } }
   }
   if (data.kind === 'switch') {
-    if (!data.targetTabId || !views.has(data.targetTabId)) return { success: false, message: 'That tab is no longer open.' }
+    if (!data.targetTabId || !views.has(data.targetTabId)) return { success: false, message: 'Wo tab ab khula nahi hai.' }
     switchActiveTab(data.targetTabId)
-    return { success: activeTabId === data.targetTabId, message: 'Switched to the requested tab.' }
+    return { success: activeTabId === data.targetTabId, message: 'Mange hue tab par aa gaya.' }
   }
-  if (!['navigate', 'back', 'forward', 'reload'].includes(data.kind)) return { success: false, message: 'Unsupported browser command.' }
+  if (!['navigate', 'back', 'forward', 'reload'].includes(data.kind)) return { success: false, message: 'Ye browser wala kaam main nahi kar sakti.' }
   let destination: URL | undefined
   if (data.kind === 'navigate') {
     try {
@@ -943,19 +976,20 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
           /\.(localhost|local|internal)$/i.test(destination.hostname) ||
           /\/(?:cart|checkout|payment|account|login|signin|order|logout|delete)(?:[/?-]|$)/i.test(decodeURIComponent(destination.pathname)) ||
           /\/buy(?:[/?-]|$)/i.test(destination.pathname) && !(destination.hostname === 'www.myntra.com' && retailerProfile(destination.href)?.search === false)) throw new Error()
-    } catch { return { success: false, message: 'This destination is not allowed for assistant navigation.' } }
+    } catch { return { success: false, message: 'Ye jagah Vaani ko kholne ki izaazat nahi hai.' } }
   }
   const history = wc.navigationHistory
   if (destination && retailerProfile(destination.href)?.search === false) {
     const version = documentVersions.get(data.tabId) || 0
     const source = wc.getURL()
     try {
+      await showAgentCursor(wc, 'open_result')
       const highlighted = await wc.executeJavaScript(`(${highlightObservedLink.toString()})(${JSON.stringify(destination.href)}, ${JSON.stringify(retailerProfile(destination.href))})`)
       if (highlighted === true) await new Promise((resolve) => setTimeout(resolve, 650))
     } catch { /* The guarded native load still verifies its result. */ }
-    if (activeTabId !== data.tabId || !mainWindow?.isFocused() || wc.getURL() !== source || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'The page changed or work stopped before opening the highlighted result.' }
+    if (activeTabId !== data.tabId || !mainWindow?.isFocused() || wc.getURL() !== source || (documentVersions.get(data.tabId) || 0) !== version) return { success: false, message: 'Result kholne se pehle page badal gaya ya kaam ruk gaya.' }
   }
-  if (data.kind === 'back' && !history.canGoBack() || data.kind === 'forward' && !history.canGoForward()) return { success: false, message: 'No page is available in that direction.' }
+  if (data.kind === 'back' && !history.canGoBack() || data.kind === 'forward' && !history.canGoForward()) return { success: false, message: 'Us taraf koi page nahi hai.' }
   conversationNavigationCancels.get(data.tabId)?.()
   return await new Promise<{ success: boolean; message: string }>((resolve) => {
     let settled = false
@@ -973,13 +1007,13 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
     const navigated = (_event: unknown, _url: string, status: number) => {
       if (status >= 400) finish(false, `The website returned HTTP ${status}. Its content is unavailable; remaining navigation steps were stopped.`)
     }
-    const failed = (_event: unknown, _code: number, _description: string, _url: string, isMainFrame: boolean) => { if (isMainFrame) finish(false, 'The page did not load. Please retry or choose another website.') }
-    const timer = setTimeout(() => { finish(false, 'Navigation timed out. Please check the page before retrying.'); wc.stop() }, 30000)
-    conversationNavigationCancels.set(data.tabId, () => finish(false, 'Navigation stopped.'))
+    const failed = (_event: unknown, _code: number, _description: string, _url: string, isMainFrame: boolean) => { if (isMainFrame) finish(false, 'Page load nahi hua. Dobara try karo ya dusri website chuno.') }
+    const timer = setTimeout(() => { finish(false, 'Page khulte samay khatm ho gaya. Dobara try karne se pehle screen dekh lo.'); wc.stop() }, 30000)
+    conversationNavigationCancels.set(data.tabId, () => finish(false, 'Page kholna rok diya.'))
     wc.on('did-finish-load', loaded)
     wc.on('did-fail-load', failed)
     wc.on('did-navigate', navigated)
-    if (destination) void wc.loadURL(destination.href).catch(() => finish(false, 'The page did not load.'))
+    if (destination) void wc.loadURL(destination.href).catch(() => finish(false, 'Page load nahi hua.'))
     else if (data.kind === 'back') history.goBack()
     else if (data.kind === 'forward') history.goForward()
     else wc.reload()
@@ -989,11 +1023,11 @@ async function executeConversationNavigation(event: Electron.IpcMainInvokeEvent,
 ipcMain.handle('browser:conversation-navigation', async (event, data: Parameters<typeof executeConversationNavigation>[1]) => {
   assertTrustedUi(event)
   if (!data?.executionId) return executeConversationNavigation(event, data)
-  if (!/^[a-zA-Z0-9_.:-]{1,100}$/.test(data.executionId)) return { success: false, message: 'Invalid navigation step identity.' }
+  if (!/^[a-zA-Z0-9_.:-]{1,100}$/.test(data.executionId)) return { success: false, message: 'Browser step ki pehchan sahi nahi hai.' }
   const fingerprint = JSON.stringify(data)
   const existing = navigationExecutions.get(data.executionId)
-  if (existing) return existing.fingerprint === fingerprint ? existing.result : { success: false, message: 'Navigation step identity was already used for another action.' }
-  if (navigationExecutions.size >= 500) return { success: false, message: 'Navigation journal is full. Restart the app before starting another plan.' }
+  if (existing) return existing.fingerprint === fingerprint ? existing.result : { success: false, message: 'Wahi step ki pehchan dusre kaam ke liye pehle use ho chuki hai, isliye kuch nahi kiya.' }
+  if (navigationExecutions.size >= 500) return { success: false, message: 'Browser kaam ka record bhar gaya hai. Naya plan shuru karne se pehle app dobara kholo.' }
   const result = executeConversationNavigation(event, data)
   navigationExecutions.set(data.executionId, { fingerprint, result })
   return result
@@ -1011,6 +1045,42 @@ ipcMain.on('browser:navigate', (_event, payload: { url: string; tabId?: string }
   console.log(`[WebContentsView:${targetId}] Navigating to requested page`)
   conversationNavigationCancels.get(targetId)?.()
   targetView.webContents.loadURL(finalUrl)
+})
+
+// Multi-tab kaam ki haalat (A3): extension worker wala hi dhaancha.
+// Asal tab badalna switchActiveTab/guarded navigation se hota hai;
+// ye sirf haalat rakhta hai — band tab ka kaam imaandaar fail,
+// dusre tab ka data galat jagah kabhi nahi. Live Electron par
+// NOT VERIFIED; fixture test proof frontend/tests/multiTab.test.ts me hai.
+let tabWorkState: TabWorkState = createTabWork([])
+function refreshTabWorkState() {
+  const listed = [...views.entries()]
+    .filter(([, view]) => !view.webContents.isDestroyed())
+    .map(([id, view]) => ({
+      id, title: view.webContents.getTitle(), url: view.webContents.getURL(),
+      isActive: id === activeTabId,
+    }))
+  tabWorkState = syncTabs(tabWorkState, listed).state
+  return tabWorkState
+}
+ipcMain.handle('browser:tab-work', (event, data: TabWorkOp) => {
+  assertTrustedUi(event)
+  refreshTabWorkState()
+  if (data?.op === 'switch') {
+    return {
+      ok: false,
+      message: 'Tab badalna guarded raaste se hoga; pehle tab badlo, phir kaam ki haalat yahan dikhegi.',
+      tabs: tabWorkState.tabs, activeTabId: tabWorkState.activeTabId,
+      steps: tabWorkState.steps, white_box: whiteBoxLines(tabWorkState),
+    }
+  }
+  const result = applyTabWorkOp(tabWorkState, data)
+  tabWorkState = result.state
+  return {
+    ok: result.ok, message: result.message, tabs: tabWorkState.tabs,
+    activeTabId: tabWorkState.activeTabId, steps: tabWorkState.steps,
+    white_box: result.white_box,
+  }
 })
 
 ipcMain.on('browser:go-back', (_event, payload?: { tabId?: string }) => {
@@ -1094,7 +1164,7 @@ ipcMain.handle('backend:request', async (event, data: {
         || ![base.origin, 'http://localhost:8000'].includes(requested.origin) || !target.pathname.startsWith('/v1/')
         || !['GET', 'POST', 'PATCH', 'DELETE'].includes(data.method)
         || data.body !== undefined && (typeof data.body !== 'string' || Buffer.byteLength(data.body) > 262144)) {
-      throw new Error('Invalid backend request')
+      throw new Error('Backend wali baat sahi nahi lagi.')
     }
     const headers: Record<string, string> = { Accept: 'application/json' }
     for (const [key, value] of Object.entries(data.headers || {})) {
@@ -1115,7 +1185,7 @@ ipcMain.handle('backend:request', async (event, data: {
           const part = await reader.read()
           if (part.done) break
           size += part.value.byteLength
-          if (size > responseLimit) throw new Error('Response too large')
+          if (size > responseLimit) throw new Error('Backend ka jawab bahut bada hai.')
           chunks.push(part.value)
         }
       } finally { await reader.cancel().catch(() => undefined) }
@@ -1128,7 +1198,7 @@ ipcMain.handle('backend:request', async (event, data: {
     return { status: response.status, headers: allowedHeaders, body: Buffer.concat(chunks).toString('utf8') }
   } catch {
     return { status: 503, headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ error: { code: 'BACKEND_UNAVAILABLE', message: 'The shopping service is unavailable. Check its local setup and retry.' } }) }
+      body: JSON.stringify({ error: { code: 'BACKEND_UNAVAILABLE', message: 'Shopping wali seva abhi nahi mil rahi. Backend chalu hai ya nahi dekh kar dobara try karo.' } }) }
   }
 })
 
@@ -1157,29 +1227,29 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
   const targetId = tabId || activeTabId
   const targetView = views.get(targetId)
   if (!targetView || targetView.webContents.isDestroyed()) {
-    return { success: false, error: 'No active web view available' }
+    return { success: false, error: 'Saamne koi page khula nahi hai.' }
   }
 
   const sourceUrl = targetView.webContents.getURL()
-  if (targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Bring the product tab to the foreground.' }
+  if (targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Product wala tab saamne lao, phir try karo.' }
   const parsedSource = new URL(sourceUrl)
   const profile = retailerProfile(sourceUrl)
   if (profile?.search === false && !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(parsedSource.hostname)) {
     const wc = targetView.webContents, version = documentVersions.get(targetId) || 0
-    if (targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Bring the product tab to the foreground.' }
+    if (targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Product wala tab saamne lao, phir try karo.' }
     try {
       const captured = await wc.executeJavaScript(`(${captureStructuredProduct.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
       const benefits = captured?.success ? await wc.executeJavaScript(`(${captureShoppingBenefits.toString()})(document, window.location.href, ${JSON.stringify(profile)})`) : {}
-      if (wc.isDestroyed() || wc.getURL() !== sourceUrl || targetId !== activeTabId || !mainWindow?.isFocused() || (documentVersions.get(targetId) || 0) !== version) return { success: false, error: 'The product document changed.' }
-      return captured?.success && captured.snapshot ? { ...captured, snapshot: { ...captured.snapshot, ...benefits, document_id: `document-${wc.id}-${version}` } } : { success: false, error: 'Structured product details are unavailable.' }
-    } catch { return { success: false, error: 'Structured product details could not be read.' } }
+      if (wc.isDestroyed() || wc.getURL() !== sourceUrl || targetId !== activeTabId || !mainWindow?.isFocused() || (documentVersions.get(targetId) || 0) !== version) return { success: false, error: 'Product wala page badal gaya hai. Dobara padho.' }
+      return captured?.success && captured.snapshot ? { ...captured, snapshot: { ...captured.snapshot, ...benefits, document_id: `document-${wc.id}-${version}` } } : { success: false, error: 'Product ki pakki jaankari abhi nahi mil rahi.' }
+    } catch { return { success: false, error: 'Product ki pakki jaankari padhi nahi gayi.' } }
   }
   if (parsedSource.protocol !== 'https:' || parsedSource.username || parsedSource.password || !['www.amazon.in', 'amazon.in', 'www.flipkart.com', 'flipkart.com'].includes(parsedSource.hostname)) {
-    return { success: false, error: 'Open a supported Amazon.in or Flipkart product page' }
+    return { success: false, error: 'Amazon.in ya Flipkart ka product page kholo.' }
   }
   if (!/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)/i.test(parsedSource.pathname)
       && !/\/p\/itm[a-z0-9]+(?:\/|$)/i.test(parsedSource.pathname)) {
-    return { success: false, error: 'Open an identified product page, not a cart, account or checkout page' }
+    return { success: false, error: 'Product wala page kholo — cart, account ya checkout wala page nahi chalega.' }
   }
   const version = documentVersions.get(targetId) || 0
   const documentId = `document-${targetView.webContents.id}-${version}`
@@ -1218,7 +1288,7 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
           const currency = pricing.currency || '';
           const inStock = pricing.in_stock;
           if (!asinMatch && !url.match(/\\/p\\/(itm[a-zA-Z0-9]+)/i)) {
-            return { success: false, error: 'This is not an identified product page' };
+            return { success: false, error: 'Ye product wala page nahi laga.' };
           }
           const specs = {};
           for (const row of Array.from(document.querySelectorAll('#productDetails_techSpec_section_1 tr, #productDetails_detailBullets_sections1 tr, #technicalSpecifications_section_1 tr, ._14cfVK tr, ._3k-BhJ tr, table.specification tr')).slice(0, 100).sort((a, b) => Number(/camera|sensor|stabili|battery|processor|chipset|ram|memory|display|screen|refresh|storage|material|weight|warranty|size|brand|model/i.test(b.querySelector('th, td')?.textContent || '')) - Number(/camera|sensor|stabili|battery|processor|chipset|ram|memory|display|screen|refresh|storage|material|weight|warranty|size|brand|model/i.test(a.querySelector('th, td')?.textContent || '')))) {
@@ -1262,17 +1332,114 @@ ipcMain.handle('browser:extract-snapshot', async (_event, tabId?: string) => {
     `, true)
 
     if (targetView.webContents.isDestroyed() || targetView.webContents.getURL() !== sourceUrl || (documentVersions.get(targetId) || 0) !== version) {
-      return { success: false, error: 'The page changed while reading; capture it again' }
+      return { success: false, error: 'Padhte waqt page badal gaya; dobara padho.' }
     }
     if (rawData?.snapshot) {
       const benefits = await targetView.webContents.executeJavaScript(`(${captureShoppingBenefits.toString()})(document, window.location.href, ${JSON.stringify(profile)})`)
-      if (targetView.webContents.isDestroyed() || targetView.webContents.getURL() !== sourceUrl || (documentVersions.get(targetId) || 0) !== version || targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'The product document changed.' }
+      if (targetView.webContents.isDestroyed() || targetView.webContents.getURL() !== sourceUrl || (documentVersions.get(targetId) || 0) !== version || targetId !== activeTabId || !mainWindow?.isFocused()) return { success: false, error: 'Product wala page badal gaya hai. Dobara padho.' }
       rawData.snapshot = { ...rawData.snapshot, ...benefits, document_id: documentId }
     }
     return rawData
   } catch (error) {
     return { success: false, error: String(error) }
   }
+})
+
+// Page actions: fixed packaged code only, document-bound, foreground tab only.
+// Capture/load-more sirf Amazon/Flipkart product ya reviews page par; account,
+// cart, checkout jaisi jagah par koi page action nahi chalta.
+ipcMain.handle('browser:page-action', async (event, data: {
+  kind: string; tabId: string; expectedUrl: string; expectedDocumentId: string;
+  field_key?: string; expected_label?: string; value?: string;
+  travel_mode?: string;
+}) => {
+  assertTrustedUi(event)
+  const kinds = ['page_state', 'scroll_to_reviews', 'capture_reviews', 'load_more_reviews', 'capture_doctors', 'read_form', 'fill_form_field', 'capture_travel']
+  if (!data || !kinds.includes(data.kind)) return { success: false, error: 'Ye page wala kaam main nahi kar sakti.' }
+  // Form bharna: sirf read_form wala field_key, seemit jawab, label jaanch
+  // in-page code khud karta hai. Password/OTP wahan bhi mana hai.
+  if (data.kind === 'fill_form_field'
+      && (!/^f\d{1,3}$/.test(data.field_key || '')
+        || typeof data.value !== 'string' || !data.value || data.value.length > 2000
+        || typeof data.expected_label !== 'string' || data.expected_label.length > 300)) {
+    return { success: false, error: 'Ye page wala kaam main nahi kar sakti.' }
+  }
+  const view = views.get(data.tabId)
+  if (!view || data.tabId !== activeTabId || view.webContents.isDestroyed() || !mainWindow?.isFocused()) {
+    return { success: false, error: 'Browser wala tab saamne lao, phir try karo.' }
+  }
+  const wc = view.webContents
+  const currentUrl = wc.getURL()
+  const documentId = `document-${wc.id}-${documentVersions.get(data.tabId) || 0}`
+  if (currentUrl !== data.expectedUrl || documentId !== data.expectedDocumentId) {
+    return { success: false, error: 'Page badal gaya hai. Apni baat dobara bolo.' }
+  }
+  let source: URL
+  try { source = new URL(currentUrl) } catch { return { success: false, error: 'Koi website wala page khula nahi hai.' } }
+  if (source.protocol !== 'https:' || source.username || source.password
+      || /\/(?:cart|checkout|payment|account|login|signin|logout|order|delete)(?:\/|$)/i.test(source.pathname)) {
+    return { success: false, error: 'Account, cart ya checkout wale page par ye kaam nahi chalta.' }
+  }
+  if (data.kind === 'capture_doctors') {
+    const mapsPage = /(^|\.)google\.[a-z.]+$/i.test(source.hostname) && source.pathname.startsWith('/maps')
+    if (!mapsPage) return { success: false, error: 'Pehle Google Maps par doctor khojne wala page kholo.' }
+  }
+  if (data.kind === 'capture_reviews' || data.kind === 'load_more_reviews') {
+    const productOrReviews = ['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(source.hostname)
+      && (/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)|\/product-reviews\/[a-z0-9]{10}|\/p\/itm[a-z0-9]+/i.test(source.pathname)
+        || /review/i.test(source.pathname))
+    if (!productOrReviews) return { success: false, error: 'Pehle Amazon ya Flipkart ka product page kholo.' }
+  }
+  // Yatra options padhna: koi fixed site list nahi, anjaana dhancha bhi
+  // chalega. Sirf padha jata hai, page par click/type kuch nahi hota.
+  // Account/cart/checkout wali rok upar sab par lagi hai.
+  const travelMode = ['train', 'flight', 'hotel'].includes(data.travel_mode || '')
+    ? data.travel_mode : null
+  const script = data.kind === 'capture_travel'
+    ? `(${captureTravelOptionsInPage.toString()})(${JSON.stringify(travelMode)}, ${JSON.stringify(currentUrl)})`
+    : data.kind === 'page_state' ? `(${readPageStateInPage.toString()})()`
+    : data.kind === 'scroll_to_reviews' ? `(${scrollToReviewsInPage.toString()})()`
+    : data.kind === 'capture_reviews' ? `(${captureReviewsInPage.toString()})(30)`
+    : data.kind === 'capture_doctors' ? `(${captureDoctorsInPage.toString()})(20)`
+    : data.kind === 'read_form' ? `(${readFormInPage.toString()})(40)`
+    : data.kind === 'fill_form_field'
+      ? `(${fillFormFieldInPage.toString()})(${JSON.stringify(data.field_key)}, ${JSON.stringify(data.expected_label)}, ${JSON.stringify(data.value)})`
+      : `(${clickLoadMoreReviewsInPage.toString()})()`
+  try {
+    await showAgentCursor(wc, data.kind, data.field_key)
+    const result = await wc.executeJavaScript(script, true)
+    // Load-more click navigation shuru kar sakta hai; baaki actions me
+    // document wahi rehna chahiye, warna outcome unconfirmed hai.
+    if (data.kind !== 'load_more_reviews'
+        && (wc.isDestroyed() || wc.getURL() !== currentUrl || data.tabId !== activeTabId
+          || `document-${wc.id}-${documentVersions.get(data.tabId) || 0}` !== documentId)) {
+      return { success: false, error: 'Kaam ke beech page badal gaya; ho gaya ya nahi, pakka nahi hai.' }
+    }
+    if (data.kind === 'capture_travel') {
+      return { success: true, travel_options: Array.isArray(result) ? result.slice(0, 30) : [] }
+    }
+    if (data.kind === 'page_state') return { success: true, state: result }
+    if (data.kind === 'scroll_to_reviews') {
+      const state = await wc.executeJavaScript(`(${readPageStateInPage.toString()})()`, true).catch(() => undefined)
+      return { success: true, found: result?.found === true, label: result?.label || '', state }
+    }
+    if (data.kind === 'capture_reviews') {
+      return { success: true, reviews: Array.isArray(result?.reviews) ? result.reviews.slice(0, 30) : [], total_cards: result?.total_cards || 0 }
+    }
+    if (data.kind === 'capture_doctors') {
+      return { success: true, doctors: Array.isArray(result?.doctors) ? result.doctors.slice(0, 20) : [], total_cards: result?.total_cards || 0 }
+    }
+    if (data.kind === 'read_form') {
+      return { success: true, form: result && Array.isArray(result.fields)
+        ? { url: String(result.url || ''), title: String(result.title || ''), fields: result.fields.slice(0, 40) }
+        : { url: currentUrl, title: '', fields: [] } }
+    }
+    if (data.kind === 'fill_form_field') {
+      return { success: result?.filled === true, filled: result?.filled === true,
+        verified: result?.verified === true, message: String(result?.message || '') }
+    }
+    return { success: true, clicked: result?.clicked === true, label: result?.label || '', href: result?.href || '' }
+  } catch { return { success: false, error: 'Is page par ye kaam nahi ho sakta.' } }
 })
 
 ipcMain.handle('browser:analysis-skill', async (event, data: {
@@ -1286,25 +1453,25 @@ ipcMain.handle('browser:analysis-skill', async (event, data: {
         typeof data.expected_text !== 'string' || !data.expected_text || Array.from(data.expected_text).length > 500)
       || typeof data.spec_key === 'string' && Array.from(data.spec_key).length > 80
       || typeof data.review_id === 'string' && !/^review-\d{1,2}$/.test(data.review_id)) {
-    return { success: false, error: 'Unsupported page action' }
+    return { success: false, error: 'Ye page wala kaam main nahi kar sakti.' }
   }
   const view = views.get(activeTabId)
-  if (!view || view.webContents.isDestroyed() || !mainWindow?.isFocused()) return { success: false, error: 'Bring the product tab to the foreground' }
+  if (!view || view.webContents.isDestroyed() || !mainWindow?.isFocused()) return { success: false, error: 'Product wala tab saamne lao, phir try karo.' }
   const expectedDocument = `document-${view.webContents.id}-${documentVersions.get(activeTabId) || 0}`
   const currentUrl = view.webContents.getURL()
   let source: URL
-  try { source = new URL(currentUrl) } catch { return { success: false, error: 'No product page' } }
+  try { source = new URL(currentUrl) } catch { return { success: false, error: 'Product wala page khula nahi hai.' } }
   if (expectedDocument !== data.document_id || source.origin + source.pathname !== data.source_url || source.protocol !== 'https:'
       || !['amazon.in', 'www.amazon.in', 'flipkart.com', 'www.flipkart.com'].includes(source.hostname)) {
-    return { success: false, error: 'Page changed. Capture fresh evidence before continuing.' }
+    return { success: false, error: 'Page badal gaya hai. Aage badhne se pehle taaza jaankari padho.' }
   }
-  if (filtering && !/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)|\/p\/itm[a-z0-9]+/i.test(source.pathname)) return { success: false, error: 'Open an identified product page before filtering loaded reviews.' }
+  if (filtering && !/\/(?:dp|gp\/product|ASIN)\/[a-z0-9]{10}(?:\/|$)|\/p\/itm[a-z0-9]+/i.test(source.pathname)) return { success: false, error: 'Reviews chhantne se pehle product wala page kholo.' }
   if (filtering) {
     try {
       const result = await view.webContents.executeJavaScript(`(${filterRenderedReviews.toString()})(${JSON.stringify(data.rating)})`)
-      if (!mainWindow?.isFocused() || view !== views.get(activeTabId) || view.webContents.getURL() !== currentUrl || expectedDocument !== `document-${view.webContents.id}-${documentVersions.get(activeTabId) || 0}`) return { success: false, error: 'The product page changed; filter outcome is unconfirmed.' }
+      if (!mainWindow?.isFocused() || view !== views.get(activeTabId) || view.webContents.getURL() !== currentUrl || expectedDocument !== `document-${view.webContents.id}-${documentVersions.get(activeTabId) || 0}`) return { success: false, error: 'Product wala page badal gaya; reviews chhante ya nahi, pakka nahi hai.' }
       return result
-    } catch { return { success: false, error: 'Loaded reviews could not be filtered.' } }
+    } catch { return { success: false, error: 'Load hue reviews chhante nahi gaye.' } }
   }
   const args = { skill: data.skill, spec_key: data.spec_key, review_id: data.review_id, expected_text: data.expected_text }
   try {
@@ -1332,14 +1499,14 @@ ipcMain.handle('browser:analysis-skill', async (event, data: {
           index++;
         }
       }
-      if (!target || !target.getClientRects().length) return { success: false, error: 'Evidence no longer matches the visible page' };
+      if (!target || !target.getClientRects().length) return { success: false, error: 'Saboot ab saamne wale page se nahi mil raha.' };
       target.scrollIntoView({ block: 'center', behavior: 'smooth' });
       const previous = target.style.outline;
       target.style.outline = '3px solid #22d3ee';
       setTimeout(() => { target.style.outline = previous; }, 2500);
       return { success: true };
     })()`, true)
-  } catch { return { success: false, error: 'Page highlighting is unavailable; the text evidence is still shown' } }
+  } catch { return { success: false, error: 'Page par nishan nahi lag paya; likha hua saboot yahi dikh raha hai.' } }
 })
 
 app.whenReady().then(() => {
