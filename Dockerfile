@@ -40,6 +40,12 @@ USER 10001:10001
 EXPOSE 8000
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=3 \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"
+    CMD /opt/venv/bin/python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready', timeout=3)"
+# Start shell se: pehle migration, phir server (exec, taaki SIGTERM seedha
+# server ko mile). Render ka dockerCommand quotes sahi parse nahi karta tha
+# (poori string ek command ban gayi, status 127), isliye start yahin hai —
+# koi platform override nahi chahiye. Compose me migrate/worker apna
+# command override karte hain, api ke liye migration dobara chalna harmless
+# hai (alembic head par no-op).
 # Workers/timeout/graceful-shutdown config se (app.server), yahan nahi.
-CMD ["python", "-m", "app.server"]
+CMD sh -c '/opt/venv/bin/python -m alembic upgrade head && exec /opt/venv/bin/python -m app.server'

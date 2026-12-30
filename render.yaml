@@ -8,7 +8,9 @@ services:
     plan: free
     region: singapore
     healthCheckPath: /health/ready
-    dockerCommand: sh -c "python -m alembic upgrade head && python -m app.server"
+    # dockerCommand jaan-boojh kar nahi hai: Render uske quotes sahi parse
+    # nahi karta (poori string ek command ban gayi, status 127). Start
+    # Dockerfile ke shell CMD se hota hai — migration phir server.
     envVars:
       - key: ENV
         value: production
@@ -49,7 +51,7 @@ services:
       - key: EMAIL_PROVIDER
         value: none
       - key: CORS_ALLOWED_ORIGINS
-        value: '["https://vaani-ai.onrender.com"]'
+        value: '["https://vaani-ai-tddf.onrender.com", "https://vaani-ai.onrender.com"]'
       - key: REGISTER_RATE_LIMIT_PER_HOUR
         value: "200"
       - key: HEALTH_RATE_LIMIT_PER_MINUTE
