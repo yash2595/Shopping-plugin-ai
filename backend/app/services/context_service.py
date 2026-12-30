@@ -63,7 +63,8 @@ class ContextService:
                         status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                         detail={
                             "code": "INVALID_PREFERENCE_KEY",
-                            "message": f"Unknown preference key '{k}'. Whitelist: {sorted(settings.PREFERENCE_WHITELIST)}",
+                            # Never echo unbounded user input back.
+                            "message": f"Unknown preference key. Whitelist: {sorted(settings.PREFERENCE_WHITELIST)}",
                         },
                     )
                 if v is None:
@@ -211,12 +212,12 @@ class ContextService:
             target_context.budget_max = source_ctx.budget_max
             target_context.currency = source_ctx.currency
             target_context.preferences = dict(source_ctx.preferences)
-            for rej in source_ctx.rejections:
-                self.context_repo.add_rejection(
-                    db,
-                    context_id=target_context.id,
-                    listing_id=rej.listing_id,
-                    reason=rej.reason,
-                )
+            self.context_repo.add_rejections_bulk(
+                db,
+                context_id=target_context.id,
+                rejections=[
+                    (rej.listing_id, rej.reason) for rej in source_ctx.rejections
+                ],
+            )
             db.flush()
         return target_context
