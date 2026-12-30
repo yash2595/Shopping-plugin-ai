@@ -414,7 +414,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
       <section aria-label="Vaani se baat-cheet" className="shrink-0 border-b border-cyan-950 bg-gradient-to-br from-slate-950 to-cyan-950/40 px-4 py-3">
         <div className="flex items-center gap-3">
           <SaarthiAvatar presentation="conversation" isPanelOpen runState={voiceSession.phase === 'listening' ? 'listening' : voiceSession.phase === 'thinking' || voiceSession.phase === 'confirming' || voiceSession.phase === 'speaking' && !voiceSession.audible ? 'processing' : gatedAvatarState(runState, ledger, verifiedEvidence)}
-            speaking={!!voiceSession.audible || speakerAudible} onActivate={() => voiceSession.phase === 'confirming' ? setVoiceStatus('Pehle suni hui baat confirm karo ya “Dobara bolo” dabao.') : voiceSession.enabled ? voice.current?.interrupt() : speechConsent ? startVoice() : setVoiceStatus('"Baat shuru karo" dabao, phir aaram se bolo.')} />
+            speaking={!!voiceSession.audible || speakerAudible} onActivate={() => voiceSession.phase === 'confirming' ? setVoiceStatus('Pehle suni hui baat confirm karo ya “Dobara bolo” dabao.') : voiceSession.enabled ? voice.current?.interrupt() : startVoice()} />
           <div><h1 className="font-semibold text-white">Vaani, aapki dost jaisi saathi</h1>
             <p className="text-xs text-cyan-200 mt-1">{voiceSession.phase === 'listening' ? 'Sun rahi hoon…' : voiceSession.phase === 'confirming' ? 'Suni hui baat confirm karo…' : voiceSession.phase === 'speaking' ? voiceSession.audible ? 'Aapse baat kar rahi hoon…' : 'Jawab ki awaaz taiyaar kar rahi hoon…' : voiceSession.phase === 'thinking' || busy ? 'Aapki baat par kaam kar rahi hoon…' : 'Bolo, kya karna hai?'}</p>
           </div>
@@ -464,7 +464,9 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
           <meter className="mt-1 h-2 w-full" aria-label="Mic ki awaaz ka level" min={0} max={1} value={voiceSession.inputLevel || 0} />
           <p role="status">{voiceSession.speechStarted
             ? `Sun rahi hoon — ${voiceSession.listeningSeconds || 0}/90 second. Sochne ke liye ruko to bhi sunti rahungi; 4 second chup rahoge to baat apne aap bhej dungi.`
-            : `Sun rahi hoon — bolo, bolna shuru karne ke liye ${Math.max(0, 20 - (voiceSession.listeningSeconds || 0))} second intezaar karungi.`}</p>
+            : (voiceSession.listeningSeconds || 0) >= 20
+              ? 'Sun rahi hoon — awaaz meter par nahi dikh rahi. Bol liya ho to “Bol liya — ab bhejo” dabao, main wahi bhej dungi.'
+              : `Sun rahi hoon — bolo, bolna shuru karne ke liye ${Math.max(0, 20 - (voiceSession.listeningSeconds || 0))} second intezaar karungi.`}</p>
           <p>{(voiceSession.inputLevel || 0) > 0.05 ? 'Awaaz mil rahi hai.' : 'Bolo — awaaz aane par meter hilega.'} Baat ho jaye to “Bol liya — ab bhejo” dabao.</p>
         </div>}
         <details open className="mt-3 max-h-28 overflow-y-auto text-xs text-neutral-300"><summary className="cursor-pointer">Jo bola, jo suna</summary>

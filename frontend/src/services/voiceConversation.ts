@@ -141,6 +141,8 @@ export class VoiceConversation {
   private clarificationKey = ''
   private clarificationTurns = 0
   private failedTurns = 0
+  private listenErrorTurns = 0
+  private lastLevelAt = 0
   private lastReply = ''
   private spokenHistory: string[] = []
   private state: VoiceState = { enabled: false, phase: 'idle', transcript: '', pendingTranscript: '', message: 'Bolke baat abhi band hai.' }
@@ -158,7 +160,7 @@ export class VoiceConversation {
   start(greeting?: string) {
     this.stop(false)
     if (!this.handlers.allowed()) { this.publish({ phase: 'error', message: 'Bolke baat shuru karne se pehle bolne ki izaazat do.' }); return }
-    this.emptyTurns = 0
+    this.emptyTurns = 0; this.listenErrorTurns = 0
     this.unclearTurns = 0; this.clarificationKey = ''; this.clarificationTurns = 0; this.failedTurns = 0
     this.lastReply = ''
     this.spokenHistory = []
@@ -252,7 +254,12 @@ export class VoiceConversation {
     }
     try {
       this.cancelIO = this.io.listen({
-        inputLevel: (level) => { if (!settled && this.valid(epoch)) this.publish({ inputLevel: level }) },
+        inputLevel: (level) => {
+          if (settled || !this.valid(epoch)) return
+          const now = Date.now()
+          if (now - this.lastLevelAt < 120 && Math.abs(level - (this.state.inputLevel || 0)) < 0.05) return
+          this.lastLevelAt = now; this.publish({ inputLevel: level })
+        },
         listeningProgress: (seconds, speechStarted) => {
           if (settled || !this.valid(epoch)) return
           if (this.state.listeningSeconds !== seconds || this.state.speechStarted !== speechStarted) this.publish({ listeningSeconds: seconds, speechStarted })
@@ -278,7 +285,7 @@ export class VoiceConversation {
             // confirm card par bhejo, auto-bhejna band (hold).
             this.awaitConfirm(text, epoch); this.holdTranscript(); return
           }
-          this.emptyTurns = 0
+          this.emptyTurns = 0; this.listenErrorTurns = 0
           this.awaitConfirm(text, epoch)
         },
         quiet: () => {
@@ -292,7 +299,8 @@ export class VoiceConversation {
           settled = true; this.cancel()
           // Pakke error (izaazat, mic nahi, seva band/taiyaar nahi) par
           // dobara sunne ka loop mat chalao — wajah dikhakar roko.
-          if (/izaazat|mic.*nahi mila|busy|taiyaar nahi|band hai/i.test(message)) { this.fail(message); return }
+          if (/izaazat|mic.*nahi mila|busy|taiyaar nahi|band hai|record karne ka raasta nahi|Backend tak baat nahi/i.test(message)) { this.fail(message); return }
+          if (++this.listenErrorTurns >= 3) { this.fail(`${message} Baar-baar wahi dikkat aa rahi hai, isliye bolke baat rok di. Screen par wajah dekh ke theek karo, phir “Baat shuru karo” dabao.`); return }
           // Limit/busy par error ko TTS me bolna wahi quota/capacity
           // aur khaata hai — screen par dikhao, thoda ruk ke suno.
           if (/limit|busy/i.test(message)) {
@@ -590,6 +598,11 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         stream = micStream
         if (cancelled) { cleanup(); return }
         callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
+        const micTrack = micStream.getAudioTracks?.()[0]
+        if (micTrack) {
+          micTrack.onended = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic band ho gaya hai. Headset/mic jodkar “Baat shuru karo” dabao.') } }
+          micTrack.onmute = () => { if (!cancelled) callbacks.error('Mic mute ho gaya hai. Mic unmute karke dobara bolo.') }
+        }
         const ctx = getContext(); micContext = ctx; await ctx.resume().catch(() => {})
         input = ctx.createMediaStreamSource(micStream); analyser = ctx.createAnalyser(); analyser.fftSize = 1024; input.connect(analyser)
         const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
@@ -611,11 +624,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (!speechAt && !finishRequested && peakRms <= 0.0012 && !(peakRms === 0 && micContext?.state !== 'running')) { if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return }
           callbacks.processing?.()
           const clip = new Blob(chunks, { type: mimeType })
-          void (async () => {
-            const status = await statusPromise
-            if (!status.enabled || !status.transcription_ready) throw new Error(transcriptionNotReadyMessage(status))
-            return api.transcribeLocalAudio(clip)
-          })().then((result) => {
+          // Status call pehle fail ho gayi ho (server jag raha tha)
+          // to boli hui baat phenko mat: seedha transcribe try karo,
+          // backend taiyaar na ho to wahi saaf wajah dega.
+          void statusPromise.catch(() => null).then(() => api.transcribeLocalAudio(clip)).then((result) => {
             if (cancelled) return
             if (result.text.trim()) callbacks.final(result.text, result.confidence ?? undefined)
             else callbacks.end()
