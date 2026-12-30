@@ -271,17 +271,15 @@ class MarketDraft(Contract):
         if self.mode == "discovery":
             if self.missing == "product":
                 return (
-                    "What would you like to shop for?"
-                    if language == "en"
-                    else "कौन सी चीज़ ढूँढ रहे हैं?"
+                    "What would you like to shop for?" if language == "en" else "Kya dhoondhna hai?"
                 )
             if self.missing == "preferences":
                 return (
                     "What budget or important size/capacity/use preference should I use? "
                     "You can say no preference."
                     if language == "en"
-                    else "Budget या size, capacity, इस्तेमाल की कोई खास पसंद है? "
-                    "नहीं है तो no preference कह सकते हैं।"
+                    else "Budget ya size, capacity, use ki koi khaas pasand hai? "
+                    "Nahi hai toh no preference bol sakte ho."
                 )
             budget = f" Budget INR {self.budget}." if self.budget is not None else ""
             query = self.discovery().query
@@ -297,32 +295,44 @@ class MarketDraft(Contract):
                     f"I'll check {query}, compare the observed evidence "
                     "and separate conditional offers. Shall I start?"
                     if language == "en"
-                    else f"आपके लिए {priorities} priority है। "
-                    f"Budget {self.budget or 'अभी तय नहीं'} रुपये। "
-                    f"{query} के options में उसी की details और offers देखूँगा। "
-                    "Bank offers को final price नहीं मानूँगा। शुरू करूँ?"
+                    else f"Tumhare liye {priorities} priority hai. "
+                    f"Budget {self.budget or 'abhi fix nahi hai'} rupees. "
+                    f"{query} ke options mein usi ki details aur offers dekhunga. "
+                    "Bank offers ko final price nahi maanunga. Shuru karun?"
                 )
             return (
                 f"Look for {query}.{budget} Shall I check relevant stores? "
                 "Say confirm or change a detail."
                 if language == "en"
-                else f"{query} के options देखेंगे।{budget} Relevant stores पर ढूँढूँ? हाँ कहें या detail बदल दें।"
+                else f"{query} ke options dekhenge.{budget} Relevant stores par dhoondhun? "
+                "Haan bolo ya detail badal do."
             )
         if self.product_kind == "shoes" and self.missing == "attributes":
             if "size" not in self.attributes:
-                return "Shoe size aur sizing system bataiye, jaise UK 10."
+                return (
+                    "Tell me the shoe size and sizing system, for example UK 10."
+                    if language == "en"
+                    else "Shoe size aur sizing system batao, jaise UK 10."
+                )
             if "size system" not in self.attributes:
                 return (
-                    f"Size {self.attributes['size']} UK, US ya EU hai? "
+                    f"Is size {self.attributes['size']} UK, US or EU? "
+                    "The same number fits differently in each system."
+                    if language == "en"
+                    else f"Size {self.attributes['size']} UK, US ya EU hai? "
                     "Same number alag systems mein alag fit hota hai."
                 )
-            return "Shoes ka kaunsa colour chahiye?"
+            return (
+                "Which colour shoes do you want?"
+                if language == "en"
+                else "Shoes ka kaunsa colour chahiye?"
+            )
         if self.product_kind and self.missing == "attributes":
             fields = ", ".join(PRODUCT_PROFILES[self.product_kind][2]) or "variant details"
             return (
                 f"Which {fields} should I compare?"
                 if language == "en"
-                else f"कौन सा {fields} compare करूँ?"
+                else f"Kaunsa {fields} compare karun?"
             )
         prompts = {
             "brand": ("Which brand?", "Kaunsa brand chahiye?"),
@@ -339,18 +349,26 @@ class MarketDraft(Contract):
             ),
             "postcode": (
                 "What is the six-digit Indian delivery postcode? Say its digits one by one.",
-                "Delivery pincode ke 6 digits ek-ek karke boliye.",
+                "Delivery pincode ke 6 digits ek-ek karke bolo.",
             ),
         }
         if self.missing:
             return prompts[self.missing][0 if language == "en" else 1]
         if self.product_kind == "shoes":
+            if language == "en":
+                return (
+                    f"You want {self.brand} {self.model}, colour {self.attributes['colour']}, "
+                    f"{self.attributes['size system']} size {self.attributes['size']}, "
+                    f"condition {self.condition}. Delivery pincode {self.postcode}. "
+                    "Shall I check prices on supported stores with these details? "
+                    "Say yes, or change a detail."
+                )
             return (
-                f"Aapko {self.brand} {self.model}, colour {self.attributes['colour']}, "
+                f"Tumhe {self.brand} {self.model}, colour {self.attributes['colour']}, "
                 f"{self.attributes['size system']} size {self.attributes['size']}, "
                 f"condition {self.condition} chahiye. Delivery pincode {self.postcode}. "
                 "Inhi details se supported stores par prices check karun? "
-                "Haan boliye, ya detail badal dijiye."
+                "Haan bolo, ya detail badal do."
             )
         attributes = ", ".join(f"{key}={value}" for key, value in self.attributes.items())
         summary = f"{self.brand} | {self.model} | {attributes} | {self.condition} | {self.postcode}"
@@ -363,40 +381,42 @@ class MarketDraft(Contract):
         )
 
     def spoken_prompt(self, language: Literal["en", "hi-Latn"]) -> str:
-        """Natural Hindi speech without changing any collected product value."""
+        """Natural Hinglish Roman speech without changing any collected product value."""
         if language == "en":
             return self.prompt(language)
         if self.mode == "discovery":
             return self.prompt(language)
         if self.product_kind == "shoes" and self.missing == "attributes":
             if "size" not in self.attributes:
-                return "आपका shoe size क्या है? UK, US या EU भी बता दीजिए।"
+                return "Tumhara shoe size kya hai? UK, US ya EU bhi bata do."
             if "size system" not in self.attributes:
-                return f"Size {self.attributes['size']} UK है, US है, या EU?"
-            return "किस colour के shoes चाहिए?"
+                return f"Size {self.attributes['size']} UK hai, US hai, ya EU?"
+            return "Kis colour ke shoes chahiye?"
         prompts = {
-            "brand": "किस brand के देखना चाहेंगे?",
-            "model": f"{self.brand or ''} का कौन सा model चाहिए? नाम या model number बता दीजिए।",
-            "attributes": "कौन सा "
+            "brand": "Kis brand ke dekhne hain?",
+            "model": f"{self.brand or ''} ka kaunsa model chahiye? Naam ya model number bata do.",
+            "attributes": "Kaunsa "
             + ", ".join(
                 PRODUCT_PROFILES[self.product_kind][2]
                 if self.product_kind
                 else ("colour", "size", "variant")
             )
-            + " चाहिए?",
-            "condition": "नया चाहिए, used, या refurbished?",
-            "postcode": "Delivery का छह digit वाला pincode एक-एक digit करके बोलिए।",
+            + " chahiye?",
+            "condition": "Naya chahiye, used, ya refurbished?",
+            "postcode": "Delivery ka 6 digit wala pincode ek-ek digit karke bolo.",
         }
         if self.missing:
             return prompts[self.missing]
         if self.product_kind == "shoes":
-            condition = {"new": "नए", "used": "used", "refurbished": "refurbished"}[self.condition]
+            condition = {"new": "naya", "used": "used", "refurbished": "refurbished"}[
+                self.condition
+            ]
             return (
-                f"तो आपको {self.brand} {self.model}, {self.attributes['colour']}, "
+                f"Toh tumhe {self.brand} {self.model}, {self.attributes['colour']}, "
                 f"{self.attributes['size system']} size {self.attributes['size']}, "
-                f"{condition} चाहिए। "
-                f"Delivery pincode {' '.join(self.postcode)}। "
-                "सही है? हाँ कहेंगे तो इन्हीं details से prices देखूँगा।"
+                f"{condition} chahiye. "
+                f"Delivery pincode {' '.join(self.postcode)}. "
+                "Sahi hai? Haan bologe toh inhi details se prices dekhunga."
             )
         return self.prompt(language)
 
@@ -650,10 +670,27 @@ def collect_general_details(draft: MarketDraft, text: str) -> MarketDraft:
         and (model or values["brand"] != draft.brand or draft.mode == "exact")
     ):
         values["mode"] = "exact"
-    colours = re.findall(
-        r"\b(black|white|blue|red|green|grey|gray|brown|beige|pink|silver|gold)\b", text, re.I
+    # Rang Hinglish me bhi aata hai ("kaala wala", "safed kar do");
+    # mana kiya rang ("kaala nahi, safed") pasand nahi banta.
+    _hinglish_colours = {
+        "kaala": "black", "kala": "black", "kaali": "black", "kaale": "black",
+        "safed": "white", "neela": "blue", "neeli": "blue", "neele": "blue",
+        "laal": "red", "hara": "green", "hari": "green", "peela": "yellow",
+        "peeli": "yellow", "gulabi": "pink", "gulaabi": "pink",
+        "bhoora": "brown", "narangi": "orange", "baingani": "purple",
+    }
+    colour_pattern = (
+        r"\b(black|white|blue|red|green|grey|gray|brown|beige|pink|silver|gold|"
+        + "|".join(_hinglish_colours)
+        + r")\b"
     )
-    if len({value.casefold() for value in colours}) > 1:
+    colours = []
+    for match in re.finditer(colour_pattern, text, re.I):
+        if re.match(r"\s+(?:rang\s+)?(?:nahi|nahin|mat)\b", text[match.end() :], re.I):
+            continue
+        value = match.group(1).casefold()
+        colours.append(_hinglish_colours.get(value, value))
+    if len(set(colours)) > 1:
         raise ValueError("Clarify one colour")
     if colours:
         attrs["colour"] = colours[0]
