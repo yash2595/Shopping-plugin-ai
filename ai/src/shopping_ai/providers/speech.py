@@ -175,6 +175,10 @@ class SpeechProvider:
 
     async def transcribe(self, clip: AudioClip, *, language: str) -> Transcript:
         clip = clip.copy_validated()
+        # Nakli/kharab audio server tak bhejne ki jagah yahin roko:
+        # wav/mp3 ka header jaanch sakte hain, webm/ogg server par hai.
+        if clip.format in {"wav", "mp3"} and not _audio_header(clip.data, clip.format):
+            raise ProviderError("SPEECH_INVALID_AUDIO")
         language_code = {"en": "en", "hi-Latn": "hi"}.get(language)
         if language_code is None:
             raise ProviderError("SPEECH_UNSUPPORTED_LANGUAGE")
