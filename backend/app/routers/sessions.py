@@ -1,6 +1,6 @@
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from sqlalchemy.orm import Session
 
 from app.ai.contracts import AIProvider
@@ -48,15 +48,19 @@ def create_session(
 @router.get("/{id}", response_model=SessionDetailRead)
 def get_session(
     id: uuid.UUID,
+    message_limit: int = Query(default=200, ge=1, le=500),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
     session_service: SessionService = Depends(get_session_service),
 ):
     """
-    Retrieve session by ID.
+    Retrieve session by ID with the most recent `message_limit`
+    messages (bounded; poori history ek jawab me nahi aati).
     Users can only see their own sessions; another user's session ID returns 404 (not 403).
     """
-    session = session_service.get_session(db, user=current_user, session_id=id)
+    session = session_service.get_session(
+        db, user=current_user, session_id=id, message_limit=message_limit
+    )
     if not session:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -65,7 +69,12 @@ def get_session(
     return session
 
 
-@router.post("/{id}/messages", response_model=MessageRead, status_code=status.HTTP_200_OK)
+@router.post(
+    "/{id}/messages",
+    response_model=MessageRead,
+    status_code=status.HTTP_200_OK,
+    deprecated=True,
+)
 def send_message(
     id: uuid.UUID,
     data: MessageCreate,
@@ -76,10 +85,16 @@ def send_message(
     ai_provider: AIProvider = Depends(get_ai_provider),
 ):
     """
-    Post a message in a session.
-    Idempotent by request_id: replaying with the same request_id returns the saved reply
-    with header Idempotent-Replay: true.
+    Legacy chat endpoint (deprecated; use the AI runtime conversations API).
+
+    The provider only decides answer/clarification/tool intent. Answer and
+    clarification text is a deterministic template built from observed facts;
+    provider prose is never rendered. Tool proposals still execute through
+    policy checks. Idempotent by request_id: replaying with the same
+    request_id returns the saved reply with header Idempotent-Replay: true.
+    Every response carries Deprecation: true.
     """
+    response.headers["Deprecation"] = "true"
     msg, is_replay, err = chat_service.process_message(
         db=db,
         user=current_user,
