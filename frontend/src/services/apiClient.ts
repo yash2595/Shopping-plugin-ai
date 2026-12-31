@@ -217,6 +217,9 @@ export interface ApiClientConfig {
   customFetch?: typeof fetch
   tokenProvider?: TokenProvider
   allowAnonymousRegistration?: boolean
+  /** Server jagte samay (free tier cold start) dobara koshish ke
+   *  beech ka rukna, millisecond me. Test me chhota rakha jata hai. */
+  wakeRetryDelaysMs?: number[]
 }
 
 // In-memory fallback if Electron IPC is not accessible (e.g. unit tests or standalone browser mode)
@@ -295,6 +298,35 @@ export class ShoppingApiClient {
   private readonly allowAnonymousRegistration: boolean
   private cloudFallbackConsent = false
   private bootstrapPromise: Promise<string> | null = null
+  private readonly wakeRetryDelaysMs: number[]
+
+  /**
+   * Live server free tier par sota hai. Jagte samay pehli call par
+   * 502/timeout aata hai (live saboot 2026-12-31: 502, phir 30s
+   * timeout, phir ~47s par 200). Pehle frontend ek hi koshish karke
+   * haar maan leta tha — shortcut panel "Backend se baat nahi hui"
+   * par atka rehta tha aur voice bhi wahi girti thi, jabki server
+   * thodi der me jag jata tha. Ab sirf surakshit dobara-koshish
+   * wali call (register, GET, voice sunna/bolna) jagte server ka
+   * intezaar karti hai. Paise/email/booking wali POST kabhi dobara
+   * nahi bheji jati — wo do baar chal sakti hai.
+   */
+  private async withWakeRetry<T>(call: () => Promise<T>): Promise<T> {
+    let lastError: unknown
+    for (let attempt = 0; attempt <= this.wakeRetryDelaysMs.length; attempt++) {
+      try {
+        return await call()
+      } catch (error) {
+        lastError = error
+        const status = error instanceof ApiError ? error.statusCode : 0
+        const waking = (error instanceof NetworkError || status === 502 || status === 503 || status === 504)
+          && !/localhost|127\.0\.0\.1/.test(this.baseUrl)
+        if (!waking || attempt === this.wakeRetryDelaysMs.length) throw error
+        await new Promise((resolve) => setTimeout(resolve, this.wakeRetryDelaysMs[attempt]))
+      }
+    }
+    throw lastError
+  }
 
   setCloudFallbackConsent(allowed: boolean) { this.cloudFallbackConsent = allowed === true }
 
@@ -315,6 +347,7 @@ export class ShoppingApiClient {
     this.fetchFn = config.customFetch || desktopFetch
     this.tokenProvider = config.tokenProvider || defaultTokenProvider
     this.allowAnonymousRegistration = config.allowAnonymousRegistration ?? true
+    this.wakeRetryDelaysMs = config.wakeRetryDelaysMs ?? [3000, 6000, 12000, 20000, 30000]
   }
 
   /**
@@ -325,7 +358,8 @@ export class ShoppingApiClient {
     // Ek saath kai call aayein to register ek hi baar: parallel race
     // me har call naya user bana raha tha aur limit tez bhar rahi thi.
     if (this.bootstrapPromise) return this.bootstrapPromise
-    this.bootstrapPromise = this.bootstrapAuthOnce().finally(() => { this.bootstrapPromise = null })
+    this.bootstrapPromise = this.withWakeRetry(() => this.bootstrapAuthOnce())
+      .finally(() => { this.bootstrapPromise = null })
     return this.bootstrapPromise
   }
 
@@ -568,11 +602,19 @@ export class ShoppingApiClient {
       })
       return await response.json() as T
     }
-    try { return await call() } catch (error) {
+    // Voice aur panel list surakshit dobara-koshish hai: server
+    // jag raha ho to intezaar karo, boli hui baat na phenko. Baaki
+    // POST (email/booking/kaam) kabhi dobara nahi bhejte.
+    const safeRetry = [
+      '/v1/ai/voice/status', '/v1/ai/voice/transcribe',
+      '/v1/ai/voice/synthesize', '/v1/shortcuts', '/v1/scheduled-tasks',
+    ].includes(path)
+    const run = () => safeRetry ? this.withWakeRetry(call) : call()
+    try { return await run() } catch (error) {
       // Purana token server ne nahi mana (DB reset/expire): ek baar
       // naya register karke wahi call dobara — user ko pehli baar
       // me hi fail na dikhe. 401 matlab kaam shuru hi nahi hua tha.
-      if (error instanceof AuthError) return call()
+      if (error instanceof AuthError) return run()
       throw error
     }
   }
@@ -1172,7 +1214,13 @@ export class ShoppingApiClient {
 
   /** GET /v1/shortcuts — save kiye hue kaam. */
   async listShortcuts(): Promise<ShortcutRead[]> {
-    const value = await this.privacyJson<unknown>('/v1/shortcuts', 'GET')
+    // Panel khulte hi ye list maangta hai, token banne se pehle.
+    // privacyJson maujooda token na ho to turant fail kar deta tha,
+    // isliye panel hamesha "Backend se baat nahi hui" dikhata tha
+    // jabki server theek tha (live saboot: bina token 401, token
+    // ke saath 200). List ke liye aam anonymous pehchan banao —
+    // ye privacy export/delete nahi hai.
+    const value = await this.runtimeJson<unknown>('/v1/shortcuts', 'GET')
     const rows = normalizeShortcutList(value)
     if (!rows) throw new ApiError('Save kiye kaamo ki list samajh nahi aayi.', 502)
     return rows
@@ -1235,7 +1283,7 @@ export class ShoppingApiClient {
 
   /** GET /v1/scheduled-tasks — samay par chalne wale kaam. */
   async listScheduledTasks(): Promise<ScheduledTaskRead[]> {
-    const value = await this.privacyJson<unknown>('/v1/scheduled-tasks', 'GET')
+    const value = await this.runtimeJson<unknown>('/v1/scheduled-tasks', 'GET')
     const rows = normalizeScheduledTaskList(value)
     if (!rows) throw new ApiError('Samay wale kaamo ki list samajh nahi aayi.', 502)
     return rows

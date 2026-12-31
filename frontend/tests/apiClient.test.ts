@@ -200,6 +200,50 @@ describe('ShoppingApiClient Integration Unit Tests', () => {
       error instanceof RateLimitError && error.code === 'rate_limited')
   })
 
+  test('server jagte samay 502 aaye to register aur voice status dobara koshish karke safal hote hain', async () => {
+    let registers = 0
+    let statusCalls = 0
+    const client = new ShoppingApiClient({
+      baseUrl: 'http://test-backend:8000',
+      tokenProvider: createMockTokenProvider(),
+      wakeRetryDelaysMs: [1, 1, 1],
+      customFetch: async (url) => {
+        if (String(url).endsWith('/v1/auth/register')) {
+          registers++
+          if (registers < 3) return new Response('<html>502</html>', { status: 502 })
+          return Response.json({ access_token: 'tok', token_type: 'bearer' })
+        }
+        statusCalls++
+        if (statusCalls < 2) return new Response('<html>502</html>', { status: 502 })
+        return Response.json({ enabled: true, transcription_ready: true, playback_ready: true })
+      },
+    })
+    assert.equal(await client.bootstrapAuth(), 'tok')
+    assert.equal(registers, 3)
+    assert.equal((await client.getLocalVoiceStatus()).enabled, true)
+    assert.equal(statusCalls, 2)
+  })
+
+  test('shortcut list token na ho to pehchan banakar aati hai, offline nahi dikhti', async () => {
+    const paths: string[] = []
+    const client = new ShoppingApiClient({
+      baseUrl: 'http://test-backend:8000',
+      tokenProvider: createMockTokenProvider(),
+      wakeRetryDelaysMs: [1],
+      customFetch: async (url) => {
+        paths.push(String(url))
+        if (String(url).endsWith('/v1/auth/register')) {
+          return Response.json({ access_token: 'tok', token_type: 'bearer' })
+        }
+        return Response.json(String(url).endsWith('/v1/shortcuts')
+          ? { shortcuts: [] } : { scheduled_tasks: [] })
+      },
+    })
+    assert.deepEqual(await client.listShortcuts(), [])
+    assert.deepEqual(await client.listScheduledTasks(), [])
+    assert.ok(paths.some((path) => path.endsWith('/v1/auth/register')))
+  })
+
   test('createSession posts to /v1/sessions with Authorization header', async () => {
     const tokenProvider = createMockTokenProvider('existing-token-abc')
     let calledHeaders: Headers | undefined

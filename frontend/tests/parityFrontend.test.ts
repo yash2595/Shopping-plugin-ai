@@ -297,8 +297,32 @@ test('parity API: token na ho to request hi nahi, galat host/pakki haan bina bhi
     customFetch: async () => { throw new Error('request bhejni hi nahi thi') },
   })
   await assert.rejects(() => noToken.listSitePermissions(), AuthError)
-  await assert.rejects(() => noToken.listShortcuts(), AuthError)
-  await assert.rejects(() => noToken.listScheduledTasks(), AuthError)
+  // Shortcut/schedule list panel khulte hi aati hai, token se pehle:
+  // ye aam anonymous pehchan banakar list laati hai. Pehle ye
+  // AuthError par girti thi aur panel hamesha "Backend se baat
+  // nahi hui" dikhata tha, server theek hone par bhi.
+  const listPaths: string[] = []
+  let listToken: string | null = null
+  const listClient = new ShoppingApiClient({
+    baseUrl: 'http://backend.test',
+    tokenProvider: {
+      get: async () => listToken,
+      set: async (token: string) => { listToken = token },
+      clear: async () => { listToken = null },
+    },
+    wakeRetryDelaysMs: [1],
+    customFetch: async (url) => {
+      listPaths.push(String(url))
+      if (String(url).endsWith('/v1/auth/register')) {
+        return Response.json({ access_token: 'tok', token_type: 'bearer' })
+      }
+      return Response.json(String(url).endsWith('/v1/shortcuts')
+        ? { shortcuts: [] } : { scheduled_tasks: [] })
+    },
+  })
+  assert.deepEqual(await listClient.listShortcuts(), [])
+  assert.deepEqual(await listClient.listScheduledTasks(), [])
+  assert.ok(listPaths.some((path) => path.endsWith('/v1/auth/register')))
 
   const { client, calls } = parityClient(() => ({}))
   await assert.rejects(() => client.setSitePermission('https://user:pass@amazon.in/', 'allow'), ApiError)
