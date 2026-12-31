@@ -1,7 +1,17 @@
 import { SAARTHI_GREETING } from '../skills/saarthiSkills.ts'
 
 export type VoicePhase = 'idle' | 'listening' | 'confirming' | 'thinking' | 'speaking' | 'error'
-export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number; pendingTranscript?: string; listeningSeconds?: number; speechStarted?: boolean }
+/** Screen par saaf debug: asal wajah dikhe, andaza nahi. Mic naam,
+ * meter/peak level, recording size/samay/format, server jawab aur
+ * error ki exact wajah yahi se panel me dikhti hai. */
+export interface VoiceDebugInfo {
+  stage?: string; micName?: string; micState?: string
+  levelPercent?: number; peakPercent?: number; speechDetected?: boolean
+  recordingBytes?: number; recordingSeconds?: number; format?: string
+  serverReply?: string; serverMs?: number; transcript?: string
+  confidence?: number | null; error?: string; at?: string
+}
+export interface VoiceState { enabled: boolean; phase: VoicePhase; transcript: string; message: string; audible?: boolean; reply?: string; microphone?: string; inputLevel?: number; pendingTranscript?: string; listeningSeconds?: number; speechStarted?: boolean; debug?: VoiceDebugInfo }
 
 /** Lambi baat ke liye ek hi jagah seema: bolna shuru hone ke baad
  * 90 second tak, beech me 4 second ki chuppi par apne aap bhejta hai.
@@ -122,6 +132,7 @@ export interface VoiceIO {
   listen(callbacks: { partial: (text: string) => void; final: (text: string, confidence?: number) => void;
     error: (message: string) => void; end: () => void; processing?: () => void;
     inputLevel?: (level: number) => void; microphone?: (name: string) => void;
+    debug?: (patch: VoiceDebugInfo) => void;
     quiet?: () => void;
     listeningProgress?: (seconds: number, speechStarted: boolean) => void }): ListenHandle
   speak(text: string, done: () => void, error: (message: string) => void, started?: () => void): () => void
@@ -161,6 +172,9 @@ export class VoiceConversation {
   constructor(io: VoiceIO, handlers: VoiceHandlers) { this.io = io; this.handlers = handlers }
   snapshot() { return { ...this.state } }
   private publish(patch: Partial<VoiceState>) { this.state = { ...this.state, ...patch }; this.handlers.changed(this.snapshot()) }
+  private publishDebug(patch: VoiceDebugInfo) {
+    this.publish({ debug: { ...this.state.debug, ...patch, at: new Date().toLocaleTimeString('en-IN', { hour12: false }) } })
+  }
   private cancel() { clearTimeout(this.timer); this.timer = undefined; const stop = this.cancelIO; this.cancelIO = null; stop?.() }
   private valid(epoch: number) {
     if (epoch !== this.epoch || !this.state.enabled) return false
@@ -174,7 +188,8 @@ export class VoiceConversation {
     this.unclearTurns = 0; this.clarificationKey = ''; this.clarificationTurns = 0; this.failedTurns = 0
     this.lastReply = ''
     this.spokenHistory = []
-    this.publish({ enabled: true, transcript: '', pendingTranscript: '', reply: '', microphone: '', inputLevel: 0 })
+    this.publish({ enabled: true, transcript: '', pendingTranscript: '', reply: '', microphone: '', inputLevel: 0,
+      debug: { stage: 'Baat shuru — mic khul raha hai', micName: '', micState: 'jud raha hai', levelPercent: 0, peakPercent: 0, speechDetected: false, recordingBytes: 0, recordingSeconds: 0, format: '', serverReply: 'abhi server ko kuch nahi gaya', transcript: '', error: '' } })
     // Screen par jo greeting dikhi, awaaz me wahi line — pehchan wali
     // greeting backend yaad se aayi ho to wahi, warna aam greeting.
     const line = (greeting || '').trim()
@@ -249,7 +264,8 @@ export class VoiceConversation {
   }
   private fail(message: string) {
     this.epoch++; this.cancel(); this.io.dispose?.(); this.handlers.interrupt()
-    this.publish({ enabled: false, phase: 'error', audible: false, pendingTranscript: '', message })
+    this.publish({ enabled: false, phase: 'error', audible: false, pendingTranscript: '', message,
+      debug: { ...this.state.debug, stage: 'Ruk gayi — error', error: message, at: new Date().toLocaleTimeString('en-IN', { hour12: false }) } })
   }
   private listen(epoch: number, message = 'Sun rahi hoon… aaram se bolo. 90 second tak bol sakte ho; 4 second chup rahoge to baat bhej dungi, ya “Bol liya — ab bhejo” dabao.') {
     if (!this.valid(epoch)) { this.stop(); return }
@@ -259,6 +275,7 @@ export class VoiceConversation {
     const ended = () => {
       if (settled || !this.valid(epoch)) return
       settled = true; this.cancel()
+      this.publishDebug({ stage: 'Kuch suna nahi gaya', error: 'Recording gayi par server se khaali transcript aaya, ya bolna pakda hi nahi gaya. Peak level aur recording size upar dekho.' })
       if (++this.emptyTurns >= 3) { this.fail('Kuch sunai nahi diya. Dobara “Baat shuru karo” dabake bolo.'); return }
       this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, 400)
     }
@@ -270,16 +287,20 @@ export class VoiceConversation {
           // Meter ke liye poora panel 30fps par dobara banana mehnga hai;
           // 100ms par ek update aankh ke liye kaafi hai.
           if (now - this.lastLevelAt < 100) return
-          this.lastLevelAt = now; this.publish({ inputLevel: level })
+          this.lastLevelAt = now; this.publish({ inputLevel: level,
+            debug: { ...this.state.debug, levelPercent: Math.round(level * 100),
+              peakPercent: Math.max(this.state.debug?.peakPercent || 0, Math.round(level * 100)) } })
         },
+        debug: (patch) => { if (!settled && this.valid(epoch)) this.publishDebug(patch) },
         listeningProgress: (seconds, speechStarted) => {
           if (settled || !this.valid(epoch)) return
           if (this.state.listeningSeconds !== seconds || this.state.speechStarted !== speechStarted) this.publish({ listeningSeconds: seconds, speechStarted })
         },
-        microphone: (name) => { if (!settled && this.valid(epoch)) this.publish({ microphone: name }) },
+        microphone: (name) => { if (!settled && this.valid(epoch)) { this.publish({ microphone: name }); this.publishDebug({ micName: name, micState: 'khula hai', stage: 'Mic khula — sun rahi hoon' }) } },
         processing: () => {
           if (settled || !this.valid(epoch)) return
           clearTimeout(this.timer)
+          this.publishDebug({ stage: 'Recording server ko bheji — jawab ka intezaar', serverReply: 'intezaar…' })
           this.publish({ phase: 'thinking', message: 'Aapki awaaz samajh rahi hoon…' })
           this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Awaaz samajhne me bahut der ho gayi. Dobara bolo ya type karke bhej do.') }, 120000)
         },
@@ -287,6 +308,8 @@ export class VoiceConversation {
         final: (text, confidence) => {
           if (settled || !this.valid(epoch)) return
           settled = true; this.cancel()
+          this.publishDebug({ stage: 'Server ne transcript diya', transcript: text.slice(0, 300),
+            confidence: confidence ?? null, error: '' })
           if (stopRequest.test(text.trim())) { this.stop(); return }
           // Sequence log probability is lower for very short utterances. Only
           // exact, bounded read-only controls get the lower floor; shopping
@@ -303,12 +326,15 @@ export class VoiceConversation {
         quiet: () => {
           if (settled || !this.valid(epoch)) return
           settled = true; this.cancel()
+          this.publishDebug({ stage: 'Recording server ko gayi hi nahi — awaaz kam', serverReply: 'bheja hi nahi',
+            error: 'Mic se awaaz itni kam aayi ki recording bheji hi nahi gayi. Upar peak level dekho — 5% se neeche hai to mic door/mute hai.' })
           if (++this.emptyTurns >= 3) { this.fail('Awaaz bahut kam aa rahi hai, isliye sun nahi pa rahi. Mic muh ke paas karke ya headset lagakar “Baat shuru karo” dabao.'); return }
           this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch, 'Awaaz bahut kam aa rahi hai — mic thoda paas karke phir bolo, sun rahi hoon.') }, 400)
         },
         error: (message) => {
           if (settled || !this.valid(epoch)) return
           settled = true; this.cancel()
+          this.publishDebug({ stage: 'Error aaya', error: message })
           // Limit/busy asthaayi hai — session band karna galat hai.
           // Pehle fatal wali jaanch me 'busy' tha, isliye seva busy
           // hote hi poori baat band ho jaati thi aur neeche wala
@@ -691,16 +717,21 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
   }
   const failure = (error: unknown) => {
     const code = (error as { code?: string } | null)?.code || ''
-    if (code === 'VOICE_BUSY') return 'Awaaz wali seva abhi busy hai. Kuch second ruk ke dobara bolo.'
-    if (code.includes('RATE_LIMITED') || code === 'rate_limited') return 'Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.'
-    if (code.includes('STT_FAILED') || code.includes('TRANSCRIPTION_FAILED')) return 'Awaaz saaf samajh nahi aayi. Mic paas karke saaf bolo — ya type karke bhej do.'
-    if (code.includes('TTS_FAILED') || code.includes('VOICE_FAILED') || code.includes('PLAYBACK')) return 'Jawab ki awaaz nahi ban payi. Jawab screen par likha hai.'
-    if (code === 'INVALID_AUDIO' || code === 'INVALID_LOCAL_AUDIO') return 'Recording saaf nahi bani. Mic check karke dobara bolo.'
+    const status = (error as { statusCode?: number } | null)?.statusCode
+    // Exact wajah screen par: code/HTTP chhupane se har error ek
+    // jaisa lagta tha aur asal dikkat pakdi hi nahi jaati thi.
+    const exact = code || status ? ` [exact: ${code || 'code nahi'}${status ? `, HTTP ${status}` : ''}]` : ''
+    const withExact = (message: string) => `${message}${exact}`
+    if (code === 'VOICE_BUSY') return withExact('Awaaz wali seva abhi busy hai. Kuch second ruk ke dobara bolo.')
+    if (code.includes('RATE_LIMITED') || code === 'rate_limited') return withExact('Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.')
+    if (code.includes('STT_FAILED') || code.includes('TRANSCRIPTION_FAILED')) return withExact('Awaaz saaf samajh nahi aayi. Mic paas karke saaf bolo — ya type karke bhej do.')
+    if (code.includes('TTS_FAILED') || code.includes('VOICE_FAILED') || code.includes('PLAYBACK')) return withExact('Jawab ki awaaz nahi ban payi. Jawab screen par likha hai.')
+    if (code === 'INVALID_AUDIO' || code === 'INVALID_LOCAL_AUDIO') return withExact('Recording saaf nahi bani. Mic check karke dobara bolo.')
     const name = (error as { name?: string } | null)?.name || ''
-    if (name === 'NotAllowedError' || name === 'SecurityError') return 'Mic ki izaazat nahi mili. Browser ke address bar me mic/lock icon dabakar is site ko mic Allow karo, phir “Baat shuru karo” dabao.'
-    if (name === 'NotFoundError' || name === 'OverconstrainedError') return 'Mic nahi mila. Headset/mic jodo ya Windows sound setting me sahi mic chuno, phir dobara try karo.'
-    if (name === 'NotReadableError' || name === 'AbortError') return 'Mic kisi aur app me busy hai ya khul nahi raha. Doosri call/recording band karke dobara try karo.'
-    return error instanceof Error ? error.message : 'Awaaz wali seva abhi nahi mil rahi. Backend dobara chalu karke try karo.'
+    if (name === 'NotAllowedError' || name === 'SecurityError') return withExact('Mic ki izaazat nahi mili. Browser ke address bar me mic/lock icon dabakar is site ko mic Allow karo, phir “Baat shuru karo” dabao.')
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') return withExact('Mic nahi mila. Headset/mic jodo ya Windows sound setting me sahi mic chuno, phir dobara try karo.')
+    if (name === 'NotReadableError' || name === 'AbortError') return withExact('Mic kisi aur app me busy hai ya khul nahi raha. Doosri call/recording band karke dobara try karo.')
+    return withExact(error instanceof Error ? error.message : 'Awaaz wali seva abhi nahi mil rahi. Backend dobara chalu karke try karo.')
   }
   return {
     dispose: () => {
@@ -844,6 +875,9 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         if (cancelled) { cleanup(); return }
         callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
         const micTrack = micStream.getAudioTracks?.()[0]
+        callbacks.debug?.({ micName: (micTrack?.label || 'Mic (naam nahi mila)').slice(0, 120),
+          micState: micTrack ? `${micTrack.readyState}${micTrack.muted ? ', mute hai' : ''}${micTrack.enabled ? '' : ', band hai'}` : 'track nahi mila',
+          stage: 'Mic khula — recording shuru' })
         if (micTrack) {
           micTrack.onended = () => {
             if (cancelled) return
@@ -874,6 +908,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           ? new Recorder(micStream, { mimeType: picked, audioBitsPerSecond: 64000 })
           : new Recorder(micStream)
         const mimeType = (recorder.mimeType || picked || '').split(';')[0].trim().toLowerCase()
+        callbacks.debug?.({ format: mimeType || 'browser default', stage: 'Recording chal rahi hai' })
         const convertible = !['audio/webm', 'audio/ogg', 'audio/wav'].includes(mimeType)
         // Seema paar ho to recording wahin band karke utni baat bhej
         // do — pehle poori boli baat phenk kar error milta tha.
@@ -883,6 +918,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         recorder.ondataavailable = ({ data }) => {
           if (cancelled || !data.size) return
           bytes += data.size; chunks.push(data)
+          callbacks.debug?.({ recordingBytes: bytes,
+            recordingSeconds: totalAt ? Math.round((Date.now() - totalAt) / 100) / 10 : 0,
+            peakPercent: Math.min(100, Math.round(peakRms / 0.05 * 100)),
+            speechDetected: Boolean(speechAt) })
           if (bytes > byteCap) stop()
         }
         recorder.onerror = () => {
@@ -906,6 +945,12 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           // khamoshi ka saboot nahi — clip STT ko jayega, faisla wahi
           // karega. Asli khamoshi me mic ka noise floor 0 se upar hota hai.
           const analyserDead = peakRms === 0 && micContext?.state !== 'running'
+          callbacks.debug?.({ recordingBytes: bytes,
+            recordingSeconds: totalAt ? Math.round((Date.now() - totalAt) / 100) / 10 : 0,
+            format: mimeType || 'browser default',
+            peakPercent: Math.min(100, Math.round(peakRms / 0.05 * 100)),
+            speechDetected: hadSpeech,
+            stage: analyserDead ? 'Awaaz naapne wala hissa soya tha — recording phir bhi server ko jayegi' : 'Recording band — server ko bhejne ki taiyaari' })
           if (!bytes || (!hadSpeech && !finishRequested && !analyserDead && bytes <= byteCap
             && (noSpeechSttEmpty || peakRms <= Math.max(0.0012, vad.floor * 2.5)))) {
             if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return
@@ -926,16 +971,25 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
             // transcribe try karo, backend taiyaar na ho to wahi
             // saaf wajah dega.
             await withTimeout(statusPromise.catch(() => null), 2000, 'status der').catch(() => null)
-            return api.transcribeLocalAudio(clip)
+            callbacks.debug?.({ stage: 'Recording server ko bheji', recordingBytes: clip.size,
+              format: clip.type || mimeType, serverReply: 'intezaar…' })
+            const sentAt = Date.now()
+            const result = await api.transcribeLocalAudio(clip)
+            callbacks.debug?.({ serverMs: Date.now() - sentAt,
+              serverReply: result.text.trim() ? 'transcript aaya' : 'khaali transcript aaya',
+              transcript: result.text.slice(0, 300), confidence: result.confidence ?? null })
+            return result
           })().then((result) => {
             if (cancelled) return
             if (result.text.trim()) { noSpeechSttEmpty = false; callbacks.final(result.text, result.confidence ?? undefined) }
             else { if (!hadSpeech) noSpeechSttEmpty = true; callbacks.end() }
           }).catch((reason) => {
             if (cancelled) return
+            const exact = failure(reason)
+            callbacks.debug?.({ stage: 'Server se error', serverReply: 'error', error: exact })
             callbacks.error(convertible && reason instanceof Error && /decode|encoding/i.test(reason.message)
               ? 'Is browser ki recording samajh nahi aayi. Dobara bolo, ya type karke bhej do.'
-              : failure(reason))
+              : exact)
           })
         }
         totalAt = Date.now()
@@ -976,8 +1030,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         // uske peeche chhupni nahi chahiye.
         const status = await withTimeout(statusPromise.catch(() => null), 2000, 'status der').catch(() => null)
         if (cancelled) return
-        callbacks.error(status && (!status.enabled || !status.transcription_ready)
-          ? transcriptionNotReadyMessage(status) : failure(reason))
+        const exact = status && (!status.enabled || !status.transcription_ready)
+          ? transcriptionNotReadyMessage(status) : failure(reason)
+        callbacks.debug?.({ stage: 'Mic/recording shuru nahi hua', micState: 'khula nahi', error: exact })
+        callbacks.error(exact)
       })
       const cancel = (() => {
         cancelled = true

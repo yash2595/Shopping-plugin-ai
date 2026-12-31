@@ -508,6 +508,22 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
               : `Sun rahi hoon — bolo, bolna shuru karne ke liye ${Math.max(0, 20 - (voiceSession.listeningSeconds || 0))} second intezaar karungi.`}</p>
           <p>{(voiceSession.inputLevel || 0) > 0.05 ? 'Awaaz mil rahi hai.' : 'Bolo — awaaz aane par meter hilega.'} Baat ho jaye to “Bol liya — ab bhejo” dabao.</p>
         </div>}
+        {voiceSession.debug && <div aria-label="Voice debug asal haalat" className="mt-2 rounded-xl border border-fuchsia-900 bg-fuchsia-950/30 p-3 text-[11px] text-neutral-200 select-text">
+          <p className="font-semibold text-fuchsia-200">Voice debug — asal haalat {voiceSession.debug.at ? `(${voiceSession.debug.at})` : ''}</p>
+          <p>Stage: {voiceSession.debug.stage || '—'}</p>
+          <p>Mic ka naam: {voiceSession.debug.micName || voiceSession.microphone || 'abhi khula nahi'} · haalat: {voiceSession.debug.micState || '—'}</p>
+          <p>Awaaz meter level: {voiceSession.debug.levelPercent ?? Math.round((voiceSession.inputLevel || 0) * 100)}% · sabse uncha (peak): {voiceSession.debug.peakPercent ?? 0}% · bolna pakda: {voiceSession.debug.speechDetected ? 'haan' : 'nahi'}</p>
+          <meter className="mt-1 h-2 w-full" aria-label="Debug mic level" min={0} max={100} value={voiceSession.debug.levelPercent ?? Math.round((voiceSession.inputLevel || 0) * 100)} />
+          <p>Recording size: {voiceSession.debug.recordingBytes ? `${Math.round(voiceSession.debug.recordingBytes / 102.4) / 10} KB (${voiceSession.debug.recordingBytes} bytes)` : '0 KB'} · samay: {voiceSession.debug.recordingSeconds ?? 0} second · format: {voiceSession.debug.format || '—'}</p>
+          <p>Server jawab: {voiceSession.debug.serverReply || '—'}{voiceSession.debug.serverMs !== undefined ? ` · ${Math.round(voiceSession.debug.serverMs / 100) / 10} second me` : ''}</p>
+          {voiceSession.debug.transcript ? <p>Server ne suna: “{voiceSession.debug.transcript}”{voiceSession.debug.confidence !== null && voiceSession.debug.confidence !== undefined ? ` · bharosa ${Math.round(voiceSession.debug.confidence * 100)}%` : ''}</p> : null}
+          {voiceSession.debug.error ? <p role="alert" className="text-amber-200">Error exact wajah: {voiceSession.debug.error}</p> : <p>Error: koi nahi</p>}
+          <button type="button" className="mt-1 underline text-cyan-200" onClick={() => {
+            const d = voiceSession.debug
+            const text = d ? `Vaani voice debug ${d.at || ''}\nStage: ${d.stage || '-'}\nMic: ${d.micName || '-'} (${d.micState || '-'})\nMeter: ${d.levelPercent ?? 0}% peak ${d.peakPercent ?? 0}% bolna pakda: ${d.speechDetected ? 'haan' : 'nahi'}\nRecording: ${d.recordingBytes || 0} bytes, ${d.recordingSeconds || 0}s, ${d.format || '-'}\nServer: ${d.serverReply || '-'} ${d.serverMs !== undefined ? `${d.serverMs}ms` : ''}\nSuna: ${d.transcript || '-'}\nError: ${d.error || 'koi nahi'}` : ''
+            void navigator.clipboard?.writeText(text).then(() => setVoiceStatus('Debug copy ho gaya — yahi bhej do, exact wajah isme hai.'), () => setVoiceStatus('Debug copy nahi hua — upar wala debug screenshot bhej do.'))
+          }}>Debug copy karo</button>
+        </div>}
         <details open className="mt-3 max-h-28 overflow-y-auto text-xs text-neutral-300"><summary className="cursor-pointer">Jo bola, jo suna</summary>
           <p className="mt-2 whitespace-pre-wrap">Maine ye suna: {heard || 'Abhi sunna shuru nahi hua.'}</p>
           <p className="mt-2 whitespace-pre-wrap">Vaani: {voiceSession.reply || [...conversation].reverse().find((turn) => turn.role === 'assistant')?.text || greetingLine}</p>

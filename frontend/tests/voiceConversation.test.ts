@@ -545,3 +545,28 @@ test('wake word wani roop bhi pakadta hai, panel ke voice raaste jude hain', () 
   assert.match(panel, /recognitionStartedAt/)
   assert.match(panel, /resultIndex/)
 })
+
+test('voice debug screen par exact haalat: mic, level, size, server, error', async () => {
+  const h = harness()
+  try {
+    h.loop.start(); await settle()
+    h.input().microphone?.('Headset Mic (USB)')
+    h.input().inputLevel?.(0.42)
+    h.input().debug?.({ recordingBytes: 51200, recordingSeconds: 6.4, format: 'audio/webm', speechDetected: true, peakPercent: 42 })
+    h.input().processing?.()
+    h.input().debug?.({ serverReply: 'transcript aaya', serverMs: 4200 })
+    h.input().final('do hazaar ke joote', 0.9)
+    const d = h.loop.snapshot().debug
+    assert.equal(d?.micName, 'Headset Mic (USB)')
+    assert.equal(d?.levelPercent, 42)
+    assert.equal(d?.recordingBytes, 51200)
+    assert.equal(d?.format, 'audio/webm')
+    assert.equal(d?.serverReply, 'transcript aaya')
+    assert.equal(d?.transcript, 'do hazaar ke joote')
+    assert.equal(d?.error, '')
+    const panel = src('src/components/saarthi/SaarthiPanel.tsx')
+    assert.match(panel, /Voice debug — asal haalat/)
+    assert.match(panel, /Debug copy karo/)
+    assert.match(panel, /Error exact wajah/)
+  } finally { h.loop.stop(false) }
+})
