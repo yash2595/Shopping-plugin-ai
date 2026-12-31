@@ -319,7 +319,13 @@ export class ShoppingApiClient {
       } catch (error) {
         lastError = error
         const status = error instanceof ApiError ? error.statusCode : 0
-        const waking = (error instanceof NetworkError || status === 502 || status === 503 || status === 504)
+        // Sirf bina-code wala proxy 502/503/504 matlab server jag raha
+        // hai. Hamare backend ke code wale 503 (GEMINI_STT_FAILED
+        // jaise) asal jawab hain — wahi clip 6 baar bhejkar quota
+        // aur samay barbaad nahi karna.
+        const labelled = error instanceof ApiError && Boolean(error.code)
+        const waking = (error instanceof NetworkError
+          || (!labelled && (status === 502 || status === 503 || status === 504)))
           && !/localhost|127\.0\.0\.1/.test(this.baseUrl)
         if (!waking || attempt === this.wakeRetryDelaysMs.length) throw error
         await new Promise((resolve) => setTimeout(resolve, this.wakeRetryDelaysMs[attempt]))

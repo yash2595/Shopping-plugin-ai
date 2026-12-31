@@ -591,3 +591,184 @@ def test_health_voice_block_providers_and_no_secret(client, monkeypatch):
     assert "test-gemini-key-not-real" not in response.text
     assert "test-elevenlabs-key-not-real" not in response.text
     assert "api_key" not in response.text.lower()
+
+
+# --- Voice jad fix: khamoshi, quota refund, cache, saaf code -------------
+
+
+def test_gemini_no_speech_is_empty_transcript_not_503(client, auth_headers):
+    """Khamoshi par 503 milta tha aur frontend wahi clip 6 baar
+    dobara bhejta tha. Ab local/Inworld jaisa khaali transcript."""
+    from shopping_ai.providers.base import ProviderError
+
+    class Silent:
+        async def transcribe(self, clip, *, language):
+            raise ProviderError("GEMINI_STT_EMPTY")
+
+        async def synthesize(self, text, *, language):
+            return SimpleNamespace(format="wav", data=wav_bytes())
+
+    use_engine(client, gemini_engine(provider=Silent()))
+    result = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert result.status_code == 200, result.text
+    assert result.json() == {
+        "text": "",
+        "confidence": None,
+        "duration_seconds": None,
+        "processing": "gemini",
+    }
+
+
+def test_failed_speech_call_refunds_daily_quota(client, auth_headers, monkeypatch):
+    from app.config import get_settings
+
+    fake = FakeGemini(fail=True)
+    use_engine(client, gemini_engine(provider=fake))
+    monkeypatch.setattr(get_settings(), "MAX_SPEECH_CALLS_PER_USER_PER_DAY", 1)
+
+    failed = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert failed.status_code == 503
+    # Nakami ne seema nahi khayi: wahi ek quota ab bhi uplabdh hai.
+    fake.fail = False
+    ok = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert ok.status_code == 200, ok.text
+    limited = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert limited.status_code == 429
+    assert limited.json()["error"]["code"] == "SPEECH_RATE_LIMITED"
+    assert limited.headers.get("Retry-After")
+
+
+def test_invalid_audio_and_cache_hit_do_not_burn_quota(
+    client, auth_headers, monkeypatch
+):
+    from app.config import get_settings
+
+    fake = FakeGemini()
+    use_engine(client, gemini_engine(provider=fake))
+    monkeypatch.setattr(get_settings(), "MAX_SPEECH_CALLS_PER_USER_PER_DAY", 1)
+
+    bad = audio_payload(b"not an audio container at all........", "audio/wav")
+    rejected = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=bad
+    )
+    assert rejected.status_code == 422
+    assert fake.calls == []
+
+    text = "Namaste, ye cache quota jaanch wali anokhi line hai"
+    first = client.post(
+        "/v1/ai/voice/synthesize", headers=auth_headers, json={"text": text}
+    )
+    assert first.status_code == 200, first.text
+    # Wahi awaaz cache se: provider call nahi, quota bhi nahi.
+    again = client.post(
+        "/v1/ai/voice/synthesize", headers=auth_headers, json={"text": text}
+    )
+    assert again.status_code == 200, again.text
+    assert again.json()["audio_base64"] == first.json()["audio_base64"]
+    assert [call[0] for call in fake.calls] == ["synthesize"]
+    other = client.post(
+        "/v1/ai/voice/synthesize",
+        headers=auth_headers,
+        json={"text": "Ye doosri anokhi line hai quota jaanch ke liye"},
+    )
+    assert other.status_code == 429
+
+
+def test_gemini_auth_error_is_not_configured_not_audio_failure(
+    client, auth_headers
+):
+    from shopping_ai.providers.base import ProviderError
+
+    class BadKey:
+        async def transcribe(self, clip, *, language):
+            raise ProviderError("GEMINI_SPEECH_AUTH_ERROR")
+
+        async def synthesize(self, text, *, language):
+            raise ProviderError("GEMINI_SPEECH_AUTH_ERROR")
+
+    use_engine(client, gemini_engine(provider=BadKey()))
+    stt = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert stt.status_code == 503
+    assert stt.json()["error"]["code"] == "GEMINI_STT_NOT_CONFIGURED"
+    tts = client.post(
+        "/v1/ai/voice/synthesize",
+        headers=auth_headers,
+        json={"text": "Namaste, ye auth jaanch wali anokhi line hai"},
+    )
+    assert tts.status_code == 503
+    assert tts.json()["error"]["code"] == "GEMINI_TTS_NOT_CONFIGURED"
+
+
+def test_bad_gemini_model_name_is_not_ready_not_422(client, auth_headers):
+    """Galat model naam par status ready bolta tha aur har call
+    INVALID_AUDIO 422 par girti thi."""
+    from app.services.local_voice import LocalVoice
+
+    use_engine(
+        client,
+        LocalVoice(
+            True,
+            "",
+            output_provider="gemini",
+            stt_provider="gemini",
+            gemini_api_key="test-gemini-key-not-real",
+            gemini_stt_model="bad/model",
+        ),
+    )
+    body = client.get("/v1/ai/voice/status", headers=auth_headers).json()
+    assert body["transcription_ready"] is False
+    assert body["playback_ready"] is False
+    stt = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert stt.status_code == 503
+    assert stt.json()["error"]["code"] == "GEMINI_STT_NOT_CONFIGURED"
+
+
+def test_inworld_rate_limit_is_labelled_429(client, auth_headers):
+    def handler(request):
+        return httpx.Response(429, json={"error": "slow down"})
+
+    use_engine(client, inworld_engine(httpx.MockTransport(handler)))
+    result = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert result.status_code == 429
+    assert result.json()["error"]["code"] == "INWORLD_RATE_LIMITED"
+    assert result.headers.get("Retry-After") == "60"
+
+
+def test_too_long_transcript_is_422_not_retryable_503(client, auth_headers):
+    class LongTalker:
+        async def transcribe(self, clip, *, language):
+            return SimpleNamespace(text="shabd " * 400, confidence=None)
+
+        async def synthesize(self, text, *, language):
+            return SimpleNamespace(format="wav", data=wav_bytes())
+
+    use_engine(client, gemini_engine(provider=LongTalker()))
+    result = client.post(
+        "/v1/ai/voice/transcribe", headers=auth_headers, json=audio_payload()
+    )
+    assert result.status_code == 422
+    assert result.json()["error"]["code"] == "TRANSCRIPT_TOO_LONG"
+
+
+def test_spoken_text_strips_markdown_keeps_words_and_numbers():
+    from app.services.local_voice import LocalVoice
+
+    spoken = LocalVoice._spoken_text(
+        "## Jawab\n**Keemat** ₹1,499 hai, [Flipkart](https://example.test/x) par.\n"
+        "- Size `42` milega"
+    )
+    assert spoken == "Jawab Keemat ₹1,499 hai, Flipkart par. Size 42 milega"

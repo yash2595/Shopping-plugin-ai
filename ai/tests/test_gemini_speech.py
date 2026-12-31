@@ -153,6 +153,7 @@ def test_stt_mime_map(format, mime):
         text_payload(""),
         text_payload("   "),
         text_payload("__NO_SPEECH__"),
+        text_payload("__NO_SPEECH__."),
         {"candidates": [{"content": {"parts": []}, "finishReason": "STOP"}]},
     ],
 )

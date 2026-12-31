@@ -185,6 +185,10 @@ class Settings(BaseSettings):
     # 0 karke band kar sakte ho. 429 aaye to imaandaar labelled
     # error (GEMINI_STT/TTS_RATE_LIMITED), nakli success kabhi nahi.
     GEMINI_SPEECH_MIN_INTERVAL_SECONDS: float = Field(default=4.0, ge=0, le=60)
+    # Ek STT/TTS call ki hadd. Pehle code me 90s bandha tha aur config
+    # se badal hi nahi sakta tha: atki call capacity slot pakde rehti
+    # thi. Aam call 2-6s ki hai, 30s me saaf timeout milega.
+    GEMINI_SPEECH_TIMEOUT_SECONDS: float = Field(default=30.0, ge=5, le=120)
     AI_TIMEOUT_SECONDS: float = Field(default=5.0, gt=0, le=120)
     AI_MAX_CONCURRENT_CALLS: int = Field(default=8, ge=1, le=64)
     AI_RUNTIME_ENABLED: bool = False
@@ -259,7 +263,13 @@ class Settings(BaseSettings):
         default="eleven_multilingual_v2", min_length=1, max_length=100
     )
     CORS_ALLOWED_ORIGINS: tuple[str, ...] = ()
-    MAX_SPEECH_CALLS_PER_USER_PER_DAY: int = Field(default=100, ge=1, le=10000)
+    # Ek voice turn me STT 1 + TTS ke 1-3 tukde ginte hain, isliye
+    # purani 100 ki seema ~33-50 turn me hi din bhar ke liye awaaz
+    # band kar deti thi. 500 par normal lambi baat-cheet chalti hai;
+    # kul kharch GLOBAL_SPEECH_REQUESTS_PER_DAY se bandha rehta hai.
+    # Nakam call quota wapas kar deti hai (router refund), isliye ye
+    # seema sirf asal safal speech par lagti hai.
+    MAX_SPEECH_CALLS_PER_USER_PER_DAY: int = Field(default=500, ge=1, le=10000)
     MAX_SNAPSHOTS_PER_USER_PER_DAY: int = Field(default=200, ge=1, le=100000)
     # Per-IP HTTP rate limits (in-process; edge limits still recommended).
     REGISTER_RATE_LIMIT_PER_HOUR: int = Field(default=20, ge=1, le=100000)

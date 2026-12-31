@@ -61,6 +61,28 @@ class UsageRepository:
         )
         return db.scalar(stmt) or 1
 
+    def refund(
+        self,
+        db: Session,
+        user_id: uuid.UUID,
+        day: datetime.date,
+        key: str,
+    ) -> None:
+        """Nakam call ki ginati wapas karo (0 se neeche kabhi nahi).
+
+        Voice me quota pehle gina jata hai taaki seema paar na ho,
+        par provider fail/busy/rate-limit par user ki roz ki seema
+        khana galat hai — khaaskar jab frontend server jagane ke
+        liye wahi call dobara bhejta hai.
+        """
+        db.execute(
+            text(
+                "UPDATE usage_counters SET count = GREATEST(count - 1, 0) "
+                "WHERE user_id = :user_id AND day = :day AND key = :key"
+            ),
+            {"user_id": user_id, "day": day, "key": key},
+        )
+
     def get_count(
         self,
         db: Session,

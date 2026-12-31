@@ -35,9 +35,11 @@ from app.repositories.usage_repo import UsageRepository
 from app.schemas.runtime import PublicReply
 
 
-def reject(code, status=409):
+def reject(code, status=409, headers=None):
     raise HTTPException(
-        status_code=status, detail={"code": code, "message": code.replace("_", " ").capitalize()}
+        status_code=status,
+        detail={"code": code, "message": code.replace("_", " ").capitalize()},
+        headers=headers,
     )
 
 
@@ -707,13 +709,23 @@ class RuntimeService:
         if self.runtime.voice is None or not row.public_reply:
             reject("VOICE_UNAVAILABLE", 503)
         text = PublicReply.model_validate(row.public_reply).speech_text
+        day = utcnow().date()
         count = UsageRepository().increment_and_get_count(
-            db, owner, utcnow().date(), "speech_daily"
+            db, owner, day, "speech_daily"
         )
         if count > self.settings.MAX_SPEECH_CALLS_PER_USER_PER_DAY:
             db.rollback()
             reject("SPEECH_RATE_LIMITED", 429)
         db.commit()
+
+        def refund():
+            # Nakam/purani awaaz user ki roz ki seema na khaye.
+            try:
+                UsageRepository().refund(db, owner, day, "speech_daily")
+                db.commit()
+            except Exception:
+                db.rollback()
+
         try:
             async with asyncio.timeout(self.settings.AI_RUNTIME_TIMEOUT_SECONDS):
                 async with self.speech_capacity:
@@ -722,8 +734,10 @@ class RuntimeService:
                     )
                     clip = AudioClip(format=clip.format, data=clip.data)
         except Exception:
+            refund()
             reject("SPEECH_UNAVAILABLE", 503)
         _, _, current = self.owned(db, owner, conversation_id)
         if current.version != version:
+            refund()
             reject("SPEECH_SUPERSEDED")
         return clip

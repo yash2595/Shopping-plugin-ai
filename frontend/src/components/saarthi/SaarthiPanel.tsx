@@ -135,6 +135,11 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
       turn: async (text) => { if (!voiceHandlers.current.onVoiceTurn) throw new Error('Baat-cheet abhi uplabdh nahi hai.'); return voiceHandlers.current.onVoiceTurn(text) },
       interrupt: () => (voiceHandlers.current.onInterruptShopping || voiceHandlers.current.onStopShopping)?.(),
       changed: (state) => {
+        if (state.phase === 'listening' && document.hidden && voice.current?.snapshot().enabled) {
+          voice.current.stop(false)
+          setVoiceStatus('Tab saamne nahi raha, isliye mic band kar diya. Wapas aakar “Baat shuru karo” dabao.')
+          return
+        }
         const active = state.phase === 'listening'
         if (listening.current !== active) { listening.current = active; voiceHandlers.current.onVoiceListening?.(active) }
         if (!mounted.current) return
@@ -142,7 +147,20 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
         if (state.transcript) setHeard(state.transcript)
       },
     })
-    const hidden = () => { if (document.hidden && voice.current?.snapshot().enabled) voice.current.stop() }
+    const hidden = () => {
+      if (!document.hidden) return
+      const snapshot = voice.current?.snapshot()
+      if (!snapshot?.enabled) return
+      // Mic khula ho to peeche sunna band (privacy), confirm card
+      // bina dekhe auto-send na ho. Soch/bol rahi ho to session
+      // chalta rahe — jawab screen par milega, aur mic dobara
+      // khulne wala pal neeche changed me pakda jaata hai. Pehle
+      // har tab-badal par poori baat aur chal raha kaam mar jaata tha.
+      if (snapshot.phase === 'listening' || snapshot.phase === 'confirming') {
+        voice.current?.stop(false)
+        setVoiceStatus('Tab saamne nahi raha, isliye mic band kar diya. Wapas aakar “Baat shuru karo” dabao.')
+      }
+    }
     const contextChanged = () => {
       voice.current?.stop(false)
       speakerProbe.current?.cancel(); speakerProbe.current?.dispose(); speakerProbe.current = null
@@ -187,13 +205,21 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
     let stopped = false
     let restartTimer: ReturnType<typeof setTimeout> | null = null
     const restartTimes: number[] = []
+    let recognitionStartedAt = 0
     const recognition = new Engine() as InstanceType<NonNullable<typeof host.SpeechRecognition>>
     recognition.lang = 'hi-IN'
     recognition.continuous = true
     recognition.interimResults = false
     recognition.onresult = (event) => {
-      const last = event.results[event.results.length - 1]?.[0]
-      if (!last) return
+      // Ek event me kai result aa sakte hain; sirf aakhri dekhne se
+      // beech wala "Vaani" chhoot jaata tha.
+      const from = (event as { resultIndex?: number }).resultIndex ?? Math.max(0, event.results.length - 1)
+      for (let i = from; i < event.results.length; i++) {
+        const last = event.results[i]?.[0]
+        if (last) handleWakeResult(last)
+      }
+    }
+    const handleWakeResult = (last: { transcript: string; confidence?: number }) => {
       const decision = detectWakeWord(last.transcript, {
         confidence: last.confidence ?? null, lastWakeAt: wakeLastAt.current,
       })
@@ -241,6 +267,11 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
     }
     recognition.onend = () => {
       if (stopped || !wakeHandlers.current.wakeWordOn || voice.current?.snapshot().enabled) return
+      // Chrome continuous sunna kuch der baad khud band karke
+      // dobara shuru karna padta hai — ye normal hai, loop nahi.
+      // Sirf tez-tez band hona ginati me aaye, warna wake word
+      // kuch minute me bina wajah band ho jaata tha.
+      if (Date.now() - recognitionStartedAt >= 10_000) restartTimes.length = 0
       const now = Date.now()
       while (restartTimes.length && now - restartTimes[0] > 60_000) restartTimes.shift()
       const decision = wakeRestartDecision(restartTimes.length)
@@ -255,6 +286,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
       restartTimer = setTimeout(() => {
         if (!stopped && wakeHandlers.current.wakeWordOn) {
           try {
+            recognitionStartedAt = Date.now()
             recognition.start()
             setWakeStatus('"Vaani" bolne par jagungi. Naam ke bina koi baat aage nahi jayegi.')
           } catch { setWakeStatus('Wake word sunna ruk gaya. Mic ki izaazat dekh lo, ya "Baat shuru karo" dabao.') }
@@ -272,6 +304,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
     }
     document.addEventListener('visibilitychange', onHidden)
     try {
+      recognitionStartedAt = Date.now()
       recognition.start()
       setWakeStatus('"Vaani" bolne par jagungi. Naam ke bina koi baat aage nahi jayegi.')
     } catch {
@@ -348,6 +381,10 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
   const setCorrectionText = (text: string) => setCorrection((current) => ({ ...current, text }))
 
   const startVoice = (fromWake = false) => {
+    if (busy || erasing) {
+      setVoiceStatus('Abhi ek kaam chal raha hai — wo khatm ho jaye to “Baat shuru karo” dabao.')
+      return
+    }
     // Sirf "Baat shuru karo" dabana hi izaazat hai. Wake word se
     // jagna izaazat nahi — wahan kuch apne aap on nahi hota.
     speakerProbe.current?.cancel(); speakerProbe.current?.dispose(); speakerProbe.current = null
@@ -362,7 +399,9 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
   useEffect(() => { startVoiceRef.current = startVoice })
 
   const testSpeaker = () => {
-    voice.current?.stop()
+    // Awaaz check sirf bolke-baat band kare, chal raha browser
+    // kaam nahi — wo "Sab roko" ka kaam hai.
+    voice.current?.stop(false)
     speakerProbe.current?.cancel(); speakerProbe.current?.dispose()
     const io = createLocalVoiceIO(apiClient)
     const finish = (message: string) => {
@@ -414,7 +453,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
       <section aria-label="Vaani se baat-cheet" className="shrink-0 border-b border-cyan-950 bg-gradient-to-br from-slate-950 to-cyan-950/40 px-4 py-3">
         <div className="flex items-center gap-3">
           <SaarthiAvatar presentation="conversation" isPanelOpen runState={voiceSession.phase === 'listening' ? 'listening' : voiceSession.phase === 'thinking' || voiceSession.phase === 'confirming' || voiceSession.phase === 'speaking' && !voiceSession.audible ? 'processing' : gatedAvatarState(runState, ledger, verifiedEvidence)}
-            speaking={!!voiceSession.audible || speakerAudible} onActivate={() => voiceSession.phase === 'confirming' ? setVoiceStatus('Pehle suni hui baat confirm karo ya “Dobara bolo” dabao.') : voiceSession.enabled ? voice.current?.interrupt() : startVoice()} />
+            speaking={!!voiceSession.audible || speakerAudible} onActivate={() => voiceSession.phase === 'confirming' ? setVoiceStatus('Pehle suni hui baat confirm karo ya “Dobara bolo” dabao.') : voiceSession.phase === 'listening' ? voice.current?.finishListening() : voiceSession.enabled ? voice.current?.interrupt() : startVoice()} />
           <div><h1 className="font-semibold text-white">Vaani, aapki dost jaisi saathi</h1>
             <p className="text-xs text-cyan-200 mt-1">{voiceSession.phase === 'listening' ? 'Sun rahi hoon…' : voiceSession.phase === 'confirming' ? 'Suni hui baat confirm karo…' : voiceSession.phase === 'speaking' ? voiceSession.audible ? 'Aapse baat kar rahi hoon…' : 'Jawab ki awaaz taiyaar kar rahi hoon…' : voiceSession.phase === 'thinking' || busy ? 'Aapki baat par kaam kar rahi hoon…' : 'Bolo, kya karna hai?'}</p>
           </div>

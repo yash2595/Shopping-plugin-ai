@@ -84,14 +84,28 @@ def voice_service():
 
 
 def admit_local_speech(db, owner):
+    """Quota gin kar din wapas do, taaki nakami par wahi din refund ho."""
     from app.repositories.runtime_repo import utcnow
 
     config = get_settings()
-    count = UsageRepository().increment_and_get_count(db, owner, utcnow().date(), "speech_daily")
+    day = utcnow().date()
+    count = UsageRepository().increment_and_get_count(db, owner, day, "speech_daily")
     if count > config.MAX_SPEECH_CALLS_PER_USER_PER_DAY:
         db.rollback()
-        reject("SPEECH_RATE_LIMITED", 429)
+        reject("SPEECH_RATE_LIMITED", 429, headers={"Retry-After": "3600"})
     db.commit()  # Audio inference never holds an authentication/quota transaction.
+    return day
+
+
+def refund_local_speech(db, owner, day):
+    # Provider fail/busy/rate-limit par ginati wapas: frontend server
+    # jagane ke liye 503 wali call dobara bhejta hai, aur har nakam
+    # koshish roz ki seema kha rahi thi.
+    try:
+        UsageRepository().refund(db, owner, day, "speech_daily")
+        db.commit()
+    except Exception:
+        db.rollback()
 
 
 @router.get("/voice/status", response_model=VoiceStatus)
@@ -114,22 +128,42 @@ async def voice_transcribe(data: VoiceAudio, current: User = Depends(get_current
             else "LOCAL_TRANSCRIPTION_UNAVAILABLE",
             503,
         )
-    admit_local_speech(db, current.id)  # Quota sab raaston par lagta hai.
+    # Galat recording quota ginne se pehle rukegi.
     try:
-        if provider == "gemini":
-            return await engine.run_async(lambda: engine.transcribe_gemini(data))
-        if provider == "inworld":
-            return await engine.run(engine.transcribe_inworld, data)
-        if provider == "elevenlabs":
-            return await engine.run(engine.transcribe_elevenlabs, data)
-        return await engine.run(engine.transcribe, data)
+        engine.validate_audio(data)
     except ValueError:
         reject("INVALID_LOCAL_AUDIO" if provider == "local" else "INVALID_AUDIO", 422)
+    day = admit_local_speech(db, current.id)  # Quota sab raaston par lagta hai.
+    try:
+        if provider == "gemini":
+            return await engine.run_async(
+                lambda: engine.transcribe_gemini(data), kind="stt"
+            )
+        if provider == "inworld":
+            return await engine.run(engine.transcribe_inworld, data, kind="stt")
+        if provider == "elevenlabs":
+            return await engine.run(engine.transcribe_elevenlabs, data, kind="stt")
+        return await engine.run(engine.transcribe, data, kind="stt")
+    except ValueError:
+        refund_local_speech(db, current.id, day)
+        reject("INVALID_LOCAL_AUDIO" if provider == "local" else "INVALID_AUDIO", 422)
     except Exception as exc:
-        if str(exc) == "VOICE_BUSY":
-            reject("VOICE_BUSY", 429)
-        if str(exc) == "GEMINI_STT_RATE_LIMITED":
-            reject("GEMINI_STT_RATE_LIMITED", 429)
+        refund_local_speech(db, current.id, day)
+        code = str(exc)
+        if code == "VOICE_BUSY":
+            reject("VOICE_BUSY", 429, headers={"Retry-After": "5"})
+        if code in {
+            "GEMINI_STT_RATE_LIMITED",
+            "INWORLD_RATE_LIMITED",
+            "ELEVENLABS_RATE_LIMITED",
+        }:
+            reject(code, 429, headers={"Retry-After": "60"})
+        if code == "GEMINI_STT_NOT_CONFIGURED":
+            reject(code, 503)
+        if code.endswith("_TRANSCRIPT_TOO_LONG"):
+            # Lambi baat seva ki nakami nahi hai; 503 par frontend
+            # wahi clip baar-baar dobara bhejta tha.
+            reject("TRANSCRIPT_TOO_LONG", 422)
         reject(
             "GEMINI_STT_FAILED" if provider == "gemini"
             else "INWORLD_STT_FAILED" if provider == "inworld"
@@ -151,22 +185,41 @@ async def voice_synthesize(data: VoiceText, current: User = Depends(get_current_
             else "LOCAL_PLAYBACK_UNAVAILABLE",
             503,
         )
-    admit_local_speech(db, current.id)  # Quota dono raaston par lagta hai.
+    if not data.text.strip():
+        reject("INVALID_SPEECH_TEXT", 422)
+    # Cache hit par provider call hoti hi nahi: quota aur capacity
+    # kataar dono se pehle wahi awaaz wapas do.
+    if status.output_provider == "gemini":
+        cached = engine.cached_gemini_speech(data)
+        if cached is not None:
+            return cached
+    day = admit_local_speech(db, current.id)  # Quota dono raaston par lagta hai.
     try:
         if status.output_provider == "gemini":
-            return await engine.run_async(lambda: engine.synthesize_gemini(data))
+            return await engine.run_async(
+                lambda: engine.synthesize_gemini(data), kind="tts"
+            )
         if status.output_provider == "elevenlabs":
-            return await engine.run(engine.synthesize_elevenlabs, data)
-        return await engine.run(engine.synthesize, data)
+            return await engine.run(engine.synthesize_elevenlabs, data, kind="tts")
+        return await engine.run(engine.synthesize, data, kind="tts")
     except ValueError:
+        refund_local_speech(db, current.id, day)
         if status.output_provider in {"gemini", "elevenlabs"}:
             reject("INVALID_SPEECH_TEXT", 422)
         reject("INWORLD_VOICE_FAILED_CHECK_KEY_OR_VOICE" if status.output_provider == "inworld" else "LOCAL_PLAYBACK_FAILED", 503)
     except Exception as exc:
-        if str(exc) == "VOICE_BUSY":
-            reject("VOICE_BUSY", 429)
-        if str(exc) == "GEMINI_TTS_RATE_LIMITED":
-            reject("GEMINI_TTS_RATE_LIMITED", 429)
+        refund_local_speech(db, current.id, day)
+        code = str(exc)
+        if code == "VOICE_BUSY":
+            reject("VOICE_BUSY", 429, headers={"Retry-After": "5"})
+        if code in {
+            "GEMINI_TTS_RATE_LIMITED",
+            "INWORLD_RATE_LIMITED",
+            "ELEVENLABS_RATE_LIMITED",
+        }:
+            reject(code, 429, headers={"Retry-After": "60"})
+        if code == "GEMINI_TTS_NOT_CONFIGURED":
+            reject(code, 503)
         reject(
             "GEMINI_TTS_FAILED" if status.output_provider == "gemini"
             else "ELEVENLABS_TTS_FAILED" if status.output_provider == "elevenlabs"
@@ -283,6 +336,10 @@ async def shopping_analysis(
 def capabilities(current: User = Depends(get_current_user)) -> dict:
     """Advertise configuration, not live upstream health or internal grants."""
     config = get_settings()
+    # Awaaz ki asal haalat voice engine se: pehle ye sirf purane
+    # AI_STT/TTS_ENDPOINT par bandha tha, isliye Gemini voice chalte
+    # hue bhi dono false bolte the.
+    voice = engine_from_settings(config).status()
     return {
         "provider": config.AI_RUNTIME_PROVIDER,
         "analysis_only": config.AI_ANALYSIS_ONLY,
@@ -292,8 +349,10 @@ def capabilities(current: User = Depends(get_current_user)) -> dict:
         "authentication": config.AUTH_MODE,
         "mutations_enabled": config.AI_MUTATIONS_ENABLED and not config.AI_ANALYSIS_ONLY,
         "browser_origins": list(config.AI_BROWSER_ORIGINS),
-        "speech_to_text_configured": bool(config.AI_STT_ENDPOINT and config.AI_STT_MODEL),
-        "text_to_speech_configured": bool(config.AI_TTS_ENDPOINT and config.AI_TTS_MODEL),
+        "speech_to_text_configured": voice.transcription_ready
+        or bool(config.AI_STT_ENDPOINT and config.AI_STT_MODEL),
+        "text_to_speech_configured": voice.playback_ready
+        or bool(config.AI_TTS_ENDPOINT and config.AI_TTS_MODEL),
         "limits": {
             "json_bytes": 262_144,
             "audio_bytes": 5_000_000,

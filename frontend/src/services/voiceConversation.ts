@@ -19,7 +19,7 @@ export const VOICE_CAPTURE_LIMITS = {
 export interface VoiceStatusInfo {
   enabled: boolean; transcription_ready: boolean; playback_ready: boolean
   processing?: string; output_provider?: string; voice_name?: string
-  stt_provider?: string
+  stt_provider?: string; playback_rate_limited?: boolean
   gemini?: boolean | string | { configured?: boolean; ready?: boolean; enabled?: boolean }
 }
 
@@ -102,9 +102,11 @@ export function describeVoiceStatus(status: VoiceStatusInfo | null): string[] {
     ? `Sunne wala (STT): ${providerLabel(status.stt_provider)} — taiyaar hai.${samjhega[stt] ? ` ${samjhega[stt]}` : ''}`
     : transcriptionNotReadyMessage(status))
   const voiceName = (status.voice_name || '').trim().slice(0, 40)
-  lines.push(status.playback_ready
-    ? `Bolne wali awaaz (TTS): ${providerLabel(status.output_provider)}${voiceName ? `, awaaz ka naam ${voiceName}` : ''} — taiyaar hai.${bolega[tts] ? ` ${bolega[tts]}` : ''}`
-    : playbackNotReadyMessage(status))
+  lines.push(status.playback_rate_limited
+    ? 'Bolne wali server awaaz abhi limit par hai — jawab browser ki local awaaz me bolega.'
+    : status.playback_ready
+      ? `Bolne wali awaaz (TTS): ${providerLabel(status.output_provider)}${voiceName ? `, awaaz ka naam ${voiceName}` : ''} — taiyaar hai.${bolega[tts] ? ` ${bolega[tts]}` : ''}`
+      : playbackNotReadyMessage(status))
   const gemini = geminiSet(status)
   const providerGemini = (status.stt_provider || '').trim().toLowerCase() === 'gemini'
     || (status.output_provider || '').trim().toLowerCase() === 'gemini'
@@ -131,6 +133,13 @@ interface VoiceHandlers { allowed: () => boolean; turn: (text: string) => Promis
 const stopRequest = /^(?:stop|cancel|ruko|ruk jao|bas|band karo|रुको|रुक जाओ|बस|बस करो|बंद करो)[.!।]*$/i
 const shortReadOnlyCommand = /^(?:(?:open|visit|go to) (?:amazon|flipkart|google)|(?:amazon|flipkart|google|अमेज़न|अमेजन|फ्लिपकार्ट|गूगल) (?:kholo|khol do|खोलो|खोल दो)|(?:go )?(?:back|forward)|scroll (?:up|down))[.!?।]*$/i
 
+/** Lamba jawab bolne me samay bhi zyada lagega: 2000 akshar ki
+ * awaaz 90 second se zyada chalti hai, isliye seema lambai se banti
+ * hai — warna lamba jawab beech me kat jaata tha. */
+export function speechTimeoutMs(text: string): number {
+  return Math.min(300_000, Math.max(90_000, Array.from(text).length * 110 + 30_000))
+}
+
 /** One opt-in, half-duplex conversation. Epochs fence late audio and task replies. */
 export class VoiceConversation {
   private epoch = 0
@@ -142,6 +151,7 @@ export class VoiceConversation {
   private clarificationTurns = 0
   private failedTurns = 0
   private listenErrorTurns = 0
+  private limitTurns = 0
   private lastLevelAt = 0
   private lastReply = ''
   private spokenHistory: string[] = []
@@ -160,7 +170,7 @@ export class VoiceConversation {
   start(greeting?: string) {
     this.stop(false)
     if (!this.handlers.allowed()) { this.publish({ phase: 'error', message: 'Bolke baat shuru karne se pehle bolne ki izaazat do.' }); return }
-    this.emptyTurns = 0; this.listenErrorTurns = 0
+    this.emptyTurns = 0; this.listenErrorTurns = 0; this.limitTurns = 0
     this.unclearTurns = 0; this.clarificationKey = ''; this.clarificationTurns = 0; this.failedTurns = 0
     this.lastReply = ''
     this.spokenHistory = []
@@ -244,7 +254,7 @@ export class VoiceConversation {
   private listen(epoch: number, message = 'Sun rahi hoon… aaram se bolo. 90 second tak bol sakte ho; 4 second chup rahoge to baat bhej dungi, ya “Bol liya — ab bhejo” dabao.') {
     if (!this.valid(epoch)) { this.stop(); return }
     this.cancel()
-    this.publish({ phase: 'listening', audible: false, transcript: '', pendingTranscript: '', listeningSeconds: 0, speechStarted: false, message })
+    this.publish({ phase: 'listening', audible: false, transcript: '', pendingTranscript: '', listeningSeconds: 0, speechStarted: false, inputLevel: 0, message })
     let settled = false
     const ended = () => {
       if (settled || !this.valid(epoch)) return
@@ -257,7 +267,9 @@ export class VoiceConversation {
         inputLevel: (level) => {
           if (settled || !this.valid(epoch)) return
           const now = Date.now()
-          if (now - this.lastLevelAt < 120 && Math.abs(level - (this.state.inputLevel || 0)) < 0.05) return
+          // Meter ke liye poora panel 30fps par dobara banana mehnga hai;
+          // 100ms par ek update aankh ke liye kaafi hai.
+          if (now - this.lastLevelAt < 100) return
           this.lastLevelAt = now; this.publish({ inputLevel: level })
         },
         listeningProgress: (seconds, speechStarted) => {
@@ -285,7 +297,7 @@ export class VoiceConversation {
             // confirm card par bhejo, auto-bhejna band (hold).
             this.awaitConfirm(text, epoch); this.holdTranscript(); return
           }
-          this.emptyTurns = 0; this.listenErrorTurns = 0
+          this.emptyTurns = 0; this.listenErrorTurns = 0; this.limitTurns = 0
           this.awaitConfirm(text, epoch)
         },
         quiet: () => {
@@ -297,17 +309,24 @@ export class VoiceConversation {
         error: (message) => {
           if (settled || !this.valid(epoch)) return
           settled = true; this.cancel()
-          // Pakke error (izaazat, mic nahi, seva band/taiyaar nahi) par
-          // dobara sunne ka loop mat chalao — wajah dikhakar roko.
-          if (/izaazat|mic.*nahi mila|busy|taiyaar nahi|band hai|record karne ka raasta nahi|Backend tak baat nahi/i.test(message)) { this.fail(message); return }
-          if (++this.listenErrorTurns >= 3) { this.fail(`${message} Baar-baar wahi dikkat aa rahi hai, isliye bolke baat rok di. Screen par wajah dekh ke theek karo, phir “Baat shuru karo” dabao.`); return }
-          // Limit/busy par error ko TTS me bolna wahi quota/capacity
-          // aur khaata hai — screen par dikhao, thoda ruk ke suno.
+          // Limit/busy asthaayi hai — session band karna galat hai.
+          // Pehle fatal wali jaanch me 'busy' tha, isliye seva busy
+          // hote hi poori baat band ho jaati thi aur neeche wala
+          // ruk-ke-phir-suno raasta kabhi chalta hi nahi tha.
+          // Error ko TTS me bolna wahi quota/capacity aur khaata
+          // hai — screen par dikhao, ruk ke khud phir suno. Mic
+          // band rahega is beech, isliye samay saaf batao.
           if (/limit|busy/i.test(message)) {
-            this.publish({ phase: 'listening', message })
-            this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, 5000)
+            if (++this.limitTurns >= 4) { this.fail(`${message} Baar-baar wahi dikkat aa rahi hai, isliye bolke baat rok di. Thodi der baad “Baat shuru karo” dabao.`); return }
+            const waitMs = /limit/i.test(message) ? 20_000 : 6_000
+            this.publish({ phase: 'listening', inputLevel: 0, message: `${message} ${waitMs / 1000} second ruk ke khud phir sunungi — tab bolna, abhi mic band hai.` })
+            this.timer = setTimeout(() => { this.timer = undefined; this.listen(epoch) }, waitMs)
             return
           }
+          // Pakke error (izaazat, mic nahi, seva band/taiyaar nahi) par
+          // dobara sunne ka loop mat chalao — wajah dikhakar roko.
+          if (/izaazat|mic.*nahi mila|taiyaar nahi|band hai|record karne ka raasta nahi|Backend tak baat nahi/i.test(message)) { this.fail(message); return }
+          if (++this.listenErrorTurns >= 3) { this.fail(`${message} Baar-baar wahi dikkat aa rahi hai, isliye bolke baat rok di. Screen par wajah dekh ke theek karo, phir “Baat shuru karo” dabao.`); return }
           this.say(`${message} Dobara bolo, sun rahi hoon.`, epoch)
         }, end: ended,
       })
@@ -316,8 +335,23 @@ export class VoiceConversation {
     } catch (error) { this.fail(error instanceof Error ? error.message : 'Sunna shuru nahi ho paya.') }
   }
   private isEcho(text: string) {
+    // Speaker ki awaaz mic me wapas aaye to STT aksar poori line
+    // nahi, uska tukda ya thoda badla roop deta hai — sirf exact
+    // milan pakadna kaafi nahi tha, Vaani apni hi baat ka jawab
+    // dene lagti thi. Tukda-milan ya shabdon ka zyada overlap echo hai.
     const fingerprint = (value: string) => value.toLocaleLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
-    return text.length >= 20 && this.spokenHistory.some((spoken) => fingerprint(text) === fingerprint(spoken))
+    const heard = fingerprint(text)
+    if (heard.length < 20) return false
+    const heardWords = new Set(heard.split(' '))
+    return this.spokenHistory.some((spoken) => {
+      const said = fingerprint(spoken)
+      if (!said) return false
+      if (heard === said || said.includes(heard) || heard.includes(said)) return true
+      const saidWords = new Set(said.split(' '))
+      if (heardWords.size < 4 || saidWords.size < 4) return false
+      const common = [...heardWords].filter((word) => saidWords.has(word)).length
+      return common / Math.min(heardWords.size, saidWords.size) >= 0.85
+    })
   }
   /** Transcript pehle screen par: “Maine ye suna: …” — confirm bina brain ko kuch nahi.
    * Ruko/dobara-bolo/echo brain tak jate hi nahi, isliye unpar confirm nahi mangta. */
@@ -410,7 +444,7 @@ export class VoiceConversation {
         (message) => playbackFailed(message),
         () => { if (!settled && this.valid(epoch)) this.publish({ audible: true, message: 'Vaani bol rahi hai. “Bolna roko” se awaaz band hogi, “Rok ke bolo” se beech me bol sakte hain.' }) })
       if (settled || !this.valid(epoch)) { const stop = this.cancelIO; this.cancelIO = null; stop?.() }
-      else this.timer = setTimeout(() => playbackFailed('Awaaz chalate-chalate samay khatm ho gaya, isliye bolna rok diya.'), 90000)
+      else this.timer = setTimeout(() => playbackFailed('Awaaz chalate-chalate samay khatm ho gaya, isliye bolna rok diya.'), speechTimeoutMs(text))
     } catch (error) { playbackFailed(error instanceof Error ? error.message : 'Awaaz chalana abhi uplabdh nahi hai.') }
   }
 }
@@ -449,6 +483,183 @@ export function speechSegments(text: string): string[] {
   return segments
 }
 
+/** Recorder ke liye mime chunna: Chrome webm/opus, Firefox ogg/opus,
+ * Safari sirf mp4 (AAC) deta hai. Pehle list me mp4 tha hi nahi,
+ * isliye Safari par mic khulte hi "record karne ka raasta nahi hai"
+ * par session band ho jaata tha. Kuch na mile to undefined — tab
+ * browser ke default recorder ko ek mauka milta hai. */
+export function pickRecorderMime(supported: (mime: string) => boolean): string | undefined {
+  return ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus', 'audio/ogg',
+    'audio/mp4;codecs=mp4a.40.2', 'audio/mp4', 'audio/mpeg'].find((mime) => {
+    try { return supported(mime) } catch { return false }
+  })
+}
+
+/** Bolna pakadne wala gate, kamre ke shor ke hisaab se.
+ * Pehle gate pakka tha (0.0028): pankha/AC ka shor usse upar rehta
+ * hai, isliye "bolna shuru" shor se hi ho jaata, chuppi kabhi
+ * pakdi nahi jaati, aur poori 90 second ki shor-bhari recording
+ * STT ko jaati thi. Ab shor ki satah (floor) seekhi jaati hai:
+ * shuruaat ke frame se, phir dheere-dheere; gate floor se upar
+ * rehta hai. Floor agle listen me bhi yaad rehta hai, taaki har
+ * baar shor dobara na seekhna pade. Shant kamre me gate purani
+ * dheemi-awaaz wali satah par hi rehta hai. */
+export interface VadGate { readonly floor: number; update: (rms: number, speechStarted: boolean) => boolean }
+export function createVadGate(savedFloor = 0): VadGate {
+  let floor = Number.isFinite(savedFloor) ? Math.min(0.05, Math.max(0, savedFloor)) : 0
+  // Pehle se shor yaad ho tabhi shuruaat se uncha gate; warna
+  // warmup me purana gate, taaki turant boli awaaz khud floor
+  // ban kar apne hi gate se neeche na reh jaye.
+  const knownNoisyAtStart = floor > 0.004
+  let frames = 0
+  return {
+    get floor() { return floor },
+    update(rms, speechStarted) {
+      frames++
+      if (frames <= 10 && floor <= 0.004) {
+        // Shuruaat ke frame: sabse neeche wala hi shor ki satah hai.
+        // User turant bolne lage to bhi saans/pause wala frame neeche hoga.
+        floor = frames === 1 ? Math.min(rms, 0.05) : Math.min(floor, rms)
+      } else if (rms < floor) {
+        floor += (rms - floor) * 0.08
+      } else {
+        // Bolte samay floor bahut dheere badhe, warna lambi baat me
+        // gate awaaz se upar chala jayega aur baat beech me kategi.
+        floor += (rms - floor) * (speechStarted ? 0.0003 : 0.004)
+      }
+      const learned = knownNoisyAtStart || frames > 10
+      const gate = speechStarted
+        ? Math.max(0.0014, learned ? Math.min(0.02, floor * 1.8) : 0.0014)
+        : Math.max(0.0028, learned ? Math.min(0.035, floor * 3) : 0.0028)
+      return rms > gate
+    },
+  }
+}
+
+/** Safari ki mp4 recording backend nahi leta (webm/ogg/wav hi
+ * chalta hai), isliye use yahin 8kHz mu-law WAV me badla jaata hai:
+ * 110 second bhi 880KB ke andar, seema 960KB hai. Mu-law phone
+ * wali awaaz ki satah hai — STT ke liye kaafi saaf. */
+export function mixdownResample(channels: Float32Array[], inputRate: number, outputRate = 8000): Float32Array {
+  const length = channels[0]?.length || 0
+  if (!length || !inputRate) return new Float32Array(0)
+  const outLength = Math.floor(length * outputRate / inputRate)
+  const out = new Float32Array(outLength)
+  const ratio = inputRate / outputRate
+  for (let i = 0; i < outLength; i++) {
+    const start = Math.floor(i * ratio)
+    const end = Math.max(start + 1, Math.floor((i + 1) * ratio))
+    let sum = 0, count = 0
+    for (const channel of channels) {
+      for (let j = start; j < end && j < length; j++) { sum += channel[j]; count++ }
+    }
+    out[i] = count ? sum / count : 0
+  }
+  return out
+}
+
+export function encodeMulawWav(samples: Float32Array, sampleRate = 8000): Uint8Array {
+  const bytes = new Uint8Array(44 + samples.length)
+  const view = new DataView(bytes.buffer)
+  const writeText = (offset: number, text: string) => { for (let i = 0; i < text.length; i++) bytes[offset + i] = text.charCodeAt(i) }
+  writeText(0, 'RIFF'); view.setUint32(4, 36 + samples.length, true); writeText(8, 'WAVE')
+  writeText(12, 'fmt '); view.setUint32(16, 16, true); view.setUint16(20, 7, true)
+  view.setUint16(22, 1, true); view.setUint32(24, sampleRate, true)
+  view.setUint32(28, sampleRate, true); view.setUint16(32, 1, true); view.setUint16(34, 8, true)
+  writeText(36, 'data'); view.setUint32(40, samples.length, true)
+  for (let i = 0; i < samples.length; i++) {
+    let sample = Math.max(-1, Math.min(1, samples[i])) * 32767
+    const sign = sample < 0 ? 0x80 : 0
+    if (sample < 0) sample = -sample
+    sample = Math.min(sample + 132, 32767)
+    let exponent = 7
+    for (let mask = 0x4000; exponent > 0 && !(sample & mask); exponent--, mask >>= 1) { /* jagah dhoondho */ }
+    const mantissa = Math.floor(sample / 2 ** (exponent + 3)) & 0x0f
+    bytes[44 + i] = ~(sign | (exponent << 4) | mantissa) & 0xff
+  }
+  return bytes
+}
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms)
+  })
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer))
+}
+
+/** Browser ki local awaaz se bolna, chhote tukdo me: ek lamba
+ * utterance Chrome me beech me atak jaata hai (onend kabhi aata
+ * hi nahi), isliye tukde ek-ek karke bajte hain. */
+function speakWithLocalVoice(
+  host: Window, text: string, localOnly: boolean,
+  done: () => void, error: (message: string) => void, started?: () => void,
+): () => void {
+  const synth = host.speechSynthesis
+  const Utterance = (host as unknown as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance
+    || (globalThis as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance
+  if (!synth || !Utterance) throw new Error('Local awaaz uplabdh nahi hai. Jawab screen par likha hai, awaaz me nahi bola gaya.')
+  let cancelled = false, utterance: SpeechSynthesisUtterance | undefined
+  let timer: ReturnType<typeof setTimeout> | undefined, startedOnce = false, playing = false
+  const chunks: string[] = []
+  for (const part of speechSegments(text)) {
+    let rest = part
+    while (rest.length > 160) {
+      const cut = rest.lastIndexOf(' ', 160)
+      chunks.push(rest.slice(0, cut > 60 ? cut : 160).trim())
+      rest = rest.slice(cut > 60 ? cut + 1 : 160).trim()
+    }
+    if (rest) chunks.push(rest)
+  }
+  if (!chunks.length) chunks.push(text)
+  const pickVoice = () => {
+    const voices = synth.getVoices().filter((voice) => !localOnly || voice.localService)
+    return voices.find((item) => item.lang.startsWith('hi')) || voices.find((item) => item.lang.startsWith('en')) || voices[0]
+  }
+  const playNext = (index: number) => {
+    if (cancelled) return
+    if (index >= chunks.length) { host.electronAPI?.setOrbSpeaking(false); done(); return }
+    const voice = pickVoice()
+    utterance = new Utterance(chunks[index])
+    if (voice) { utterance.voice = voice; utterance.lang = voice.lang } else utterance.lang = 'hi-IN'
+    utterance.onstart = () => {
+      if (cancelled) return
+      host.electronAPI?.setOrbSpeaking(true)
+      if (!startedOnce) { startedOnce = true; started?.() }
+    }
+    utterance.onend = () => { if (!cancelled) playNext(index + 1) }
+    utterance.onerror = () => {
+      if (cancelled) return
+      host.electronAPI?.setOrbSpeaking(false)
+      error('Local awaaz nahi chali. Jawab screen par likha hai, awaaz me nahi bola gaya.')
+    }
+    synth.speak(utterance)
+  }
+  const begin = () => {
+    if (cancelled || playing) return
+    // Local-only raaste par awaaz list khali ho to thoda intezaar:
+    // browser awaazein aksar der se deta hai. Fallback raaste par
+    // default awaaz se turant bolo, jawab awaaz ke bina na rahe.
+    if (localOnly && !pickVoice()) return
+    playing = true
+    clearTimeout(timer); synth.removeEventListener?.('voiceschanged', begin)
+    playNext(0)
+  }
+  synth.cancel(); synth.addEventListener?.('voiceschanged', begin)
+  timer = setTimeout(() => {
+    if (cancelled || playing) return
+    if (localOnly) error('Local awaaz uplabdh nahi hai. Jawab screen par likha hai, awaaz me nahi bola gaya.')
+    else begin()
+  }, 1800)
+  begin()
+  return () => {
+    cancelled = true; clearTimeout(timer); synth.removeEventListener?.('voiceschanged', begin)
+    if (utterance) { utterance.onstart = null; utterance.onend = null; utterance.onerror = null }
+    synth.cancel(); host.electronAPI?.setOrbSpeaking(false)
+  }
+}
+
 /** Shared desktop/MV3 speech: audio-only capture, local ASR and actual WAV playback.
  * Input/output use the explicitly configured server provider (Inworld primary).
  * No hidden recorder, implicit cloud fallback, persistent audio or camera.
@@ -456,8 +667,12 @@ export function speechSegments(text: string): string[] {
 export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): VoiceIO {
   let context: AudioContext | null = null
   let cancelActiveSpeak: (() => void) | null = null
+  let cancelActiveListen: (() => void) | null = null
+  let savedNoiseFloor = 0
+  let noSpeechSttEmpty = false
   const getContext = () => {
-    const AudioEngine = (host as unknown as { AudioContext: typeof AudioContext }).AudioContext
+    const hostAny = host as unknown as { AudioContext?: typeof AudioContext; webkitAudioContext?: typeof AudioContext }
+    const AudioEngine = hostAny.AudioContext || hostAny.webkitAudioContext
     if (!AudioEngine) throw new Error('Is browser me awaaz nahi chal sakti. Vaani dobara kholo aur “Awaaz check karo” dabao.')
     if (!context || context.state === 'closed') context = new AudioEngine()
     // “Baat shuru karo” / “Awaaz check karo” se seedha bulaya jata hai to unlock playback under the user gesture.
@@ -488,20 +703,33 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
     return error instanceof Error ? error.message : 'Awaaz wali seva abhi nahi mil rahi. Backend dobara chalu karke try karo.'
   }
   return {
-    dispose: () => { cancelActiveSpeak?.(); cancelActiveSpeak = null; const current = context; context = null; if (current && current.state !== 'closed') void current.close().catch(() => {}) },
+    dispose: () => {
+      cancelActiveSpeak?.(); cancelActiveSpeak = null
+      cancelActiveListen?.(); cancelActiveListen = null
+      const current = context; context = null
+      if (current && current.state !== 'closed') void current.close().catch(() => {})
+    },
     speak(text, done, error, started) {
       // Naya jawab = purani awaaz pehle band, chahe purana cancel bulaya gaya ho ya nahi.
       cancelActiveSpeak?.(); cancelActiveSpeak = null
       const ctx = getContext()
-      let cancelled = false, source: AudioBufferSourceNode | null = null
-      const cancel = () => { cancelled = true; const active = source; source = null; if (active) { active.stop(); active.disconnect() }; host.speechSynthesis?.cancel(); host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancel) cancelActiveSpeak = null }
+      let cancelled = false, source: AudioBufferSourceNode | null = null, startedOnce = false
+      const parts = speechSegments(text)
+      let spokenParts = 0
+      const cancel = () => { cancelled = true; const active = source; source = null; if (active) { try { active.stop() } catch { /* band hi hai */ } active.disconnect() }; host.speechSynthesis?.cancel(); host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancel) cancelActiveSpeak = null }
       cancelActiveSpeak = cancel
       void (async () => {
-        const status = await voiceStatus()
+        // Server jag raha ho to status call lambi atak sakti hai —
+        // jawab awaaz ke bina latka na rahe, 8 second me local
+        // awaaz wala raasta le lo.
+        const status = await withTimeout(voiceStatus(), 8000, 'Awaaz ki haalat jaanchne me der ho gayi.')
         if (cancelled) return
         if (!status.enabled || !status.playback_ready) throw new Error(playbackNotReadyMessage(status))
+        // Server awaaz limit par hai: har turn wahi fail call na
+        // karo, seedha browser ki local awaaz (neeche fallback).
+        if (status.playback_rate_limited) throw new Error('Server awaaz abhi limit par hai.')
         const prepare = async (part: string) => {
-          const clip = await api.synthesizeLocalSpeech(part)
+          const clip = await withTimeout(api.synthesizeLocalSpeech(part), 25000, 'Jawab ki awaaz banne me bahut der ho gayi.')
           if (cancelled) return null
           if (clip.content_type !== 'audio/wav' || clip.audio_base64.length > 2200000) throw new Error('Awaaz wali seva se sahi awaaz nahi aayi.')
           const raw = atob(clip.audio_base64)
@@ -509,7 +737,6 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (raw.slice(0, 4) !== 'RIFF' || raw.slice(8, 12) !== 'WAVE') throw new Error('Jawab ki awaaz sahi recording nahi hai.')
           return ctx.decodeAudioData(bytes.buffer)
         }
-        const parts = speechSegments(text)
         // One bounded clip ahead overlaps synthesis with playback. No unhandled
         // rejection or further requests may escape Stop/Interrupt.
         type Prepared = { buffer: AudioBuffer | null; error?: unknown }
@@ -522,42 +749,45 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           const buffer = prepared.buffer
           if (!buffer) return
           await ctx.resume().catch(() => {})
+          // Resume ke intezaar me cancel aaya ho to awaaz shuru hi na ho.
+          if (cancelled) return
           if (ctx.state !== 'running') throw new Error('Speaker par awaaz ruki hui hai. Ek baar “Awaaz check karo” dabao.')
           pending = index + 1 < parts.length ? next(parts[index + 1]) : null
           await new Promise<void>((resolve) => {
             const clipSource = ctx.createBufferSource(); source = clipSource
             clipSource.buffer = buffer; clipSource.connect(ctx.destination)
-            clipSource.onended = () => { clipSource.disconnect(); if (source === clipSource) source = null; host.electronAPI?.setOrbSpeaking(false); resolve() }
-            clipSource.start(); host.electronAPI?.setOrbSpeaking(true); started?.()
+            clipSource.onended = () => { clipSource.disconnect(); if (source === clipSource) source = null; resolve() }
+            clipSource.start(); host.electronAPI?.setOrbSpeaking(true)
+            if (!startedOnce) { startedOnce = true; started?.() }
           })
+          spokenParts = index + 1
           if (cancelled) return
         }
+        host.electronAPI?.setOrbSpeaking(false)
         if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
         done()
       })().catch((reason) => {
         if (cancelled) return
+        host.electronAPI?.setOrbSpeaking(false)
         // Server TTS rate-limit/fail ho jaye (live 429 pakda gaya tha)
         // to jawab awaaz ke bina na rahe: browser ki local awaaz se
-        // wahi text bolo. Ye fallback hai, server awaaz ka daava nahi.
-        const synth = host.speechSynthesis
-        const Utterance = (host as unknown as { SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance }).SpeechSynthesisUtterance
-        if (synth && Utterance) {
-          try {
-            const utterance = new Utterance(text)
-            const voices = synth.getVoices()
-            const voice = voices.find((item) => item.lang.startsWith('hi')) || voices.find((item) => item.lang.startsWith('en')) || voices[0]
-            if (voice) { utterance.voice = voice; utterance.lang = voice.lang } else utterance.lang = 'hi-IN'
-            utterance.onstart = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(true); started?.() } }
-            utterance.onend = () => { if (cancelActiveSpeak === cancel) cancelActiveSpeak = null; host.electronAPI?.setOrbSpeaking(false); if (!cancelled) done() }
-            utterance.onerror = () => { if (cancelActiveSpeak === cancel) cancelActiveSpeak = null; host.electronAPI?.setOrbSpeaking(false); if (!cancelled) error(failure(reason)) }
-            const cancelSynth = () => { cancelled = true; synth.cancel(); host.electronAPI?.setOrbSpeaking(false); if (cancelActiveSpeak === cancelSynth) cancelActiveSpeak = null }
-            cancelActiveSpeak = cancelSynth
-            synth.cancel(); synth.speak(utterance)
-            return
-          } catch { /* neeche imaandaar error jayega */ }
-        }
+        // bolo. Jo tukde baj chuke hain wo dobara nahi bajenge —
+        // sirf bacha hua hissa. Ye fallback hai, server awaaz ka
+        // daava nahi.
+        const remaining = parts.slice(spokenParts).join(' ') || text
+        try {
+          // Local awaaz turant (sync) khatm bhi ho sakti hai, isliye
+          // cancel pehle ghoshit karo, baad me bharo.
+          let cancelLocal: (() => void) | undefined
+          cancelLocal = speakWithLocalVoice(host, remaining, false,
+            () => { if (cancelActiveSpeak === cancelLocal) cancelActiveSpeak = null; if (!cancelled) done() },
+            () => { if (cancelActiveSpeak === cancelLocal) cancelActiveSpeak = null; if (!cancelled) error(failure(reason)) },
+            () => { if (!cancelled && !startedOnce) { startedOnce = true; started?.() } })
+          cancelActiveSpeak = cancelLocal
+          return
+        } catch { /* neeche imaandaar error jayega */ }
         if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
-        host.electronAPI?.setOrbSpeaking(false); error(failure(reason))
+        error(failure(reason))
       })
       return cancel
     },
@@ -565,10 +795,17 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
       let cancelled = false, finishRequested = false, stream: MediaStream | null = null, recorder: MediaRecorder | null = null
       let input: MediaStreamAudioSourceNode | null = null, analyser: AnalyserNode | null = null
       let timer: ReturnType<typeof setInterval> | undefined
+      let muteTimer: ReturnType<typeof setTimeout> | undefined
       const chunks: Blob[] = []
       let bytes = 0, speechAt = 0, lastSpeech = 0, totalAt = 0, voicedFrames = 0, peakRms = 0
       let micContext: AudioContext | null = null
-      const cleanup = () => { clearInterval(timer); timer = undefined; input?.disconnect(); input = null; analyser?.disconnect(); analyser = null; stream?.getTracks().forEach((track) => track.stop()); stream = null }
+      const vad = createVadGate(savedNoiseFloor)
+      const cleanup = () => {
+        clearInterval(timer); timer = undefined; clearTimeout(muteTimer); muteTimer = undefined
+        savedNoiseFloor = vad.floor
+        input?.disconnect(); input = null; analyser?.disconnect(); analyser = null
+        stream?.getTracks().forEach((track) => track.stop()); stream = null
+      }
       const stop = () => { if (recorder?.state === 'recording') recorder.stop() }
       // Status saath-saath jaancho, par recording uska intezaar na kare:
       // server jag raha ho to us beech boli baat kho jaati thi. Status
@@ -587,53 +824,125 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         // (live proof), isliye saaf raw awaaz hi behtar hai.
         const getMic = host.navigator.mediaDevices?.getUserMedia?.bind(host.navigator.mediaDevices)
         if (!getMic) throw new Error('Is browser me mic se sunna uplabdh nahi hai.')
+        const wanted = { audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false }
         // Kuch mic sampleRate/channel ki shart nahi maante — shart
-        // fail ho to saada audio maango, mic band mat karo.
-        const micStream = await getMic({ audio: { echoCancellation: true, noiseSuppression: false, autoGainControl: true, channelCount: 1, sampleRate: 48000 }, video: false })
-          .catch((reason: unknown) => {
-            const name = (reason as { name?: string } | null)?.name || ''
-            if (name === 'OverconstrainedError' || name === 'NotFoundError') return getMic({ audio: true, video: false })
-            throw reason
-          })
+        // fail ho to saada audio maango, mic band mat karo. Mic
+        // pichli recording se chhut raha ho (ya wake word ne abhi
+        // chhoda ho) to ek baar ruk ke phir maango — ye asthaayi
+        // busy pehle poora turn kha jaata tha.
+        const micStream = await getMic(wanted).catch(async (reason: unknown) => {
+          const name = (reason as { name?: string } | null)?.name || ''
+          if (name === 'OverconstrainedError' || name === 'NotFoundError' || name === 'TypeError') return getMic({ audio: true, video: false })
+          if (name === 'NotReadableError' || name === 'AbortError') {
+            await delay(500)
+            if (cancelled) throw reason
+            return getMic(wanted).catch(() => getMic({ audio: true, video: false }))
+          }
+          throw reason
+        })
         stream = micStream
         if (cancelled) { cleanup(); return }
         callbacks.microphone?.((micStream.getAudioTracks?.()[0]?.label || 'Mic (naam nahi mila)').slice(0, 120))
         const micTrack = micStream.getAudioTracks?.()[0]
         if (micTrack) {
-          micTrack.onended = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic band ho gaya hai. Headset/mic jodkar “Baat shuru karo” dabao.') } }
-          micTrack.onmute = () => { if (!cancelled) callbacks.error('Mic mute ho gaya hai. Mic unmute karke dobara bolo.') }
+          micTrack.onended = () => {
+            if (cancelled) return
+            // Mic beech me band ho jaye par boli baat record ho chuki
+            // ho to wahi bhej do — poori baat phenkna galat hai.
+            if (chunks.length || speechAt) { stop(); return }
+            cancelled = true; cleanup(); callbacks.error('Mic band ho gaya hai. Headset/mic jodkar “Baat shuru karo” dabao.')
+          }
+          micTrack.onmute = () => {
+            if (cancelled) return
+            // Mute aksar pal bhar ka hota hai (device badalna, OS ka
+            // dabav) — turant error poora turn kha jaata tha. Dedh
+            // second me unmute na ho tabhi wajah batao.
+            clearTimeout(muteTimer)
+            muteTimer = setTimeout(() => {
+              if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic mute ho gaya hai. Mic unmute karke dobara bolo.') }
+            }, 1500)
+          }
+          micTrack.onunmute = () => { clearTimeout(muteTimer); muteTimer = undefined }
         }
         const ctx = getContext(); micContext = ctx; await ctx.resume().catch(() => {})
+        if (cancelled) { cleanup(); return }
         input = ctx.createMediaStreamSource(micStream); analyser = ctx.createAnalyser(); analyser.fftSize = 1024; input.connect(analyser)
-        const Recorder = (host as unknown as { MediaRecorder: typeof MediaRecorder }).MediaRecorder
-        const mimeType = ['audio/webm;codecs=opus', 'audio/webm', 'audio/ogg;codecs=opus'].find((mime) => Recorder?.isTypeSupported(mime))
-        if (!mimeType) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
-        recorder = new Recorder(micStream, { mimeType, audioBitsPerSecond: 64000 })
-        recorder.ondataavailable = ({ data }) => { if (!cancelled && data.size) { bytes += data.size; if (bytes > VOICE_CAPTURE_LIMITS.maxAudioBytes) { cancelled = true; stop(); cleanup(); callbacks.error('Boli hui baat 90 second ki seema se lambi ho gayi. Dobara bolo, ya baat do hisso me bolo.'); return }; chunks.push(data) } }
-        recorder.onerror = () => { if (!cancelled) { cancelled = true; cleanup(); callbacks.error('Mic ki recording nahi ho payi. Bolke baat dobara shuru karo.') } }
+        const Recorder = (host as unknown as { MediaRecorder?: typeof MediaRecorder }).MediaRecorder
+        if (!Recorder) throw new Error('Is browser me mic ki awaaz record karne ka raasta nahi hai.')
+        const picked = Recorder.isTypeSupported ? pickRecorderMime((mime) => Recorder.isTypeSupported(mime)) : undefined
+        recorder = picked
+          ? new Recorder(micStream, { mimeType: picked, audioBitsPerSecond: 64000 })
+          : new Recorder(micStream)
+        const mimeType = (recorder.mimeType || picked || '').split(';')[0].trim().toLowerCase()
+        const convertible = !['audio/webm', 'audio/ogg', 'audio/wav'].includes(mimeType)
+        // Seema paar ho to recording wahin band karke utni baat bhej
+        // do — pehle poori boli baat phenk kar error milta tha.
+        // Badli jaane wali (mp4) recording WAV ban kar chhoti ho
+        // jaati hai, isliye uski seema badi hai.
+        const byteCap = convertible ? 6_000_000 : 940_000
+        recorder.ondataavailable = ({ data }) => {
+          if (cancelled || !data.size) return
+          bytes += data.size; chunks.push(data)
+          if (bytes > byteCap) stop()
+        }
+        recorder.onerror = () => {
+          if (cancelled) return
+          if (chunks.length && recorder?.state === 'recording') { stop(); return }
+          cancelled = true; cleanup(); callbacks.error('Mic ki recording nahi ho payi. Bolke baat dobara shuru karo.')
+        }
+        let recorderStopped = false
         recorder.onstop = () => {
+          recorderStopped = true
+          const hadSpeech = Boolean(speechAt)
           cleanup()
           if (cancelled) return
           // VAD ne awaaz na bhi pakdi ho, par clip me kuch awaaz hai
           // (peak gate) to faisla STT karega — recording phenkna band.
-          // Pehle dheere bolne wale ki poori baat yahin discard ho
-          // jaati thi aur user ko wajah bhi nahi milti thi.
+          // Peak shor ki satah se mila kar dekho: pankhe ka shor
+          // baar-baar STT ko bhej kar limit khaata tha. Ek baar
+          // bina-bolna clip STT se khali aaya ho to dobara wahi
+          // shor nahi bhejte.
           // peakRms bilkul 0 = analyser mara hua tha (suspended context),
           // khamoshi ka saboot nahi — clip STT ko jayega, faisla wahi
           // karega. Asli khamoshi me mic ka noise floor 0 se upar hota hai.
-          if (!speechAt && !finishRequested && peakRms <= 0.0012 && !(peakRms === 0 && micContext?.state !== 'running')) { if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return }
+          const analyserDead = peakRms === 0 && micContext?.state !== 'running'
+          if (!bytes || (!hadSpeech && !finishRequested && !analyserDead && bytes <= byteCap
+            && (noSpeechSttEmpty || peakRms <= Math.max(0.0012, vad.floor * 2.5)))) {
+            if (callbacks.quiet) callbacks.quiet(); else callbacks.end(); return
+          }
           callbacks.processing?.()
-          const clip = new Blob(chunks, { type: mimeType })
-          // Status call pehle fail ho gayi ho (server jag raha tha)
-          // to boli hui baat phenko mat: seedha transcribe try karo,
-          // backend taiyaar na ho to wahi saaf wajah dega.
-          void statusPromise.catch(() => null).then(() => api.transcribeLocalAudio(clip)).then((result) => {
+          void (async () => {
+            let clip = new Blob(chunks, { type: mimeType || 'audio/webm' })
+            if (convertible) {
+              // Safari mp4: yahin WAV banao, warna backend mana kar dega.
+              const ctx2 = getContext(); await ctx2.resume().catch(() => {})
+              const decoded = await ctx2.decodeAudioData(await clip.arrayBuffer())
+              const channels = Array.from({ length: decoded.numberOfChannels }, (_, i) => decoded.getChannelData(i))
+              const wav = encodeMulawWav(mixdownResample(channels, decoded.sampleRate))
+              clip = new Blob([wav.buffer as ArrayBuffer], { type: 'audio/wav' })
+            }
+            // Status call atki ho (server jag raha tha) to boli hui
+            // baat uske peeche latki na rahe: 2 second me seedha
+            // transcribe try karo, backend taiyaar na ho to wahi
+            // saaf wajah dega.
+            await withTimeout(statusPromise.catch(() => null), 2000, 'status der').catch(() => null)
+            return api.transcribeLocalAudio(clip)
+          })().then((result) => {
             if (cancelled) return
-            if (result.text.trim()) callbacks.final(result.text, result.confidence ?? undefined)
-            else callbacks.end()
-          }).catch((reason) => { if (!cancelled) callbacks.error(failure(reason)) })
+            if (result.text.trim()) { noSpeechSttEmpty = false; callbacks.final(result.text, result.confidence ?? undefined) }
+            else { if (!hadSpeech) noSpeechSttEmpty = true; callbacks.end() }
+          }).catch((reason) => {
+            if (cancelled) return
+            callbacks.error(convertible && reason instanceof Error && /decode|encoding/i.test(reason.message)
+              ? 'Is browser ki recording samajh nahi aayi. Dobara bolo, ya type karke bhej do.'
+              : failure(reason))
+          })
         }
-        totalAt = Date.now(); recorder.start(200)
+        totalAt = Date.now()
+        // mp4 me tukdo wali recording decode nahi hoti, isliye use
+        // ek hi clip me rakho; webm/ogg tukdo me theek hai.
+        if (convertible) recorder.start(); else recorder.start(200)
+        if (recorderStopped) return
         if (finishRequested) stop()
         const samples = new Float32Array(analyser.fftSize)
         timer = setInterval(() => {
@@ -643,14 +952,14 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
           if (rms > peakRms) peakRms = rms
           callbacks.inputLevel?.(Math.min(1, rms / 0.05))
           const now = Date.now()
-          // Hysteresis: bolna shuru 0.0028 par, jaari rakhna 0.0014 par —
-          // dheere continuation beech vaakya me na kate. Counter reset
-          // ki jagah decay, taaki ek neeche frame poori ginati na mare.
-          // Backend Whisper 0.003 par awaaz maanta hai; purana 0.006
-          // gate usse 2 guna uncha tha aur quiet speech phenk deta tha.
-          const gate = speechAt ? 0.0014 : 0.0028
-          voicedFrames = rms > gate ? voicedFrames + 1 : Math.max(0, voicedFrames - 1)
-          if (rms > gate && voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
+          // Hysteresis: bolna shuru unche gate par, jaari rakhna
+          // neeche gate par — dheere continuation beech vaakya me
+          // na kate. Gate kamre ke shor se upar rehta hai (VadGate).
+          // Counter reset ki jagah decay, taaki ek neeche frame
+          // poori ginati na mare.
+          const aboveGate = vad.update(rms, Boolean(speechAt))
+          voicedFrames = aboveGate ? voicedFrames + 1 : Math.max(0, voicedFrames - 1)
+          if (aboveGate && voicedFrames >= 2) { speechAt ||= now; lastSpeech = now }
           callbacks.listeningProgress?.(Math.floor(((speechAt || totalAt) ? now - (speechAt || totalAt) : 0) / 1000), Boolean(speechAt))
           const silenceDone = speechAt && now - lastSpeech > VOICE_CAPTURE_LIMITS.silenceMs && now - speechAt > 500
           const speechDone = speechAt && now - speechAt > VOICE_CAPTURE_LIMITS.maxSpeechMs
@@ -665,7 +974,7 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         if (cancelled) return
         // Seva hi taiyaar na ho to wahi asal wajah hai, mic ki dikkat
         // uske peeche chhupni nahi chahiye.
-        const status = await statusPromise.catch(() => null)
+        const status = await withTimeout(statusPromise.catch(() => null), 2000, 'status der').catch(() => null)
         if (cancelled) return
         callbacks.error(status && (!status.enabled || !status.transcription_ready)
           ? transcriptionNotReadyMessage(status) : failure(reason))
@@ -674,8 +983,10 @@ export function createLocalVoiceIO(api: LocalVoiceApi, host: Window = window): V
         cancelled = true
         if (recorder) { recorder.ondataavailable = null; recorder.onstop = null; recorder.onerror = null; stop() }
         cleanup()
+        if (cancelActiveListen === cancel) cancelActiveListen = null
       }) as ListenHandle
       cancel.finish = () => { if (!cancelled) { finishRequested = true; stop() } }
+      cancelActiveListen = cancel
       return cancel
     },
   }
@@ -694,7 +1005,14 @@ export function createBrowserVoiceIO(host: Window = window): VoiceIO {
       recorder.onresult = ({ results }) => {
         const items = Array.from(results), final = items.filter((item) => item.isFinal)
         callbacks.partial(items.map((item) => item[0].transcript).join(' '))
-        if (final.length) callbacks.final(final.map((item) => item[0].transcript).join(' '), Math.min(...final.map((item) => item[0].confidence ?? 1)))
+        if (final.length) {
+          // Confidence 0 ka matlab kuch browser me "pata nahi" hota
+          // hai, pakka galat nahi — use kam-bharosa maan kar har
+          // baat confirm card par atkana galat tha.
+          const confidences = final.map((item) => item[0].confidence).filter((value): value is number => value !== undefined && value > 0)
+          callbacks.final(final.map((item) => item[0].transcript).join(' '),
+            confidences.length ? Math.min(...confidences) : undefined)
+        }
       }
       recorder.onerror = (event) => {
         if (event.error === 'no-speech') callbacks.end()
@@ -709,31 +1027,8 @@ export function createBrowserVoiceIO(host: Window = window): VoiceIO {
       return cancel
     },
     speak(text, done, error, started) {
-      const synth = host.speechSynthesis
-      if (!synth) throw new Error('Local awaaz uplabdh nahi hai. Jawab screen par likha hai, awaaz me nahi bola gaya.')
       cancelActiveSpeak?.(); cancelActiveSpeak = null
-      let cancelled = false, utterance: SpeechSynthesisUtterance | undefined, timer: ReturnType<typeof setTimeout> | undefined
-      const play = () => {
-        if (cancelled || utterance) return
-        const voices = synth.getVoices().filter((voice) => voice.localService)
-        const voice = voices.find((item) => item.lang.startsWith('hi')) || voices.find((item) => item.lang.startsWith('en')) || voices[0]
-        if (!voice) return
-        clearTimeout(timer); synth.removeEventListener('voiceschanged', play)
-        utterance = new SpeechSynthesisUtterance(text); utterance.voice = voice; utterance.lang = voice.lang
-        utterance.onstart = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(true); started?.() } }
-        utterance.onend = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); done() } }
-        utterance.onerror = () => { if (!cancelled) { host.electronAPI?.setOrbSpeaking(false); error('Local awaaz nahi chali. Jawab screen par likha hai, awaaz me nahi bola gaya.') } }
-        synth.speak(utterance)
-      }
-      synth.cancel(); synth.addEventListener('voiceschanged', play)
-      timer = setTimeout(() => { if (!cancelled && !utterance) error('Local awaaz uplabdh nahi hai. Jawab screen par likha hai, awaaz me nahi bola gaya.') }, 1800)
-      play()
-      const cancel = () => {
-        cancelled = true; clearTimeout(timer); synth.removeEventListener('voiceschanged', play)
-        if (utterance) { utterance.onstart = null; utterance.onend = null; utterance.onerror = null }
-        synth.cancel(); host.electronAPI?.setOrbSpeaking(false)
-        if (cancelActiveSpeak === cancel) cancelActiveSpeak = null
-      }
+      const cancel = speakWithLocalVoice(host, text, true, done, error, started)
       cancelActiveSpeak = cancel
       return cancel
     },

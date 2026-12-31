@@ -260,7 +260,9 @@ class GeminiSpeechProvider:
                     raise ProviderError("GEMINI_STT_INVALID_OUTPUT")
                 texts.append(part["text"])
         text = "".join(texts).strip()
-        if not text or text == _NO_SPEECH:
+        # Model kabhi "__NO_SPEECH__." bindu ke saath bhi likh deta
+        # hai; wo nishan user ko transcript bankar kabhi na jaye.
+        if not text or re.fullmatch(rf"{_NO_SPEECH}[.\s]*", text):
             # Awaaz nahi mili to imaandaar error; nakli transcript kabhi nahi.
             raise ProviderError("GEMINI_STT_EMPTY")
         try:
@@ -296,14 +298,16 @@ class GeminiSpeechProvider:
                 kind = str(node.get("type") or "").lower()
                 data = node.get("data")
                 mime = str(node.get("mime_type") or node.get("mimeType") or "")
-                rate = re.search(r"rate=(\d+)", mime)
-                if rate and int(rate.group(1)) != _PCM_SAMPLE_RATE:
-                    raise ProviderError("GEMINI_TTS_INVALID_OUTPUT")
                 if (
                     isinstance(data, str)
                     and data.strip()
                     and (kind == "audio" or mime.startswith("audio/"))
                 ):
+                    # Rate ki jaanch sirf asal audio node par; jawab
+                    # ke kisi aur hisse ka mime awaaz ko na roke.
+                    rate = re.search(r"rate=(\d+)", mime)
+                    if rate and int(rate.group(1)) != _PCM_SAMPLE_RATE:
+                        raise ProviderError("GEMINI_TTS_INVALID_OUTPUT")
                     try:
                         chunks.append(base64.b64decode("".join(data.split()), validate=True))
                     except (binascii.Error, ValueError):

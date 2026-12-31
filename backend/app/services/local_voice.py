@@ -45,6 +45,9 @@ class VoiceStatus(BaseModel):
     stt_provider: Literal["local", "gemini", "inworld", "elevenlabs"] = "local"
     output_provider: Literal["windows", "gemini", "inworld", "elevenlabs"] = "windows"
     voice_name: str = "Windows installed voice"
+    # Server TTS abhi provider rate-limit par hai (asal 429 mila tha):
+    # status "ready" ka jhooth na bole, frontend local awaaz lega.
+    playback_rate_limited: bool = False
 
 
 class VoiceAudio(BaseModel):
@@ -135,7 +138,11 @@ class LocalVoice:
         gemini_stt_model="gemini-3.5-flash-lite",
         gemini_tts_model="gemini-3.8-flash-lite-tts",
         gemini_tts_voice="Kore",
-        gemini_timeout_seconds=90.0,
+        # STT/TTS aam taur par 2-6s me ho jata hai. 90s ki hadd par
+        # atki call capacity slot pakde rehti thi aur frontend ki
+        # dobara-koshish usi ke peeche lag jati thi; 30s kaafi hai
+        # (config GEMINI_SPEECH_TIMEOUT_SECONDS se badal sakte ho).
+        gemini_timeout_seconds=30.0,
         gemini_min_interval_seconds=0.0,
         gemini_provider=None,
         gemini_provider_factory=None,
@@ -164,6 +171,7 @@ class LocalVoice:
         self.gemini_min_interval_seconds = gemini_min_interval_seconds
         self._gemini_pace_lock = asyncio.Lock()
         self._gemini_last_call_at = 0.0
+        self._tts_rate_limited_until = 0.0
         # Tests fake provider/factory de sakte hain; asal raaste me
         # provider pehli Gemini call par lazy banta hai.
         self._gemini_provider = gemini_provider
@@ -184,7 +192,16 @@ class LocalVoice:
         self.voice_verified = False
         self.model = None
         self.model_lock = threading.Lock()
+        # Sunna aur bolna alag kataar me: jawab ki awaaz bante samay
+        # (frontend agla tukda pehle se banata hai) user beech me
+        # bole to uski baat TTS ke peeche atki na rahe. Gemini call
+        # shuru hone ka antar pace lock se bandha hai, isliye kul
+        # provider bojh phir bhi seemit rehta hai.
         self.capacity = asyncio.Semaphore(3)
+        self._capacities = {
+            "stt": asyncio.Semaphore(2),
+            "tts": asyncio.Semaphore(2),
+        }
 
     @property
     def gemini_configured(self) -> bool:
@@ -201,13 +218,32 @@ class LocalVoice:
         """ElevenLabs key set hai ya nahi (key kabhi nahi, sirf bool)."""
         return bool(self.elevenlabs_api_key.strip())
 
+    # Provider ke naam-hadd wahi jo shopping_ai.providers.gemini_speech
+    # lagata hai. Yahan pehle jaanchne se status imaandaar not-ready
+    # dikhata hai; pehle status ready bolta tha aur har voice call
+    # INVALID_AUDIO/INVALID_SPEECH_TEXT 422 par girti thi, kyunki
+    # provider bante samay ValueError uthta tha.
+    _GEMINI_MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+    _GEMINI_VOICE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_-]{0,63}$")
+
+    def _gemini_config_valid(self) -> bool:
+        key = self.gemini_api_key
+        return (
+            bool(key.strip())
+            and key.strip() == key
+            and not any(char.isspace() for char in key)
+            and bool(self._GEMINI_MODEL_RE.match(self.gemini_stt_model or ""))
+            and bool(self._GEMINI_MODEL_RE.match(self.gemini_tts_model or ""))
+            and bool(self._GEMINI_VOICE_RE.match(self.gemini_tts_voice or ""))
+        )
+
     def _gemini_ready(self) -> bool:
         """Gemini asal me chal sakta hai ya nahi: injected provider/
-        factory ho, ya key ke saath provider module import ho jaye.
-        Module abhi na bana ho to ready imaandaari se False rahega."""
+        factory ho, ya sahi roop ki key/model/voice ke saath provider
+        module import ho jaye. Na bane to ready imaandaari se False."""
         if self._gemini_provider is not None or self._gemini_provider_factory is not None:
             return True
-        if not self.gemini_configured:
+        if not self._gemini_config_valid():
             return False
         if self._gemini_import_ok is None:
             try:
@@ -233,13 +269,18 @@ class LocalVoice:
             factory = GeminiSpeechProvider
         else:
             raise RuntimeError("GEMINI_NOT_CONFIGURED")
-        self._gemini_provider = factory(
-            self.gemini_api_key.strip(),
-            stt_model=self.gemini_stt_model,
-            tts_model=self.gemini_tts_model,
-            voice=self.gemini_tts_voice,
-            timeout_seconds=self.gemini_timeout_seconds,
-        )
+        try:
+            self._gemini_provider = factory(
+                self.gemini_api_key.strip(),
+                stt_model=self.gemini_stt_model,
+                tts_model=self.gemini_tts_model,
+                voice=self.gemini_tts_voice,
+                timeout_seconds=self.gemini_timeout_seconds,
+            )
+        except ValueError:
+            # Config galat hai, user ka audio/text nahi: router ko
+            # NOT_CONFIGURED mile, INVALID_AUDIO jhooth nahi.
+            raise RuntimeError("GEMINI_NOT_CONFIGURED") from None
         return self._gemini_provider
 
     def status(self):
@@ -302,37 +343,43 @@ class LocalVoice:
             stt_provider=self.stt_provider,
             output_provider=self.output_provider,
             voice_name=voice_name,
+            playback_rate_limited=(
+                self.output_provider == "gemini"
+                and time.monotonic() < self._tts_rate_limited_until
+            ),
         )
 
-    async def _acquire_capacity(self):
-        # Overlap par 0.5s me fail karke galat wajah dene ki jagah
+    async def _acquire_capacity(self, kind=None):
+        # Overlap par turant fail karke galat wajah dene ki jagah
         # queue me ruko; phir bhi na mile to saaf VOICE_BUSY.
+        semaphore = self._capacities.get(kind, self.capacity)
         try:
-            await asyncio.wait_for(self.capacity.acquire(), timeout=15)
+            await asyncio.wait_for(semaphore.acquire(), timeout=15)
         except TimeoutError:
             raise RuntimeError("VOICE_BUSY") from None
+        return semaphore
 
-    async def run(self, function, *args):
-        await self._acquire_capacity()
+    async def run(self, function, *args, kind=None):
+        semaphore = await self._acquire_capacity(kind)
         task = asyncio.create_task(asyncio.to_thread(function, *args))
 
         def release(done):
-            self.capacity.release()
+            semaphore.release()
             if not done.cancelled():
                 done.exception()  # Consume late exceptions after a disconnected client.
 
         task.add_done_callback(release)
         return await asyncio.wait_for(asyncio.shield(task), timeout=120)
 
-    async def run_async(self, factory):
-        """Gemini jaisi async call ke liye wahi ek-slot capacity aur
-        120s seema jo thread wale run() me hai; local raasta waisa hi
-        rehta hai, ye uske saath alag saaf raasta hai."""
-        await self._acquire_capacity()
+    async def run_async(self, factory, *, kind=None):
+        """Gemini jaisi async call ke liye wahi capacity aur 120s
+        seema jo thread wale run() me hai; kind="stt"/"tts" se sunne
+        aur bolne ki kataar alag rehti hai."""
+        semaphore = await self._acquire_capacity(kind)
         task = asyncio.create_task(factory())
 
         def release(done):
-            self.capacity.release()
+            semaphore.release()
             if not done.cancelled():
                 done.exception()  # Consume late exceptions after a disconnected client.
 
@@ -355,6 +402,44 @@ class LocalVoice:
         if not raw.startswith(signatures[data.content_type]):
             raise ValueError("INVALID_AUDIO_CONTAINER")
         return raw
+
+    @classmethod
+    def validate_audio(cls, data: VoiceAudio) -> None:
+        """Quota ginne se pehle wahi jaanch jo provider raaste par
+        hoti hai: galat recording roz ki seema na khaye."""
+        raw = cls._decode_audio(data)
+        if data.content_type == "audio/wav" and raw[8:12] != b"WAVE":
+            raise ValueError("INVALID_AUDIO_CONTAINER")
+
+    @staticmethod
+    def _spoken_text(text: str) -> str:
+        """Jawab screen ke liye markdown me ho sakta hai; awaaz me
+        '**' ya link ka pata padhna galat hai. Sirf nishan hatao,
+        shabd/ank/naam bilkul wahi rakho."""
+        spoken = re.sub(r"\[([^\]]{1,200})\]\([^)]{0,500}\)", r"\1", text)
+        spoken = re.sub(r"(?m)^\s{0,3}#{1,6}\s+", "", spoken)
+        spoken = re.sub(r"(?m)^\s*[-*+]\s+", "", spoken)
+        spoken = spoken.replace("**", "").replace("__", "").replace("`", "")
+        return " ".join(spoken.split())
+
+    def _tts_cache_key(self, text: str, language: str) -> str:
+        if len(text) > 300:
+            return ""
+        return hashlib.sha256(
+            f"v2|{self.gemini_tts_model}|{self.gemini_tts_voice}|{language}|{text}".encode()
+        ).hexdigest()
+
+    def cached_gemini_speech(self, data: VoiceText, language="hi-Latn"):
+        """Cache hit par provider call hi nahi hoti, isliye router
+        ise quota ginne se pehle pooch sakta hai. Cache miss = None."""
+        cache_key = self._tts_cache_key(self._spoken_text(data.text), language)
+        cached = _TTS_CACHE.get(cache_key) if cache_key else None
+        if not cached:
+            return None
+        return SpeechRead(
+            audio_base64=base64.b64encode(cached).decode("ascii"),
+            processing="gemini",
+        )
 
     async def _pace_gemini(self):
         interval = self.gemini_min_interval_seconds
@@ -401,7 +486,10 @@ class LocalVoice:
                 ],
                 input=raw,
                 capture_output=True,
-                timeout=15,
+                # Free tier ke dheeme CPU par trim atke to 15s intezaar
+                # ke badle asal clip hi STT ko jaye; 8s se zyada safai
+                # ka fayda deri se kam hai.
+                timeout=8,
                 check=False,
             )
         except (OSError, subprocess.SubprocessError):
@@ -431,6 +519,29 @@ class LocalVoice:
             result = await provider.transcribe(clip, language=language)
             logger.info("voice_stt provider=gemini bytes=%s ms=%s", len(raw), round((time.monotonic()-started)*1000))
         except Exception as exc:
+            code = str(getattr(exc, "code", "") or exc)
+            # Sirf code aur samay log hota hai; audio/text/key kabhi nahi.
+            logger.warning(
+                "voice_stt_failed provider=gemini code=%s ms=%s",
+                code[:80], round((time.monotonic() - started) * 1000),
+            )
+            if code == "GEMINI_STT_EMPTY":
+                # Khamoshi/shor me koi shabd nahi mila: ye seva ki
+                # nakami nahi hai. Local/Inworld raaste bhi khaali
+                # transcript dete hain aur frontend use saaf
+                # sambhalta hai. Pehle ye 503 banta tha, frontend
+                # use server-jag raha samajh kar 6 baar dobara
+                # bhejta tha — har baar quota aur Gemini call kha kar.
+                return TranscriptRead(
+                    text="", confidence=None, duration_seconds=None,
+                    processing="gemini",
+                )
+            if code in {
+                "GEMINI_SPEECH_AUTH_ERROR",
+                "GEMINI_SPEECH_NOT_INSTALLED",
+                "GEMINI_SPEECH_PROVIDER_CLOSED",
+            }:
+                raise RuntimeError("GEMINI_STT_NOT_CONFIGURED") from None
             if self._gemini_rate_limited(exc):
                 raise RuntimeError("GEMINI_STT_RATE_LIMITED") from None
             raise
@@ -450,27 +561,38 @@ class LocalVoice:
     async def synthesize_gemini(self, data: VoiceText, language="hi-Latn"):
         if not self.enabled or not self._gemini_ready():
             raise RuntimeError("GEMINI_TTS_NOT_CONFIGURED")
-        if not data.text.strip():
+        spoken = self._spoken_text(data.text)
+        if not spoken:
             raise ValueError("EMPTY_SPEECH")
-        cache_key = ""
-        if len(data.text) <= 300:
-            cache_key = hashlib.sha256(
-                f"v2|{self.gemini_tts_model}|{self.gemini_tts_voice}|{language}|{data.text}".encode()
-            ).hexdigest()
-            cached = _TTS_CACHE.get(cache_key)
-            if cached:
-                return SpeechRead(
-                    audio_base64=base64.b64encode(cached).decode("ascii"),
-                    processing="gemini",
-                )
+        cached = self.cached_gemini_speech(data, language)
+        if cached is not None:
+            return cached
+        # Provider ne abhi 429 diya tha: har turn wahi call karke
+        # samay/quota na khao, turant labelled jawab do taaki
+        # frontend browser ki local awaaz se bol de.
+        if time.monotonic() < self._tts_rate_limited_until:
+            raise RuntimeError("GEMINI_TTS_RATE_LIMITED")
+        cache_key = self._tts_cache_key(spoken, language)
         provider = self._build_gemini_provider()
         await self._pace_gemini()
         started = time.monotonic()
         try:
-            clip = await provider.synthesize(data.text, language=language)
-            logger.info("voice_tts provider=gemini chars=%s ms=%s", len(data.text), round((time.monotonic()-started)*1000))
+            clip = await provider.synthesize(spoken, language=language)
+            logger.info("voice_tts provider=gemini chars=%s ms=%s", len(spoken), round((time.monotonic()-started)*1000))
         except Exception as exc:
+            code = str(getattr(exc, "code", "") or exc)
+            logger.warning(
+                "voice_tts_failed provider=gemini code=%s ms=%s",
+                code[:80], round((time.monotonic() - started) * 1000),
+            )
+            if code in {
+                "GEMINI_SPEECH_AUTH_ERROR",
+                "GEMINI_SPEECH_NOT_INSTALLED",
+                "GEMINI_SPEECH_PROVIDER_CLOSED",
+            }:
+                raise RuntimeError("GEMINI_TTS_NOT_CONFIGURED") from None
             if self._gemini_rate_limited(exc):
+                self._tts_rate_limited_until = time.monotonic() + 600
                 raise RuntimeError("GEMINI_TTS_RATE_LIMITED") from None
             raise
         raw = getattr(clip, "data", None)
@@ -601,6 +723,8 @@ class LocalVoice:
             timeout=min(20, remaining),
             **kwargs,
         ) as response:
+            if response.status_code == 429:
+                raise RuntimeError("ELEVENLABS_RATE_LIMITED")
             if response.status_code != 200:
                 raise RuntimeError("ELEVENLABS_REQUEST_FAILED")
             content_type = response.headers.get("content-type", "").split(";")[0]
@@ -845,6 +969,8 @@ class LocalVoice:
             timeout=min(20, remaining),
             **kwargs,
         ) as response:
+            if response.status_code == 429:
+                raise RuntimeError("INWORLD_RATE_LIMITED")
             if (
                 response.status_code != 200
                 or response.headers.get("content-type", "").split(";")[0]
@@ -951,6 +1077,7 @@ def local_voice(
     gemini_tts_model="gemini-3.8-flash-lite-tts",
     gemini_tts_voice="Kore",
     gemini_min_interval_seconds=0.0,
+    gemini_timeout_seconds=30.0,
     inworld_stt_model="inworld/inworld-stt-1.5",
     inworld_stt_language="hi-IN",
     elevenlabs_api_key="",
@@ -972,6 +1099,7 @@ def local_voice(
         gemini_tts_model=gemini_tts_model,
         gemini_tts_voice=gemini_tts_voice,
         gemini_min_interval_seconds=gemini_min_interval_seconds,
+        gemini_timeout_seconds=gemini_timeout_seconds,
         inworld_stt_model=inworld_stt_model,
         inworld_stt_language=inworld_stt_language,
         elevenlabs_api_key=elevenlabs_api_key,
@@ -988,13 +1116,28 @@ def engine_from_settings(config):
     """Router aur /health dono ek hi tareeke se config pass karein,
     taaki status aur health kabhi alag kahani na sunayein. Key sirf
     engine ke andar jati hai, bahar kabhi nahi."""
+    # Key ka hash (key khud nahi): key badle to purana engine purani
+    # key ke saath chipka na rahe. Baaki har config jo engine ko
+    # badalta hai, cache key me hai — pehle model path/voice/model
+    # badalne par bhi purana engine hi milta tha.
+    def key_fingerprint(value):
+        raw = value.get_secret_value() if hasattr(value, "get_secret_value") else value
+        return hashlib.sha256((raw or "").encode()).hexdigest()[:16]
+
     cache_key = (
-        config.AI_LOCAL_VOICE_ENABLED, config.AI_STT_PROVIDER,
-        config.AI_VOICE_OUTPUT_PROVIDER, config.GEMINI_STT_MODEL,
-        config.GEMINI_TTS_MODEL, config.GEMINI_TTS_VOICE,
-        config.GEMINI_SPEECH_MIN_INTERVAL_SECONDS,
-        bool(config.GEMINI_API_KEY), bool(config.INWORLD_API_KEY),
-        bool(config.ELEVENLABS_API_KEY), config.ELEVENLABS_VOICE_ID,
+        config.AI_LOCAL_VOICE_ENABLED, config.AI_LOCAL_STT_MODEL_PATH,
+        config.AI_STT_PROVIDER, config.AI_VOICE_OUTPUT_PROVIDER,
+        config.GEMINI_STT_MODEL, config.GEMINI_TTS_MODEL,
+        config.GEMINI_TTS_VOICE, config.GEMINI_SPEECH_MIN_INTERVAL_SECONDS,
+        config.GEMINI_SPEECH_TIMEOUT_SECONDS,
+        key_fingerprint(config.GEMINI_API_KEY),
+        key_fingerprint(config.INWORLD_API_KEY),
+        config.INWORLD_VOICE_ID, config.INWORLD_VOICE_NAME,
+        config.INWORLD_MODEL_ID, config.INWORLD_STT_MODEL,
+        config.INWORLD_STT_LANGUAGE,
+        key_fingerprint(config.ELEVENLABS_API_KEY),
+        config.ELEVENLABS_VOICE_ID, config.ELEVENLABS_STT_MODEL,
+        config.ELEVENLABS_TTS_MODEL,
     )
     cached = _ENGINE_CACHE.get(cache_key)
     if cached is not None:
@@ -1013,6 +1156,7 @@ def engine_from_settings(config):
         gemini_tts_model=config.GEMINI_TTS_MODEL,
         gemini_tts_voice=config.GEMINI_TTS_VOICE,
         gemini_min_interval_seconds=config.GEMINI_SPEECH_MIN_INTERVAL_SECONDS,
+        gemini_timeout_seconds=config.GEMINI_SPEECH_TIMEOUT_SECONDS,
         inworld_stt_model=config.INWORLD_STT_MODEL,
         inworld_stt_language=config.INWORLD_STT_LANGUAGE,
         elevenlabs_api_key=(

@@ -308,3 +308,240 @@ test('server TTS rate-limit par browser local awaaz fallback bolti hai', async (
   assert.equal(spoken, 'Jawab suno')
   io.dispose?.()
 })
+
+// ---- 2026-12-31 jad-audit: neeche wale test un raaston ke hain jo
+// live par baar-baar fail ho rahe the. ----
+import {
+  createVadGate, encodeMulawWav, mixdownResample, pickRecorderMime, speechTimeoutMs,
+} from '../src/services/voiceConversation.ts'
+import { detectWakeWord } from '../src/utils/wakeWord.ts'
+
+test('seva busy/limit par session band nahi hota, ruk ke khud phir sunta hai', async () => {
+  const h = harness()
+  try {
+    h.loop.start(); h.finish(); await settle()
+    const listenedBefore = h.calls.listened
+    h.input().error('Awaaz wali seva abhi busy hai. Kuch second ruk ke dobara bolo.')
+    assert.equal(h.loop.snapshot().enabled, true)
+    assert.match(h.loop.snapshot().message, /6 second ruk ke khud phir sunungi/)
+    assert.equal(h.calls.listened, listenedBefore)
+    await new Promise((resolve) => setTimeout(resolve, 6300))
+    assert.equal(h.calls.listened, listenedBefore + 1)
+    assert.equal(h.loop.snapshot().phase, 'listening')
+    h.input().error('Awaaz wali seva ki limit lag gayi hai. Ek minute ruk ke dobara bolo — kuch bheja nahi gaya.')
+    assert.equal(h.loop.snapshot().enabled, true)
+    assert.match(h.loop.snapshot().message, /20 second ruk ke khud phir sunungi/)
+  } finally { h.loop.stop(false) }
+})
+
+test('VAD: pankhe ka shor bolna nahi banta, shor se upar ki awaaz banti hai', () => {
+  const fan = createVadGate(0.01)
+  for (let i = 0; i < 20; i++) assert.equal(fan.update(0.01, false), false)
+  assert.equal(fan.update(0.06, false), true)
+  const seekha = createVadGate()
+  let last = true
+  for (let i = 0; i < 30; i++) last = seekha.update(0.01, true)
+  assert.ok(seekha.floor > 0.004)
+  assert.equal(seekha.update(0.01, true), false)
+  assert.equal(last, false)
+  const shant = createVadGate()
+  assert.equal(shant.update(0.004, false), true)
+  assert.equal(shant.update(0.001, false), false)
+})
+
+test('Safari mime: mp4 chuna jaata hai, mu-law WAV backend ki seema me hai', () => {
+  assert.equal(pickRecorderMime((mime) => mime === 'audio/mp4'), 'audio/mp4')
+  assert.equal(pickRecorderMime((mime) => mime.includes('webm')), 'audio/webm;codecs=opus')
+  assert.equal(pickRecorderMime(() => false), undefined)
+  const wav = encodeMulawWav(new Float32Array(8000 * 110))
+  assert.equal(String.fromCharCode(...wav.slice(0, 4)), 'RIFF')
+  assert.equal(String.fromCharCode(...wav.slice(8, 12)), 'WAVE')
+  assert.ok(wav.length <= 960_000)
+  assert.equal(wav[44], 0xff)
+  const loud = encodeMulawWav(new Float32Array([0.9, -0.9]))
+  assert.notEqual(loud[44], loud[45])
+  const mono = mixdownResample([new Float32Array(48000).fill(0.5)], 48000)
+  assert.equal(mono.length, 8000)
+  assert.ok(Math.abs(mono[0] - 0.5) < 0.001)
+})
+
+function fakeListenHost(options: {
+  mime?: string; supported?: (mime: string) => boolean; level?: number
+  getUserMedia?: () => Promise<unknown>; track?: Record<string, unknown>; chunkSize?: number
+  decode?: () => Promise<unknown>
+}) {
+  class Engine {
+    state = 'running'; destination = {}
+    resume() { return Promise.resolve() }
+    close() { this.state = 'closed'; return Promise.resolve() }
+    createMediaStreamSource() { return { connect() {}, disconnect() {} } }
+    createAnalyser() {
+      return { fftSize: 1024, connect() {}, disconnect() {},
+        getFloatTimeDomainData(samples: Float32Array) { samples.fill(options.level ?? 0.02) } }
+    }
+    decodeAudioData() {
+      return options.decode ? options.decode() : Promise.resolve({
+        numberOfChannels: 1, sampleRate: 48000,
+        getChannelData: () => new Float32Array(48000).fill(0.2),
+      })
+    }
+  }
+  class Recorder {
+    static isTypeSupported(mime: string) { return options.supported ? options.supported(mime) : true }
+    state = 'inactive'; mimeType = options.mime ?? 'audio/webm;codecs=opus'
+    ondataavailable: ((e: { data: Blob }) => void) | null = null
+    onstop: (() => void) | null = null; onerror: (() => void) | null = null
+    start() { this.state = 'recording'; this.ondataavailable?.({ data: new Blob(['x'.repeat(options.chunkSize ?? 4000)], { type: this.mimeType }) }) }
+    stop() { if (this.state !== 'recording') return; this.state = 'inactive'; this.onstop?.() }
+  }
+  const track = options.track ?? { label: 'Test Mic', stop() {} }
+  return {
+    AudioContext: Engine, MediaRecorder: Recorder,
+    navigator: { mediaDevices: { getUserMedia: options.getUserMedia ?? (async () => ({ getAudioTracks: () => [track], getTracks: () => [track] })) } },
+  } as unknown as Window
+}
+const readyApi = (over: Partial<LocalVoiceApi> = {}): LocalVoiceApi => ({
+  getLocalVoiceStatus: async () => ({ enabled: true, transcription_ready: true, playback_ready: true, stt_provider: 'gemini', output_provider: 'gemini' }),
+  synthesizeLocalSpeech: async () => { throw new Error('nahi bulana tha') },
+  transcribeLocalAudio: async () => ({ text: 'joote dikhao', confidence: 0.9 }),
+  ...over,
+})
+
+test('Safari mp4 recording WAV ban kar STT ko jaati hai', async () => {
+  let clipType = '', clipSize = 0
+  const io = createLocalVoiceIO(readyApi({
+    transcribeLocalAudio: async (clip) => { clipType = clip.type; clipSize = clip.size; return { text: 'joote dikhao', confidence: 0.9 } },
+  }), fakeListenHost({ mime: 'audio/mp4', supported: (mime) => mime === 'audio/mp4' }))
+  const result = await new Promise<string>((resolve) => {
+    const handle = io.listen({
+      partial() {}, final: (text) => resolve(`final:${text}`),
+      error: (message) => resolve(`error:${message}`), end: () => resolve('end'), quiet: () => resolve('quiet'),
+    })
+    setTimeout(() => handle.finish?.(), 80)
+  })
+  assert.equal(result, 'final:joote dikhao')
+  assert.equal(clipType, 'audio/wav')
+  assert.equal(clipSize, 44 + 8000)
+  io.dispose?.()
+})
+
+test('bytes seema paar ho to boli baat phenki nahi jaati, utni bhej di jaati hai', async () => {
+  let transcribed = 0
+  const host = fakeListenHost({ chunkSize: 950_000 })
+  const io = createLocalVoiceIO(readyApi({
+    transcribeLocalAudio: async () => { transcribed++; return { text: 'lambi baat', confidence: 0.9 } },
+  }), host)
+  const result = await new Promise<string>((resolve) => {
+    io.listen({
+      partial() {}, final: (text) => resolve(`final:${text}`),
+      error: (message) => resolve(`error:${message}`), end: () => resolve('end'),
+    })
+  })
+  assert.equal(result, 'final:lambi baat')
+  assert.equal(transcribed, 1)
+  io.dispose?.()
+})
+
+test('mic asthaayi busy ho to ek baar ruk ke phir maanga jaata hai', async () => {
+  let calls = 0
+  const track = { label: 'Test Mic', stop() {} }
+  const io = createLocalVoiceIO(readyApi(), fakeListenHost({
+    getUserMedia: async () => {
+      calls++
+      if (calls === 1) throw Object.assign(new Error('busy'), { name: 'NotReadableError' })
+      return { getAudioTracks: () => [track], getTracks: () => [track] }
+    },
+  }))
+  const result = await new Promise<string>((resolve) => {
+    const handle = io.listen({
+      partial() {}, final: (text) => resolve(`final:${text}`),
+      error: (message) => resolve(`error:${message}`), end: () => resolve('end'),
+    })
+    setTimeout(() => handle.finish?.(), 900)
+  })
+  assert.equal(result, 'final:joote dikhao')
+  assert.equal(calls, 2)
+  io.dispose?.()
+})
+
+test('mic pal-bhar mute ho to turn nahi marta, lamba mute wajah deta hai', async () => {
+  const track: Record<string, unknown> = { label: 'Test Mic', stop() {} }
+  const io = createLocalVoiceIO(readyApi(), fakeListenHost({ track }))
+  const errors: string[] = []
+  const handle = io.listen({
+    partial() {}, final() {}, error: (message) => errors.push(message), end() {},
+  })
+  await new Promise((resolve) => setTimeout(resolve, 80))
+  ;(track.onmute as () => void)()
+  await new Promise((resolve) => setTimeout(resolve, 200))
+  ;(track.onunmute as () => void)()
+  await new Promise((resolve) => setTimeout(resolve, 1700))
+  assert.deepEqual(errors, [])
+  ;(track.onmute as () => void)()
+  await new Promise((resolve) => setTimeout(resolve, 1700))
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /mute ho gaya/)
+  handle(); io.dispose?.()
+})
+
+test('TTS beech me fail ho to local awaaz sirf bacha hissa bolti hai', async () => {
+  const wav = btoa('RIFF' + String.fromCharCode(40, 0, 0, 0) + 'WAVE' + 'audio')
+  let synthesized = 0, localSpoken = ''
+  class Engine {
+    state = 'running'; destination = {}
+    resume() { return Promise.resolve() }
+    close() { this.state = 'closed'; return Promise.resolve() }
+    decodeAudioData() { return Promise.resolve({}) }
+    createBufferSource() {
+      const source = { buffer: null, onended: null as (() => void) | null, connect() {}, disconnect() {},
+        start() { queueMicrotask(() => source.onended?.()) }, stop() { source.onended?.() } }
+      return source
+    }
+  }
+  class Utterance { voice: unknown = null; lang = ''; text: string; onstart: (() => void) | null = null; onend: (() => void) | null = null; onerror: (() => void) | null = null; constructor(text: string) { this.text = text } }
+  const host = {
+    AudioContext: Engine, SpeechSynthesisUtterance: Utterance,
+    speechSynthesis: {
+      getVoices: () => [{ lang: 'hi-IN', localService: true }],
+      cancel() {}, speak(u: Utterance) { localSpoken += u.text; u.onstart?.(); u.onend?.() },
+      addEventListener() {}, removeEventListener() {},
+    },
+  } as unknown as Window
+  const io = createLocalVoiceIO(readyApi({
+    synthesizeLocalSpeech: async () => {
+      synthesized++
+      if (synthesized === 1) return { audio_base64: wav, content_type: 'audio/wav' as const }
+      throw Object.assign(new Error('rate'), { code: 'GEMINI_TTS_RATE_LIMITED' })
+    },
+  }), host)
+  const text = 'Pehla hissa baj gaya hai aur ye kaafi lamba hai taaki pehla tukda alag bane. Dusra hissa bacha hai jo local awaaz bolegi, pehla dobara nahi bajega.'
+  const result = await new Promise<string>((resolve) => io.speak(text, () => resolve('done'), resolve))
+  assert.equal(result, 'done')
+  assert.match(localSpoken, /Dusra hissa bacha hai/)
+  assert.doesNotMatch(localSpoken, /Pehla hissa/)
+  io.dispose?.()
+})
+
+test('speaker ki awaaz ka tukda echo hai, brain ko nahi jaata; lambi awaaz seema lambai se', async () => {
+  assert.ok(speechTimeoutMs('x'.repeat(2000)) > 200_000)
+  assert.equal(speechTimeoutMs('chhota'), 90_000)
+  const h = harness()
+  try {
+    h.loop.start(); h.loop.submit('jawab sunao'); await tick()
+    assert.equal(h.loop.snapshot().phase, 'speaking')
+    h.finish(); await settle()
+    h.input().final('Jawab: jawab sunao', 0.95)
+    await tick()
+    assert.deepEqual(h.calls.turns, ['jawab sunao'])
+  } finally { h.loop.stop(false) }
+})
+
+test('wake word wani roop bhi pakadta hai, panel ke voice raaste jude hain', () => {
+  assert.equal(detectWakeWord('Wani, ghadi dikhao').wake, true)
+  const panel = src('src/components/saarthi/SaarthiPanel.tsx')
+  assert.match(panel, /snapshot\.phase === 'listening' \|\| snapshot\.phase === 'confirming'/)
+  assert.match(panel, /voiceSession\.phase === 'listening' \? voice\.current\?\.finishListening\(\)/)
+  assert.match(panel, /if \(busy \|\| erasing\)/)
+  assert.match(panel, /recognitionStartedAt/)
+  assert.match(panel, /resultIndex/)
+})

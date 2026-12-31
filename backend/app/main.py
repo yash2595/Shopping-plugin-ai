@@ -339,6 +339,17 @@ def create_app() -> FastAPI:
                 "provider, not a real model (ENV=%s)",
                 settings.ENV,
             )
+        # Voice engine pehle se bana lo: provider module import aur
+        # config jaanch startup par ho jaye, pehli boli hui baat par
+        # nahi (cold start par har second bhaari padta hai). Koi
+        # network/quota call nahi hoti; nakami par app phir bhi
+        # chalegi aur voice status imaandaar not-ready dikhayega.
+        try:
+            from app.services.local_voice import engine_from_settings
+
+            engine_from_settings(settings).status()
+        except Exception:
+            logger.warning("voice engine warm-up failed", exc_info=False)
         worker_handle = None
         try:
             async with AsyncExitStack() as stack:

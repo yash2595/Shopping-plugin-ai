@@ -88,9 +88,12 @@ def test_local_voice_uses_owned_quota_and_strict_bounded_transport(api, monkeypa
         def status(self):
             return VoiceStatus(enabled=True, transcription_ready=True, playback_ready=True)
 
-        async def run(self, method, data):
+        async def run(self, method, data, kind=None):
             calls.append(data)
             return method(data)
+
+        def validate_audio(self, data):
+            return None
 
         def transcribe(self, data):
             return TranscriptRead(text="open flipkart", confidence=0.9, duration_seconds=2)

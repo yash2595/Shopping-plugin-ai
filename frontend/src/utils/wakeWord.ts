@@ -6,7 +6,7 @@
  * - Ek baar jagke cooldown: wahi awaaz dobara nahi jagayegi.
  * Transcript yahan se aage nahi jata; jagna hi iska kaam hai. */
 export interface WakeDecision { wake: boolean; command: string; reason: string }
-const WAKE = /^(?:hey\s+|hi\s+|hello\s+|namaste\s+)?(?:vaani|vani|वाणी|वानी)(?:\s*[,!.:;-]\s*|\s+|$)/i
+const WAKE = /^(?:hey\s+|hi\s+|hello\s+|namaste\s+)?(?:vaani|vani|wani|वाणी|वानी)(?:\s*[,!.:;-]\s*|\s+|$)/i
 export function detectWakeWord(
   transcript: string,
   options: { confidence?: number | null; now?: number; lastWakeAt?: number; cooldownMs?: number } = {},
