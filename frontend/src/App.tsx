@@ -225,10 +225,13 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
   useEffect(() => { analysisConsentRef.current = analysisConsent }, [analysisConsent])
   useEffect(() => { panelOpenRef.current = isSaarthiPanelOpen }, [isSaarthiPanelOpen])
   const handleVoiceListening = useCallback((listening: boolean) => setAgentRunState(listening ? 'listening' : 'idle'), [])
-  // Server judav taaza rahe: panel khulne par aur har 30 second me
-  // health check. Fail ho to purana "juda hai" nahi tika rahega.
+  // Server judav taaza rahe aur free-tier server pehle se jaga rahe:
+  // page khulte hi health check (pre-warm), phir har 30 second me.
+  // Pehle ye sirf panel khulne par hota tha — user panel kholkar
+  // turant bolta tha aur pehli voice call 40+ second cold start me
+  // atki rehti thi, screen par wajah bhi nahi dikhti thi.
+  // Fail ho to purana "juda hai" nahi tika rahega.
   useEffect(() => {
-    if (!isSaarthiPanelOpen) return
     let live = true
     const check = () => {
       void apiClient.getHealth().then(
@@ -239,7 +242,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     check()
     const timer = setInterval(check, 30_000)
     return () => { live = false; clearInterval(timer) }
-  }, [isSaarthiPanelOpen])
+  }, [])
 
   const activeTab = tabs.find((tab) => tab.id === activeTabId) || tabs[0]
   const currentUrl = activeTab?.url || 'https://www.google.com'

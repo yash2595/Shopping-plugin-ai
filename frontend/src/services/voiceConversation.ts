@@ -302,7 +302,16 @@ export class VoiceConversation {
           clearTimeout(this.timer)
           this.publishDebug({ stage: 'Recording server ko bheji — jawab ka intezaar', serverReply: 'intezaar…' })
           this.publish({ phase: 'thinking', message: 'Aapki awaaz samajh rahi hoon…' })
-          this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Awaaz samajhne me bahut der ho gayi. Dobara bolo ya type karke bhej do.') }, 120000)
+          // Cold start par jawab 40+ second le sakta hai. Lambi
+          // khamoshi me user ko lagta hai awaaz kaam hi nahi kar
+          // rahi — der ki wajah screen par saaf batao, boli baat
+          // surakshit hai ye bhi.
+          this.timer = setTimeout(() => {
+            if (!this.valid(epoch) || this.state.phase !== 'thinking') return
+            this.publish({ message: 'Server jag raha hai, isliye der lag rahi hai — aapki boli baat surakshit hai, intezaar karo, dobara bolne ki zaroorat nahi.' })
+            this.publishDebug({ stage: 'Server jag raha hai — jawab ka intezaar jaari' })
+            this.timer = setTimeout(() => { if (this.valid(epoch)) this.fail('Awaaz samajhne me bahut der ho gayi. Dobara bolo ya type karke bhej do.') }, 112000)
+          }, 8000)
         },
         partial: (text) => { if (!settled && this.valid(epoch)) this.publish({ transcript: Array.from(text).slice(0, 2000).join('') }) },
         final: (text, confidence) => {

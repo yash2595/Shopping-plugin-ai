@@ -614,6 +614,9 @@ export class ShoppingApiClient {
     const safeRetry = [
       '/v1/ai/voice/status', '/v1/ai/voice/transcribe',
       '/v1/ai/voice/synthesize', '/v1/shortcuts', '/v1/scheduled-tasks',
+      // Brain route sirf samajhta hai, koi action execute nahi karta —
+      // jagte server par 502 aaye to boli baat wahi na mare.
+      '/v1/brain/route',
     ].includes(path)
     const run = () => safeRetry ? this.withWakeRetry(call) : call()
     try { return await run() } catch (error) {

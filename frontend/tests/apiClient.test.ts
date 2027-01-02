@@ -224,6 +224,25 @@ describe('ShoppingApiClient Integration Unit Tests', () => {
     assert.equal(statusCalls, 2)
   })
 
+  test('brain route jagte server par 502 aaye to dobara koshish karke safal hota hai', async () => {
+    let brainCalls = 0
+    const client = new ShoppingApiClient({
+      baseUrl: 'http://test-backend:8000',
+      tokenProvider: createMockTokenProvider('tok'),
+      wakeRetryDelaysMs: [1, 1],
+      customFetch: async () => {
+        brainCalls++
+        if (brainCalls < 3) return new Response('<html>502</html>', { status: 502 })
+        return Response.json({
+          heard: 'joote chahiye', understood: 'joote chahiye', route: 'shopping',
+          intent: 'requirements', brain_source: 'model',
+        })
+      },
+    })
+    assert.equal((await client.routeBrain('joote chahiye')).route, 'shopping')
+    assert.equal(brainCalls, 3)
+  })
+
   test('shortcut list token na ho to pehchan banakar aati hai, offline nahi dikhti', async () => {
     const paths: string[] = []
     const client = new ShoppingApiClient({
