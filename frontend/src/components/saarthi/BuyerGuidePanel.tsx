@@ -109,6 +109,13 @@ export const BuyerGuidePanel: React.FC<BuyerGuidePanelProps> = ({ marketResult, 
     <section aria-label="Kharidne ki guide" className="rounded-xl border border-emerald-900 bg-emerald-950/20 p-3 space-y-3 text-xs text-neutral-200 select-text">
       <div>
         <h3 className="font-semibold text-emerald-200">Kharidne ki guide — saboot ke saath</h3>
+        {(category || budgetMax) && (
+          <p className="mt-1 text-neutral-200">
+            {category ? `Cheez: ${category}` : ''}
+            {category && budgetMax ? ' · ' : ''}
+            {budgetMax ? `Budget: ₹${budgetMax.toLocaleString('en-IN')} ke andar` : ''}
+          </p>
+        )}
         {guideLabel && <p className="mt-1 text-neutral-400">{guideLabel}</p>}
         <p className="mt-1 text-amber-200">{guide.honestNote}</p>
         <p className="mt-1 text-neutral-400">{guide.checkoutNote}</p>

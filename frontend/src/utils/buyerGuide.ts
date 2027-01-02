@@ -378,21 +378,35 @@ export function applyBuyerFeedback(
 export const BUYER_GUIDE_FEEDBACK_NOTE =
   '“Pasand nahi / aisa aur dikhao” server par save karne ki koshish hoti hai; save na ho to screen par saaf likha aayega, nakli save nahi bolungi.'
 
-/** Buyer pasand server feedback record me bandhi hai (route alag). */
-export const BUYER_FEEDBACK_ROUTE = 'buyer_guide'
+/**
+ * Buyer pasand server feedback record me bandhi hai. Backend ke
+ * BrainRoute enum me 'buyer_guide' hai hi nahi (shopping/email/doctor/
+ * form/reminder/bill/travel/emergency/general) — wo bhejne par har
+ * baar 422 aata tha aur pasand save hi nahi hoti thi. Isliye route
+ * 'general' jata hai aur pehchan correction ke 'buyer_guide:' prefix
+ * se hoti hai, taaki dusra general feedback yahan na ghuse.
+ */
+export const BUYER_FEEDBACK_ROUTE = 'general'
 export function buyerFeedbackCorrection(title: string, kind: 'not_interested' | 'more_like_this'): string {
-  return `${kind}:${title.trim().slice(0, 180)}`
+  return `buyer_guide:${kind}:${title.trim().slice(0, 180)}`
 }
 /** Server se aaye feedback records se pasand wapas banao; aakhri
- *  faisla jeet-ta hai, dusre route ka record yahan nahi ghusta. */
+ *  faisla jeet-ta hai, dusre kaam ka record yahan nahi ghusta.
+ *  Purana 'buyer_guide' route wala record (backend enum me aaye to)
+ *  bhi padha jayega. */
 export function buyerFeedbackFromRecords(
   records: Array<{ route?: string; correction?: string | null }>,
 ): BuyerGuideFeedback {
   let feedback: BuyerGuideFeedback = { notInterested: [], moreLikeThis: [] }
   // Backend naya-pehle deta hai; purana-pehle chalao taaki aakhri jeete.
   for (const record of [...records].reverse()) {
-    if (record.route !== BUYER_FEEDBACK_ROUTE || !record.correction) continue
-    const match = /^(not_interested|more_like_this):(.+)$/.exec(record.correction.trim())
+    if (!record.correction) continue
+    const correction = record.correction.trim()
+    const match = record.route === BUYER_FEEDBACK_ROUTE
+      ? /^buyer_guide:(not_interested|more_like_this):(.+)$/.exec(correction)
+      : record.route === 'buyer_guide'
+        ? /^(?:buyer_guide:)?(not_interested|more_like_this):(.+)$/.exec(correction)
+        : null
     if (match) feedback = applyBuyerFeedback(feedback, match[2], match[1] as 'not_interested' | 'more_like_this')
   }
   return feedback

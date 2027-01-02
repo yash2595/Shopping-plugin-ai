@@ -347,6 +347,33 @@ def build_plan(intent: BrainIntent, *, goal: str, max_steps: int = 8) -> Plan:
                 verification="Options asal source se aaye, invent nahi",
             )
         )
+    elif intent.skill == "shortcut":
+        steps.append(
+            PlanStep(
+                step_id="shortcut_proposal",
+                title="Shortcut ka kaam aur bol confirm karna",
+                kind="propose",
+                verification="User ne kaam/bol confirm kiya, tabhi shortcut bana/chala",
+            )
+        )
+    elif intent.skill == "scheduled":
+        steps.append(
+            PlanStep(
+                step_id="scheduled_proposal",
+                title="Scheduled task ka kaam aur samay confirm karna",
+                kind="propose",
+                verification="User ne kaam/samay confirm kiya, tabhi schedule bana",
+            )
+        )
+    elif intent.skill == "buyer_guide":
+        steps.append(
+            PlanStep(
+                step_id="buyer_guide",
+                title="Saboot wale options se buyer guide banana",
+                kind="compare",
+                verification="Salah sirf asal keemat/rating saboot par hai, invent nahi",
+            )
+        )
     else:
         steps.append(
             PlanStep(
@@ -366,6 +393,9 @@ def build_plan(intent: BrainIntent, *, goal: str, max_steps: int = 8) -> Plan:
             "create_bill": "Bill/recharge record banana (proposal)",
             "mark_bill_paid": "Bill paid mark karna (proposal)",
             "create_travel_plan": "Yatra plan banana (proposal, booking nahi)",
+            "create_shortcut": "Shortcut banana (proposal)",
+            "run_shortcut": "Saved shortcut chalana (proposal)",
+            "create_scheduled_task": "Scheduled task banana (proposal)",
         }
         steps.append(
             PlanStep(

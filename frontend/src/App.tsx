@@ -61,7 +61,15 @@ import {
 import { LEDGER_LIMIT, gatedAvatarState } from './utils/whiteBox.ts'
 import { siteBlockForUrl, type SitePermissionRule } from './utils/sitePermissions.ts'
 import { maskSecrets } from './utils/secretMask.ts'
-import type { ShortcutRead } from './types/parity.ts'
+import {
+  formatIstTime, SCHEDULE_RECURRENCE_LABELS,
+  type ScheduledTaskCreate, type ShortcutCreate, type ShortcutRead,
+} from './types/parity.ts'
+import {
+  buyerGuideSeedFromBrain, parityErrorMessage, scheduledCreateDraft,
+  scheduledListReply, shortcutCreateDraft, shortcutListReply,
+  shortcutRunDraft, type ParityAction,
+} from './utils/parityBrain.ts'
 
 function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
   const [tabs, setTabs] = useState<BrowserTab[]>(initialTabs)
@@ -145,6 +153,21 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
   const [travelRefresh, setTravelRefresh] = useState(0)
   const pendingTravel = useRef<{ draft: TravelDraft } | null>(null)
   const travelBusy = useRef(false)
+  // Shortcut/scheduled bolkar wala confirmation. Pending ek hi
+  // rehta hai: "haan" par ek baar asal API, "nahi"/nayi baat par
+  // chhod diya jata hai — bina haan dangerous kabhi nahi.
+  type PendingParity =
+    | { action: 'shortcut_create'; payload: ShortcutCreate }
+    | { action: 'shortcut_run'; payload: { phrase: string } }
+    | { action: 'scheduled_create'; payload: ScheduledTaskCreate }
+  const pendingParity = useRef<PendingParity | null>(null)
+  const parityBusy = useRef(false)
+  const [shortcutScheduleRefresh, setShortcutScheduleRefresh] = useState(0)
+  // Buyer guide panel seed: brain category/budget wahi khulega,
+  // nonce badle to panel saamne scroll bhi hoga.
+  const [buyerGuideSeed, setBuyerGuideSeed] = useState<{
+    category: string; budgetMax: number | null; nonce: number
+  } | null>(null)
   const [uniqueCapturedReviews, setUniqueCapturedReviews] = useState<ReviewTrustInput[]>([])
   const [emailCard, setEmailCard] = useState<{ draft: EmailDraft; stage: EmailStage; status?: string } | null>(null)
   const [healthCard, setHealthCard] = useState<{ summary: string; stage: HealthStage; status?: string } | null>(null)
@@ -611,6 +634,8 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
       setConversation([]); setLedger([]); setBrainRoute(null); brainRouteRef.current = null
       emailFlow.reset(); bookingFlow.reset(); setIntegrationBusyBoth(false)
       setEmailCard(null); setHealthCard(null); setUniqueSection(null); setUniqueCapturedReviews([])
+      pendingParity.current = null; pendingReminderBill.current = null; pendingTravel.current = null
+      setBuyerGuideSeed(null); shortcutsRef.current = []
       setWorkflow(null); workflowRef.current = null
       setPrivacyStatus('Aapka Vaani account mit gaya. Bahari identity wala account isse nahi mita — wahi pehchan se dobara aao to naya khaali account ban sakta hai.')
     } catch (error) { privacyFail(error) } finally {
@@ -675,7 +700,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         rating: review.rating,
         text: review.text,
         ...(review.verified_purchase_observed != null
-          ? { verified: review.verified_purchase_observed } : {}),
+          ? { verifiedPurchase: review.verified_purchase_observed } : {}),
       }))
     setUniqueCapturedReviews(captured)
     setUniqueSection(section)
@@ -721,6 +746,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     brainRoute: BrainRouteResponse | null,
   ): Promise<void> => {
     pendingTravel.current = null
+    pendingParity.current = null
     // Brain intent naam se kaam tay karo; na mile to boli gayi baat se.
     const brainIntent = (brainRoute?.intent || '').toLowerCase()
     const fromText = reminderBillIntentFromText(question)
@@ -986,6 +1012,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     brainRoute: BrainRouteResponse | null,
   ): Promise<void> => {
     pendingReminderBill.current = null
+    pendingParity.current = null
     const draft = brainRoute
       ? travelDraftFromBrain(brainRoute, question)
       : travelDraftFromText(question)
@@ -1103,6 +1130,147 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     return true
   }
 
+  // Shortcut/scheduled/buyer-guide brain route se: suna -> samjha ->
+  // summary -> "haan" par hi asal API (create/run/schedule). List
+  // seedhi backend se, buyer-guide panel category/budget ke saath
+  // khulta hai. Adhura draft sawaal hai, API kabhi nahi jata.
+  const PARITY_NO_CONSENT =
+    'Pehle upar analysis ki izaazat on karo — tabhi shortcut/schedule backend jayega. Abhi kuch bheja nahi gaya hai aur kuch bana/chala bhi nahi hai. Izaazat on karke dobara bolo.'
+
+  const askParityConfirmation = (
+    pending: PendingParity, summary: string, question: string,
+  ) => {
+    pendingReminderBill.current = null
+    pendingTravel.current = null
+    pendingParity.current = pending
+    setIsSaarthiPanelOpen(true)
+    lastRouteRef.current = pending.action === 'scheduled_create' ? 'scheduled' : 'shortcut'
+    setParsedIntent(pending.action === 'shortcut_create'
+      ? 'Shortcut banana'
+      : pending.action === 'shortcut_run'
+        ? 'Saved shortcut chalana'
+        : 'Kaam samay par rakhna')
+    recordLedger([
+      ledgerEntry('heard', 'shortcut', `Aapne kaha: "${question}"`),
+      ledgerEntry('needs_input', 'shortcut',
+        `${summary} Pakki haan ka intezaar hai — abhi kuch bana/chala nahi hai.`),
+    ])
+    appendTurn('assistant', summary)
+    skillNeedsInput.current = true
+    setAgentRunState('completed')
+  }
+
+  const handleParityTurn = async (
+    question: string,
+    action: ParityAction,
+    route: BrainRouteResponse,
+  ): Promise<void> => {
+    pendingReminderBill.current = null
+    pendingTravel.current = null
+    pendingParity.current = null
+    setIsSaarthiPanelOpen(true)
+    lastRouteRef.current = route.route
+    appendTurn('user', question)
+    const skill: SkillId = action === 'buyer_guide' ? 'shopping' : 'shortcut'
+    setParsedIntent(action === 'shortcut_create' ? 'Shortcut banana'
+      : action === 'shortcut_run' ? 'Saved shortcut chalana'
+        : action === 'shortcut_list' ? 'Saved shortcut list'
+          : action === 'scheduled_create' ? 'Kaam samay par rakhna'
+            : action === 'scheduled_list' ? 'Samay wale kaam list'
+              : 'Kharidne ki guide')
+    recordLedger([
+      ledgerEntry('heard', skill, `Aapne kaha: "${question}"`),
+      ledgerEntry('understood', skill,
+        `Maine samjha ye ${action === 'buyer_guide' ? 'buyer guide' : action.startsWith('scheduled') ? 'samay wala kaam' : 'saved shortcut'} wala kaam hai.`),
+    ])
+    skillNeedsInput.current = true
+
+    if (action === 'buyer_guide') {
+      const seed = buyerGuideSeedFromBrain(route, budgetFromSlot(route.slots?.budget))
+      if (!seed.ok) {
+        recordLedger([ledgerEntry('needs_input', skill,
+          'Cheez ka naam adhura hai — sawaal poochh rahi hoon, guide abhi nahi khuli.')])
+        appendTurn('assistant', seed.question)
+        setAgentRunState('completed')
+        return
+      }
+      setBuyerGuideSeed((current) => ({
+        category: seed.category,
+        budgetMax: seed.budgetMax,
+        nonce: (current?.nonce ?? 0) + 1,
+      }))
+      recordLedger([
+        ledgerEntry('doing', skill,
+          `${seed.category} ka buyer guide panel khol rahi hoon${seed.budgetMax ? `, budget ₹${seed.budgetMax.toLocaleString('en-IN')} ke andar` : ''}.`),
+        ledgerEntry('verified', skill,
+          'Buyer guide panel khul gaya aur category/budget wahi bhara hai. Salah sirf saboot wale options par hogi — saboot na ho to panel imaandaari se wahi bolega.'),
+      ])
+      appendTurn('assistant', seed.summary)
+      setAgentRunState('completed')
+      return
+    }
+
+    if (!analysisConsent) {
+      recordLedger([ledgerEntry('needs_input', skill, PARITY_NO_CONSENT)])
+      appendTurn('assistant', PARITY_NO_CONSENT)
+      setAgentRunState('completed')
+      return
+    }
+
+    if (action === 'shortcut_list' || action === 'scheduled_list') {
+      setAgentRunState('processing')
+      try {
+        if (action === 'shortcut_list') {
+          recordLedger([ledgerEntry('doing', skill, 'Saved shortcut ki list la rahi hoon…')])
+          const rows = await apiClient.listShortcuts()
+          shortcutsRef.current = rows
+          recordLedger([ledgerEntry('verified', skill,
+            `List aa gayi — ${rows.length} saved shortcut hain.`)])
+          appendTurn('assistant', shortcutListReply(rows))
+        } else {
+          recordLedger([ledgerEntry('doing', skill, 'Samay par rakhe kaamo ki list la rahi hoon…')])
+          const rows = await apiClient.listScheduledTasks()
+          recordLedger([ledgerEntry('verified', skill,
+            `List aa gayi — ${rows.length} samay wale kaam hain.`)])
+          appendTurn('assistant', scheduledListReply(rows))
+        }
+        setShortcutScheduleRefresh((nonce) => nonce + 1)
+        setAgentRunState('completed')
+      } catch (error) {
+        const message = parityErrorMessage(error,
+          action === 'shortcut_list' ? 'Shortcut list laana' : 'Samay wale kaamo ki list laana')
+        recordLedger([ledgerEntry('failed', skill, message)])
+        appendTurn('assistant', message)
+        setAgentRunState('failed')
+      }
+      return
+    }
+
+    const draft = action === 'shortcut_create'
+      ? shortcutCreateDraft(route)
+      : action === 'shortcut_run'
+        ? shortcutRunDraft(route, question)
+        : scheduledCreateDraft(route)
+    if (!draft.ok) {
+      recordLedger([ledgerEntry('needs_input', skill,
+        'Jaankari adhuri hai — sawaal poochh rahi hoon, andaza nahi lagaya. Kuch bana/chala nahi hai.')])
+      appendTurn('assistant', draft.question)
+      setAgentRunState('completed')
+      return
+    }
+    // Summary + pending: asal API sirf "haan" par (handlePendingParity).
+    // User turn upar jud chuka hai, isliye yahan sirf pending rakho.
+    pendingParity.current = action === 'shortcut_create'
+      ? { action, payload: draft.payload as ShortcutCreate }
+      : action === 'shortcut_run'
+        ? { action, payload: draft.payload as { phrase: string } }
+        : { action, payload: draft.payload as ScheduledTaskCreate }
+    recordLedger([ledgerEntry('needs_input', skill,
+      `${draft.summary} Pakki haan ka intezaar hai — abhi kuch bana/chala nahi hai.`)])
+    appendTurn('assistant', draft.summary)
+    setAgentRunState('completed')
+  }
+
   // Khule page se yatra options padhna: pageAction raasta, document-
   // bound. Sirf padha jata hai; page badal jaye to mana ho jata hai.
   // Izaazat panel pehle jaanchta hai, yahan bhi pakka hai.
@@ -1191,7 +1359,9 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     const slots = gateClosed ? null : slotsLabel(route.slots)
     const routeSkill: SkillId = route.route === 'doctor' || route.route === 'emergency' ? 'health'
       : route.route === 'form' ? 'unique'
-        : route.route
+        : route.route === 'shortcut' || route.route === 'scheduled' ? 'shortcut'
+          : route.route === 'buyer_guide' ? 'shopping'
+            : route.route
     recordLedger([ledgerEntry('understood', routeSkill,
       `Maine samjha: ${route.understood} (${brainSourceLabel(route)}; ${memoryUsedLabel(route)}${slots ? `; ${slots}` : ''}${route.correction ? '; correction samjhi gayi' : ''})`)])
     // Auto-capture ka white-box hisaab: kya yaad kiya/mitaya, ya
@@ -1271,6 +1441,9 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
       case 'travel':
         await handleTravelTurn(question, 'brain', decision.section, route)
         return { handled: true, rulesFallback: false }
+      case 'parity':
+        await handleParityTurn(question, decision.action, route)
+        return { handled: true, rulesFallback: false }
       case 'workflow':
         appendTurn('user', question)
         recordLedger([ledgerEntry('doing', 'general',
@@ -1321,6 +1494,14 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
   const handleStartWorkflow = async () => {
     const route = brainRouteRef.current
     if (!route || workflowBusy) return
+    // Parity route workflow nahi banta — uska confirmation/panel
+    // wala raasta hai, retry yahan galat skill bhej deta.
+    if (['shortcut', 'scheduled', 'buyer_guide'].includes(route.route)) {
+      appendTurn('assistant',
+        'Ye shortcut/schedule/buyer-guide wala kaam hai — workflow retry yahan nahi chalega. '
+        + 'Kaam dobara bolo, main summary dikha kar pakki haan lekar hi aage badhungi.')
+      return
+    }
     if (workflowRef.current && !isTerminalWorkflow(workflowRef.current.status)) {
       appendTurn('assistant', 'Ek kadam wala kaam pehle se chal raha hai, isliye dusra nahi banaya. Pehle wala poora ho jaye ya band kar do, phir retry karo.')
       return
@@ -1359,6 +1540,180 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     return { offers: saved.offers.length, attached: true }
   }
 
+  // Haan ke baad shortcut asal me chalao: phrase backend resolve
+  // karta hai (POST /v1/shortcuts/run-by-phrase), phir capture
+  // offers judkar workflow aage badhta hai. Haalat jo hai wahi
+  // ledger/status me — waiting_confirmation par "ho gaya" kabhi nahi.
+  const executeShortcutRun = async (phrase: string): Promise<void> => {
+    recordLedger([ledgerEntry('doing', 'shortcut',
+      `Aapne haan kaha — "${phrase}" wala saved shortcut chala rahi hoon…`)])
+    const run = await apiClient.runShortcutByPhrase(phrase)
+    const known = shortcutsRef.current.find((row) => row.id === run.shortcut_id)
+    let workflowStatus = run.workflow_status
+    let needsConfirmation = run.needs_confirmation
+    let offersNote = ''
+    if (!needsConfirmation
+      && !['done', 'completed', 'failed', 'cancelled'].includes(workflowStatus)) {
+      try {
+        const attached = await attachCapturedOffers(
+          run.workflow_id, known?.goal || run.shortcut_name, known?.skill || 'general')
+        if (attached.attached) {
+          const continued = await apiClient.runWorkflow(run.workflow_id)
+          applyWorkflow(continued)
+          workflowStatus = continued.status
+          needsConfirmation = continued.status === 'waiting_confirmation'
+          if (isTerminalWorkflow(continued.status)) pendingPoller.current?.stop()
+          else {
+            pendingPoller.current?.start(continued.id)
+            pendingPoller.current?.wake()
+          }
+          offersNote = ` ${attached.offers} offers ke saath workflow aage badhaya hai.`
+        } else {
+          offersNote = ' Abhi capture kiya offers data nahi hai, isliye data wala step imaandaari se fail ho sakta hai — nakli result nahi aayega.'
+          recordLedger([ledgerEntry('doing', 'shortcut',
+            'Shortcut workflow bina capture offers ke chal raha hai — data wala step imaandaari se fail hoga, nakli result nahi aayega.')])
+          const current = await apiClient.getWorkflow(run.workflow_id).catch(() => null)
+          if (current) {
+            applyWorkflow(current)
+            workflowStatus = current.status
+            needsConfirmation = current.status === 'waiting_confirmation'
+            if (!isTerminalWorkflow(current.status)) {
+              pendingPoller.current?.start(current.id)
+              pendingPoller.current?.wake()
+            }
+          }
+        }
+      } catch (attachError) {
+        const attachMessage = attachError instanceof Error
+          ? attachError.message : 'offers workflow me nahi jude'
+        offersNote = ` Offers workflow me nahi jud paye (${attachMessage}) — data wala step imaandaari se fail ho sakta hai.`
+        recordLedger([ledgerEntry('failed', 'shortcut',
+          `Offers shortcut workflow me nahi jude — ${attachMessage}. Data wala step imaandaari se fail ho sakta hai.`)])
+      }
+    } else if (needsConfirmation) {
+      const current = await apiClient.getWorkflow(run.workflow_id).catch(() => null)
+      if (current) {
+        applyWorkflow(current)
+        if (!isTerminalWorkflow(current.status)) {
+          pendingPoller.current?.start(current.id)
+          pendingPoller.current?.wake()
+        }
+      }
+    }
+    const done = ['done', 'completed'].includes(workflowStatus)
+    const failed = ['failed', 'cancelled'].includes(workflowStatus)
+    const message = (needsConfirmation
+      ? `"${run.shortcut_name}" khatarnak kadam par ruka hai — pakki haan chahiye, bina haan aage nahi badhega. ${run.message}`
+      : done
+        ? `"${run.shortcut_name}" chal gaya — ${run.message}`
+        : failed
+          ? `"${run.shortcut_name}" poora nahi ho paya — ${run.message}`
+          : `"${run.shortcut_name}" shuru ho gaya hai, poora hona baaki hai — ${run.message}`) + offersNote
+    recordLedger([ledgerEntry(
+      needsConfirmation ? 'needs_input' : done ? 'verified' : failed ? 'failed' : 'doing',
+      'shortcut', message)])
+    appendTurn('assistant', message)
+    skillNeedsInput.current = needsConfirmation
+    setAgentRunState(done ? 'completed' : failed ? 'failed' : 'executing')
+    setShortcutScheduleRefresh((nonce) => nonce + 1)
+  }
+
+  // Pending parity confirmation ka jawab. Haan par ek hi baar asal
+  // API (busy guard double-haan rokta hai, pending pehle hat jata
+  // hai); nahi par kuch nahi hota; nayi baat aaye to pending chhod
+  // kar aam raasta chalta hai. Bina haan dangerous kabhi nahi.
+  const handlePendingParity = async (question: string): Promise<boolean> => {
+    const pending = pendingParity.current
+    if (!pending) return false
+    if (detectEmergency(question)) {
+      pendingParity.current = null
+      recordLedger([ledgerEntry('failed', 'general',
+        'Emergency wali baat hai — shortcut/schedule ka pending kaam chhod diya, kuch bana/chala nahi hai.')])
+      return false
+    }
+    if (isNoAnswer(question)) {
+      pendingParity.current = null
+      appendTurn('user', question)
+      recordLedger([ledgerEntry('failed', 'shortcut',
+        'Aapne haan nahi kaha — kuch bana/chala/schedule nahi hua.')])
+      appendTurn('assistant',
+        'Theek hai, nahi kiya. Kuch bana, chala ya schedule nahi hua hai. Sahi jaankari ke saath dobara bol sakte hain.')
+      skillNeedsInput.current = true
+      setAgentRunState('completed')
+      return true
+    }
+    const isYes = isYesAnswer(question)
+      || /^(haan\s+)?(chalao|chala do|schedule kar do|save kar do)[.!?]*$/i.test(question.trim())
+    if (!isYes) {
+      pendingParity.current = null
+      recordLedger([ledgerEntry('failed', 'shortcut',
+        'Nayi baat aa gayi, isliye pending confirmation chhod diya — kuch bana/chala/schedule nahi hua.')])
+      return false
+    }
+    if (parityBusy.current) {
+      appendTurn('user', question)
+      appendTurn('assistant', 'Ek minute, pichli koshish chal rahi hai — duplicate nahi hoga.')
+      skillNeedsInput.current = true
+      return true
+    }
+    pendingParity.current = null
+    appendTurn('user', question)
+    if (!analysisConsent) {
+      recordLedger([ledgerEntry('needs_input', 'shortcut', PARITY_NO_CONSENT)])
+      appendTurn('assistant', PARITY_NO_CONSENT)
+      skillNeedsInput.current = true
+      setAgentRunState('completed')
+      return true
+    }
+    parityBusy.current = true
+    setAgentRunState('processing')
+    const kaam = pending.action === 'shortcut_create' ? 'Shortcut banana'
+      : pending.action === 'shortcut_run' ? 'Shortcut chalana'
+        : 'Schedule banana'
+    try {
+      if (pending.action === 'shortcut_create') {
+        recordLedger([ledgerEntry('doing', 'shortcut',
+          `Aapne haan kaha — "${pending.payload.name}" shortcut bana rahi hoon…`)])
+        const created = await apiClient.createShortcut(pending.payload)
+        shortcutsRef.current = [created,
+          ...shortcutsRef.current.filter((row) => row.id !== created.id)]
+        recordLedger([ledgerEntry('verified', 'shortcut',
+          `Shortcut ban gaya — "${created.name}": "${created.trigger_phrase}" bolne par "${created.goal}" chalega. List me dikh raha hai.`)])
+        appendTurn('assistant',
+          `Ho gaya — "${created.name}" shortcut save ho gaya. Ab "${created.trigger_phrase}" bolo, `
+          + 'main pehle summary dikha kar pakki haan lungi, phir wahi kaam chalaungi.')
+        skillNeedsInput.current = true
+        setAgentRunState('completed')
+        setShortcutScheduleRefresh((nonce) => nonce + 1)
+      } else if (pending.action === 'scheduled_create') {
+        recordLedger([ledgerEntry('doing', 'shortcut',
+          `Aapne haan kaha — "${pending.payload.title}" samay par rakh rahi hoon…`)])
+        const created = await apiClient.createScheduledTask(pending.payload)
+        recordLedger([ledgerEntry('verified', 'shortcut',
+          `Schedule ban gaya — "${created.title}", agli baar ${formatIstTime(created.next_run_at ?? created.run_at)} chalega (${SCHEDULE_RECURRENCE_LABELS[created.recurrence].toLowerCase()}). List me dikh raha hai.`)])
+        appendTurn('assistant',
+          `Ho gaya — "${created.title}" samay par rakh diya. Agli baar `
+          + `${formatIstTime(created.next_run_at ?? created.run_at)} chalega `
+          + `(${SCHEDULE_RECURRENCE_LABELS[created.recurrence].toLowerCase()}). `
+          + 'Khatarnak kadam aaya to us samay bhi pakki haan maangegi, chupke se nahi karegi.')
+        skillNeedsInput.current = true
+        setAgentRunState('completed')
+        setShortcutScheduleRefresh((nonce) => nonce + 1)
+      } else {
+        await executeShortcutRun(pending.payload.phrase)
+      }
+    } catch (error) {
+      const message = parityErrorMessage(error, kaam)
+      recordLedger([ledgerEntry('failed', 'shortcut', message)])
+      appendTurn('assistant', `${message} Dobara karna ho to poori baat phir bolo.`)
+      skillNeedsInput.current = true
+      setAgentRunState('failed')
+    } finally {
+      parityBusy.current = false
+    }
+    return true
+  }
+
   const startWorkflowFromRoute = async (route: BrainRouteResponse, reason: string) => {
     if (workflowBusy || workflowBusyRef.current) return
     if (workflowRef.current && !isTerminalWorkflow(workflowRef.current.status)) return
@@ -1372,7 +1727,14 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
           : null
       const created = await apiClient.createWorkflow({
         goal: route.heard.slice(0, 500),
-        skill: route.route,
+        // Backend Skill literal me form/shortcut/scheduled/
+        // buyer_guide nahi hai — wo route yahan aaye to general.
+        skill: (['shopping', 'email', 'doctor', 'reminder', 'bill',
+          'travel', 'emergency', 'general'] as const)
+          .includes(route.route as never)
+          ? route.route as 'shopping' | 'email' | 'doctor' | 'reminder'
+            | 'bill' | 'travel' | 'emergency' | 'general'
+          : 'general',
         intent: route.intent.slice(0, 60),
         dangerous_action: dangerous,
         understood: route.understood.slice(0, 500),
@@ -1869,86 +2231,27 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     // "haan" wahi kaam poora karegi, brain/rules dobara faisla nahi
     // karenge — double-create kabhi nahi. Emergency isse bhi pehle hai
     // (pending chhod kar emergency raasta chalta hai).
+    if (await handlePendingParity(question)) return
     if (await handlePendingReminderBill(question)) return
     if (await handlePendingTravel(question)) return
-    // Save kiye kaam ki boli hui line asal me wahi kaam chalati hai —
-    // panel ka daava sach hai, sirf button nahi.
+    // Save kiye kaam ki boli hui line pehchani jati hai, par chalti
+    // pakki haan ke baad hi hai — dangerous run bina confirmation
+    // kabhi nahi, chahe bol exact trigger hi kyun na ho.
     const normalizePhrase = (value: string) => value.toLowerCase().trim()
       .replace(/[.!?।,]+$/u, '').replace(/\s+/g, ' ')
     const spokenShortcut = shortcutsRef.current.find((row) =>
       row.trigger_phrase && normalizePhrase(row.trigger_phrase) === normalizePhrase(question))
-    if (spokenShortcut) {
+    if (spokenShortcut && !detectEmergency(question)) {
       appendTurn('user', question)
       setUserRequest(question)
-      setAgentRunState('processing')
-      recordLedger([
-        ledgerEntry('heard', 'shortcut', `Aapne kaha: "${question}"`),
-        ledgerEntry('understood', 'shortcut', `Ye save kiye kaam "${spokenShortcut.name}" ki boli hui line hai.`),
-        ledgerEntry('doing', 'shortcut', `"${spokenShortcut.name}" chala rahi hoon.`),
-      ])
-      try {
-        // Boli hui line backend resolve karta hai (run-by-phrase) —
-        // panel ki list taaza na ho tab bhi bol gum nahi hoti.
-        const run = await apiClient.runShortcutByPhrase(question)
-        let workflowStatus = run.workflow_status
-        let offersNote = ''
-        if (!run.needs_confirmation
-          && !['done', 'completed', 'failed', 'cancelled'].includes(workflowStatus)) {
-          // Workflow offers ke saath chale: capture jodo, phir aage
-          // badhao. Attach fail ho to imaandaar error — chupke se
-          // bina data "ho gaya" kabhi nahi.
-          try {
-            const attached = await attachCapturedOffers(
-              run.workflow_id, spokenShortcut.goal, spokenShortcut.skill)
-            if (attached.attached) {
-              const continued = await apiClient.runWorkflow(run.workflow_id)
-              applyWorkflow(continued)
-              workflowStatus = continued.status
-              if (isTerminalWorkflow(continued.status)) pendingPoller.current?.stop()
-              else {
-                pendingPoller.current?.start(continued.id)
-                pendingPoller.current?.wake()
-              }
-              offersNote = ` ${attached.offers} offers ke saath workflow aage badhaya hai.`
-            } else {
-              offersNote = ' Abhi capture kiya offers data nahi hai, isliye data wala step imaandaari se fail ho sakta hai — nakli result nahi aayega.'
-              recordLedger([ledgerEntry('doing', 'shortcut',
-                'Shortcut workflow bina capture offers ke chal raha hai — data wala step imaandaari se fail hoga, nakli result nahi aayega.')])
-              const current = await apiClient.getWorkflow(run.workflow_id).catch(() => null)
-              if (current) {
-                applyWorkflow(current)
-                if (!isTerminalWorkflow(current.status)) {
-                  pendingPoller.current?.start(current.id)
-                  pendingPoller.current?.wake()
-                }
-              }
-            }
-          } catch (attachError) {
-            const attachMessage = attachError instanceof Error
-              ? attachError.message : 'offers workflow me nahi jude'
-            offersNote = ` Offers workflow me nahi jud paye (${attachMessage}) — data wala step imaandaari se fail hoga.`
-            recordLedger([ledgerEntry('failed', 'shortcut',
-              `Offers shortcut workflow me nahi jude — ${attachMessage}. Data wala step imaandaari se fail hoga.`)])
-          }
-        }
-        const done = ['done', 'completed'].includes(workflowStatus)
-        const message = (run.needs_confirmation
-          ? `"${spokenShortcut.name}" khatarnak kadam par ruka hai — pakki haan chahiye, bina haan aage nahi badhega.`
-          : done
-            ? `"${spokenShortcut.name}" chal gaya — ${run.message}`
-            : `"${spokenShortcut.name}" shuru ho gaya hai, poora hona baaki hai — ${run.message}`) + offersNote
-        recordLedger([ledgerEntry(
-          run.needs_confirmation ? 'needs_input' : done ? 'verified' : 'doing',
-          'shortcut', message)])
-        appendTurn('assistant', message)
-        skillNeedsInput.current = run.needs_confirmation
-        setAgentRunState(done ? 'completed' : 'idle')
-      } catch (error) {
-        const message = `"${spokenShortcut.name}" nahi chal paya — ${error instanceof Error ? error.message : 'server jawab nahi aaya'}.`
-        recordLedger([ledgerEntry('failed', 'shortcut', message)])
-        appendTurn('assistant', message)
-        setAgentRunState('failed')
-      }
+      askParityConfirmation(
+        { action: 'shortcut_run', payload: { phrase: question } },
+        `Maine ye suna hai — "${spokenShortcut.name}" shortcut chalana hai: `
+          + `"${spokenShortcut.trigger_phrase}" bolne par "${spokenShortcut.goal}" chalega. `
+          + 'Sahi hai? "Haan" bolo tabhi chalaungi, "nahi" bolo to kuch nahi chalega. '
+          + 'Shortcut ke andar khatarnak kadam ho to wahan phir alag pakki haan maangegi.',
+        question,
+      )
       return
     }
     // Pehle brain (consent ho to), wahi asal action chalata hai. Rules
@@ -2430,6 +2733,8 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
     capturedProducts.current.clear()
     setUniqueSection(null); setUniqueCapturedReviews([])
     setReminderBillSection(null); pendingReminderBill.current = null
+    pendingTravel.current = null; pendingParity.current = null
+    setBuyerGuideSeed(null)
     pendingPoller.current?.stop()
     brainSeq.current += 1; brainRouteRef.current = null; setBrainRoute(null)
     lastRouteRef.current = 'general'
@@ -2611,6 +2916,8 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
       onShortcutLedger={(phase, message) => recordLedger([ledgerEntry(phase, 'shortcut', message)])}
       onLedger={(phase, skill, message) => recordLedger([ledgerEntry(phase, skill, message)])}
       onShortcutsChanged={(rows) => { shortcutsRef.current = rows }}
+      shortcutScheduleRefresh={shortcutScheduleRefresh}
+      buyerGuideSeed={buyerGuideSeed}
       onSiteRulesChanged={(rules) => { siteRulesRef.current = rules }}
       refinementChips={refinementChips(refinement)}
       emailDraft={(() => { const draft = emailCard?.draft || emailSkill?.draft || null; return draft && `${draft.recipient}|${draft.subject}|${draft.body}` !== dismissedEmailKey ? draft : null })()}
@@ -2651,7 +2958,7 @@ function App({ initialTabs = INITIAL_TABS }: { initialTabs?: BrowserTab[] }) {
         return { text: lastAssistantReply.current,
           failed: lastVoiceTurnFailed.current || after?.status === 'error',
           needsInput: skillNeedsInput.current || !!after && after.version !== before && after.status === 'needs_input',
-          progressKey: JSON.stringify({ draft: after?.market_draft ?? null, email: emailSkillRef.current?.stage, health: healthSkillRef.current?.stage, reminderBill: pendingReminderBill.current?.stage, travel: pendingTravel.current ? 'confirm' : null, chips: refinementChips(refinementRef.current) }) }
+          progressKey: JSON.stringify({ draft: after?.market_draft ?? null, email: emailSkillRef.current?.stage, health: healthSkillRef.current?.stage, reminderBill: pendingReminderBill.current?.stage, travel: pendingTravel.current ? 'confirm' : null, parity: pendingParity.current?.action ?? null, buyerGuide: buyerGuideSeed?.nonce ?? null, chips: refinementChips(refinementRef.current) }) }
       }}
       onStopShopping={handleStopShopping}
       onInterruptShopping={() => handleStopShopping(runtimeBusy.current)}

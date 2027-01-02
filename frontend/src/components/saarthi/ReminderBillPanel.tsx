@@ -182,6 +182,7 @@ export const ReminderBillPanel: React.FC<ReminderBillPanelProps> = ({
     const title = reminderTitle.trim()
     const iso = reminderFormIso()
     if (!title) { setError('Reminder ka naam likho, jaise "Doctor". Kuch bana nahi hai.'); return }
+    if (title.length > 200) { setError('Reminder ka naam 200 akshar tak rakho. Kuch bana nahi hai.'); return }
     if (!iso) { setError('Tareekh aur samay chuno. Kuch bana nahi hai.'); return }
     if (Date.parse(iso) <= Date.now() && reminderRecurrence === 'none') {
       setError(`Ye samay beet chuka hai (${plainWhenLabel(iso)}). Aane wala samay chuno — kuch bana nahi hai.`)
@@ -273,19 +274,22 @@ export const ReminderBillPanel: React.FC<ReminderBillPanelProps> = ({
     if (!analysisConsent) { setError(noConsent); return }
     const name = billName.trim()
     if (!name) { setError('Bill/recharge ka naam likho, jaise "Bijli ka bill". Kuch note nahi hua hai.'); return }
+    if (name.length > 200) { setError('Bill/recharge ka naam 200 akshar tak rakho. Kuch note nahi hua hai.'); return }
     if (!billDueDate) { setError('Due tareekh chuno. Kuch note nahi hua hai.'); return }
     const amountText = billAmount.trim().replace(/[₹,]/g, '')
     const amount = amountText ? Number(amountText) : null
-    if (amountText && (!Number.isFinite(amount) || (amount as number) < 0)) {
-      setError('Rakam sahi nahi lagi — rakam khaali bhi chhod sakte hain, main invent nahi karungi. Kuch note nahi hua hai.')
+    if (amountText && (!Number.isFinite(amount) || (amount as number) <= 0)) {
+      setError('Rakam 0 se badi likho, ya khaali chhod do — main invent nahi karungi. Kuch note nahi hua hai.')
       return
     }
     const summary = `${editingBillId ? 'Badlaav' : 'Note'} kar doon — ${name} (${BILL_KIND_LABELS[billKind].toLowerCase()}), ${formatAmount(amount)}, due ${plainDateLabel(billDueDate)} (${BILL_RECURRENCE_LABELS[billRecurrence].toLowerCase()})? Paisa yahan se nahi jayega.`
     askConfirm('bill', summary, editingBillId ? 'Haan, badal do' : 'Haan, note karo', async () => {
       try {
         if (editingBillId) {
+          // kind edit me bhejte hi nahi — backend BillUpdate me
+          // kind hai hi nahi, bhejne par 422 aata tha.
           const updated = await client.updateBill(editingBillId, {
-            name, kind: billKind, amount_inr: amount,
+            name, amount_inr: amount,
             due_date: billDueDate, recurrence: billRecurrence,
             note: billNote.trim(),
           })
@@ -500,7 +504,7 @@ export const ReminderBillPanel: React.FC<ReminderBillPanelProps> = ({
           </p>
           <div>
             <label className={labelClass} htmlFor="reminder-title">Kis cheez ki yaad dilau?</label>
-            <input id="reminder-title" className={inputClass} value={reminderTitle}
+            <input id="reminder-title" className={inputClass} value={reminderTitle} maxLength={200}
               onChange={(event) => setReminderTitle(event.target.value)}
               placeholder="Jaise: Doctor, Dawai, Meeting" />
           </div>
@@ -581,7 +585,7 @@ export const ReminderBillPanel: React.FC<ReminderBillPanelProps> = ({
           </p>
           <div>
             <label className={labelClass} htmlFor="bill-name">Naam</label>
-            <input id="bill-name" className={inputClass} value={billName}
+            <input id="bill-name" className={inputClass} value={billName} maxLength={200}
               onChange={(event) => setBillName(event.target.value)}
               placeholder="Jaise: Bijli ka bill, Jio recharge" />
           </div>
@@ -589,6 +593,7 @@ export const ReminderBillPanel: React.FC<ReminderBillPanelProps> = ({
             <div>
               <label className={labelClass} htmlFor="bill-kind">Kism</label>
               <select id="bill-kind" className={inputClass} value={billKind}
+                disabled={!!editingBillId}
                 onChange={(event) => setBillKind(event.target.value as BillKind)}>
                 {(Object.keys(BILL_KIND_LABELS) as BillKind[]).map((key) => (
                   <option key={key} value={key}>{BILL_KIND_LABELS[key]}</option>
@@ -602,6 +607,12 @@ export const ReminderBillPanel: React.FC<ReminderBillPanelProps> = ({
                 placeholder="Khaali = rakam note nahi" />
             </div>
           </div>
+          {editingBillId && (
+            <p className="text-sm text-neutral-400">
+              Kism (bill/recharge) badalna abhi nahi hota — galat kism ho to
+              ye mita kar sahi kism ke saath naya jodo.
+            </p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             <div>
               <label className={labelClass} htmlFor="bill-due">Due tareekh</label>

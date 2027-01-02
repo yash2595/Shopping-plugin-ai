@@ -69,14 +69,15 @@ export interface BillCreate {
   note?: string
 }
 
+/** Backend BillUpdate ke asal field hi hain — kind/status usme hai
+ *  hi nahi, bhejne par extra=forbid se 422 aata tha. Kism badalna
+ *  ho to mita kar naya jodo; "bhar diya" mark-paid se hota hai. */
 export interface BillPatch {
   name?: string
-  kind?: BillKind
   amount_inr?: number | null
   due_date?: string
   recurrence?: BillRecurrence
   note?: string
-  status?: string
 }
 
 /** Panel/App jis client se baat karte hain — test me fixture backend

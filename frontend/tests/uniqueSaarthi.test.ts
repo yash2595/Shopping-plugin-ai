@@ -38,7 +38,7 @@ test('paste reviews: rating roop, verified, bina rating wali line skipped', () =
   assert.equal(parsed.reviews.length, 4)
   assert.equal(parsed.skipped, 1)
   assert.deepEqual(parsed.reviews.map((r) => r.rating), [5, 1, 4, 3])
-  assert.equal(parsed.reviews[2].verified, true)
+  assert.equal(parsed.reviews[2].verifiedPurchase, true)
   assert.equal(validateReviews([])?.includes('bheja nahi gaya'), true)
   assert.equal(validateReviews([{ rating: 9, text: 'x' }])?.includes('1 se 5'), true)
   assert.equal(validateReviews([{ rating: 5, text: 'acha' }]), null)
@@ -100,6 +100,27 @@ test('normalize form session: masked summary, phrase, submit-ready', () => {
   assert.equal(session?.confirmationPhrase, 'HAAN, FORM SUBMIT KARO')
   assert.equal(session?.submitReady, false)
   assert.equal(normalizeFormSession({ status: 'x' }), null)
+  // Asal backend jawab: jawab ke baad pending_confirmation, current
+  // question nahi; skip wali summary row masked null ke saath bhi rahe.
+  const pending = normalizeFormSession({
+    id: 's2', template_id: 'general', status: 'awaiting_field_confirmation',
+    current_question: null,
+    pending_confirmation: {
+      field_id: 'name', label: 'Poora naam', masked_value: 'R***',
+      skipped: false, prompt_hi: 'Maine suna: R***. Sahi hai? Haan ya na bolo.',
+    },
+    masked_summary: [
+      { field_id: 'nickname', label: 'Upnaam', masked_value: null, skipped: true },
+    ],
+    answered_count: 1, total_fields: 3, confirmation_phrase: null,
+    ready_to_submit: false, note_hi: 'Jawab abhi final nahi hai.',
+  })
+  assert.equal(pending?.currentField, null)
+  assert.equal(pending?.pendingConfirmation?.fieldId, 'name')
+  assert.equal(pending?.pendingConfirmation?.maskedValue, 'R***')
+  assert.match(pending?.pendingConfirmation?.prompt || '', /Sahi hai/)
+  assert.equal(pending?.summary[0].maskedValue, 'Khaali chhoda hai')
+  assert.equal(pending?.submitReady, false)
   assert.equal(confirmationMatches('HAAN, FORM SUBMIT KARO', FALLBACK_CONFIRM_PHRASE), true)
   assert.equal(confirmationMatches('haan form submit karo', FALLBACK_CONFIRM_PHRASE), false)
 })
@@ -185,6 +206,13 @@ test('bina token: naya account nahi, request bheji hi nahi, Hinglish wajah', asy
 test('mock backend teeno flow: review, guardian+alert, form exact phrase', async () => {
   const { client, calls } = harness((url, body) => {
     if (url.endsWith('/v1/unique/review-trust')) {
+      const payload = JSON.parse(body || '{}')
+      // Backend CapturedReviewInput: verified_purchase/reviewed_at hi,
+      // verified/date extra=forbid se 422 deta tha.
+      assert.deepEqual(Object.keys(payload.reviews[0]).sort(),
+        ['rating', 'reviewed_at', 'text', 'verified_purchase'])
+      assert.equal(payload.reviews[0].verified_purchase, true)
+      assert.equal(payload.reviews[0].reviewed_at, '2026-12-01T10:00:00Z')
       return Response.json({
         trust_score: 70, trust_level: 'medium', signals: [], limitations: ['seema'],
         spoken_text: 'Beech ka bharosa hai.',
@@ -207,14 +235,26 @@ test('mock backend teeno flow: review, guardian+alert, form exact phrase', async
     }
     if (url.endsWith('/confirm-submit')) {
       const payload = JSON.parse(body || '{}')
-      if (payload.confirmation !== 'HAAN, FORM SUBMIT KARO') {
+      // Backend FormConfirmSubmitRequest: sirf confirmation_phrase;
+      // purana {confirmation} extra=forbid se 422 deta tha.
+      assert.deepEqual(Object.keys(payload), ['confirmation_phrase'])
+      if (payload.confirmation_phrase !== 'HAAN, FORM SUBMIT KARO') {
         return Response.json({ error: { message: 'exact phrase chahiye', code: 'CONFIRMATION_REQUIRED' } }, { status: 409 })
       }
-      return Response.json({ id: 'sess-1', status: 'submit_ready', submit_ready: true, summary: [] })
+      return Response.json({
+        id: 'sess-1', template_id: 'custom', status: 'ready_to_submit',
+        current_question: null, pending_confirmation: null,
+        masked_summary: [], answered_count: 1, total_fields: 1,
+        confirmation_phrase: null, ready_to_submit: true,
+        external_submit_done: false, note_hi: 'Submit-ready hai.',
+      })
     }
     return Response.json({}, { status: 404 })
   })
-  const trust = await client.reviewTrust([{ rating: 5, text: 'acha hai' }])
+  const trust = await client.reviewTrust([{
+    rating: 5, text: 'acha hai', verifiedPurchase: true,
+    reviewedAt: '2026-12-01T10:00:00Z',
+  }])
   assert.equal(trust.trustScore, 70)
   const guardian = await client.priceGuardian('listing-9')
   assert.equal(guardian.advice, 'abhi_lo')
@@ -230,6 +270,122 @@ test('mock backend teeno flow: review, guardian+alert, form exact phrase', async
   assert.equal(ready.submitReady, true)
   assert.equal(ready.submitted, false)
   assert.ok(calls.every((call) => call.auth === 'Bearer tok'))
+})
+
+test('form template flow: jawab -> haan/na -> skip -> submit phrase, asal backend shape', async () => {
+  // Asal backend jaisa stateful mock: har jawab pending confirmation
+  // par rukta hai, confirm-field bina agla jawab 409 hai.
+  const fields = [
+    { field_id: 'name', label: 'Poora naam', field_type: 'text', required: true, options: [], help_text: null, sensitive: true },
+    { field_id: 'nickname', label: 'Upnaam', field_type: 'text', required: false, options: [], help_text: null, sensitive: false },
+  ]
+  let index = 0
+  let pending: { skipped: boolean } | null = null
+  const answered: string[] = []
+  const sessionBody = () => {
+    const done = index >= fields.length && !pending
+    return {
+      id: 'sess-9', template_id: 'general',
+      status: pending ? 'awaiting_field_confirmation'
+        : done ? 'awaiting_submit_confirmation' : 'in_progress',
+      fields,
+      current_question: !pending && index < fields.length ? {
+        ...fields[index], question_hi: `${fields[index].label} batao`,
+        position: index + 1, total_fields: fields.length,
+      } : null,
+      pending_confirmation: pending ? {
+        field_id: fields[index].field_id, label: fields[index].label,
+        masked_value: pending.skipped ? null : 'R***',
+        skipped: pending.skipped,
+        prompt_hi: pending.skipped
+          ? `'${fields[index].label}' khaali chhod dun? Sahi hai? Haan ya na bolo.`
+          : 'Maine suna: R***. Sahi hai? Haan ya na bolo.',
+      } : null,
+      masked_answers: {}, masked_summary: answered.map((fieldId) => ({
+        field_id: fieldId,
+        label: fields.find((f) => f.field_id === fieldId)?.label,
+        masked_value: fieldId === 'nickname' ? null : 'R***',
+        skipped: fieldId === 'nickname',
+      })),
+      answered_count: answered.length, total_fields: fields.length,
+      progress_percent: Math.round(answered.length / fields.length * 100),
+      confirmation_phrase: done ? 'HAAN SUBMIT KARO' : null,
+      ready_to_submit: false, external_submit_done: false,
+      note_hi: pending ? 'Jawab abhi final nahi hai.' : 'Ek-ek field bharte hain.',
+    }
+  }
+  const { client, calls } = harness((url, body) => {
+    const payload = body ? JSON.parse(body) : {}
+    if (url.endsWith('/v1/form-saathi/sessions')) {
+      assert.deepEqual(payload, { template_id: 'general' })
+      return Response.json(sessionBody(), { status: 201 })
+    }
+    if (url.endsWith('/answer')) {
+      if (pending) return Response.json({ error: { message: 'pehle haan/na', code: 'FIELD_CONFIRMATION_PENDING' } }, { status: 409 })
+      assert.equal(payload.field_id, fields[index].field_id)
+      assert.ok('value' in payload !== 'skip' in payload)
+      pending = { skipped: payload.skip === true }
+      return Response.json(sessionBody())
+    }
+    if (url.endsWith('/confirm-field')) {
+      assert.deepEqual(Object.keys(payload), ['confirmed'])
+      assert.equal(typeof payload.confirmed, 'boolean')
+      if (!pending) return Response.json({ error: { message: 'pending nahi', code: 'NO_PENDING_FIELD' } }, { status: 409 })
+      if (payload.confirmed) { answered.push(fields[index].field_id); index++ }
+      pending = null
+      return Response.json(sessionBody())
+    }
+    if (url.endsWith('/confirm-submit')) {
+      assert.deepEqual(Object.keys(payload), ['confirmation_phrase'])
+      if (payload.confirmation_phrase !== 'HAAN SUBMIT KARO' || index < fields.length) {
+        return Response.json({ error: { message: 'exact phrase', code: 'CONFIRMATION_PHRASE_MISMATCH' } }, { status: 409 })
+      }
+      return Response.json({
+        ...sessionBody(), status: 'ready_to_submit',
+        confirmation_phrase: null, ready_to_submit: true,
+      })
+    }
+    return Response.json({}, { status: 404 })
+  })
+
+  const started = await client.startFormSession('general')
+  assert.equal(started.currentField?.fieldId, 'name')
+  assert.equal(started.pendingConfirmation, null)
+
+  // Pehla jawab: final nahi, haan/na ka intezaar (yahi dead-end tha).
+  const afterAnswer = await client.answerFormField('sess-9', 'name', 'Ramesh Kumar')
+  assert.equal(afterAnswer.status, 'awaiting_field_confirmation')
+  assert.equal(afterAnswer.currentField, null)
+  assert.equal(afterAnswer.pendingConfirmation?.maskedValue, 'R***')
+  assert.equal(afterAnswer.answeredCount, 0)
+
+  // Na: wahi sawaal dobara.
+  const rejected = await client.confirmFormField('sess-9', false)
+  assert.equal(rejected.status, 'in_progress')
+  assert.equal(rejected.currentField?.fieldId, 'name')
+  assert.equal(rejected.pendingConfirmation, null)
+
+  // Dobara jawab + haan: agla (optional) sawaal.
+  await client.answerFormField('sess-9', 'name', 'Ramesh Kumar')
+  const afterName = await client.confirmFormField('sess-9', true)
+  assert.equal(afterName.currentField?.fieldId, 'nickname')
+  assert.equal(afterName.answeredCount, 1)
+
+  // Optional skip bhi pending se guzarta hai, phir summary + phrase.
+  const afterSkip = await client.skipFormField('sess-9', 'nickname')
+  assert.equal(afterSkip.pendingConfirmation?.skipped, true)
+  assert.match(afterSkip.pendingConfirmation?.prompt || '', /khaali chhod dun/)
+  const complete = await client.confirmFormField('sess-9', true)
+  assert.equal(complete.status, 'awaiting_submit_confirmation')
+  assert.equal(complete.confirmationPhrase, 'HAAN SUBMIT KARO')
+  assert.equal(complete.summary.length, 2)
+  assert.equal(complete.summary[1].maskedValue, 'Khaali chhoda hai')
+
+  await assert.rejects(client.confirmFormSubmit('sess-9', 'haan'), /confirm|phrase/i)
+  const ready = await client.confirmFormSubmit('sess-9', 'HAAN SUBMIT KARO')
+  assert.equal(ready.submitReady, true)
+  assert.equal(ready.submitted, false)
+  assert.ok(calls.some((call) => call.url.endsWith('/confirm-field')))
 })
 
 test('backend na jude to imaandaar juda-nahi, nakli result nahi', async () => {
@@ -379,6 +535,11 @@ test('wiring: panel teen hisse, App brain+rules, host document-bound', () => {
   assert.match(panel, /Kya ye sahi hai/)
   assert.match(panel, /Roko — yahin ruk jao/)
   assert.match(panel, /Page wala form padho/)
+  // Template form: pending jawab par haan/nahi confirm-field se jata hai.
+  assert.match(panel, /confirmFormField\(session\.id, confirmed\)/)
+  assert.match(panel, /Haan, sahi hai/)
+  assert.match(panel, /Nahi, galat hai/)
+  assert.match(panel, /awaitingFieldConfirm/)
   const app = source('src/App.tsx')
   assert.match(app, /case 'unique':/)
   assert.match(app, /uniqueIntentFromText\(question\)/)

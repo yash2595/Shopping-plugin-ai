@@ -29,6 +29,9 @@ import {
 } from '../utils/reminderBill.ts'
 import { travelSectionFromBrain } from '../utils/travel.ts'
 import type { TravelMode } from '../types/travel.ts'
+import { parityActionFromBrain, type ParityAction } from '../utils/parityBrain.ts'
+
+export type { ParityAction }
 
 const cleanText = (value: unknown, max = 200): string | null => {
   if (typeof value !== 'string') return null
@@ -46,6 +49,11 @@ const SLOT_KEYS = [
   // naam bhi rakha hai); na mile to null, invent kabhi nahi.
   'travel_mode', 'mode', 'origin', 'destination', 'travel_date', 'return_date',
   'travellers', 'nights', 'budget_inr',
+  // Parity slots: shortcut naam/bol/kaam/poora bol, scheduled
+  // title/run_at (recurrence upar hai). Backend de to saath
+  // aayenge, na de to null — normalize me gayab nahi honge.
+  'shortcut_name', 'trigger_phrase', 'shortcut_goal', 'shortcut_phrase',
+  'schedule_title', 'run_at',
 ] as const
 
 
@@ -55,6 +63,8 @@ const DANGEROUS_ROUTE: Record<string, string> = {
   add_to_cart: 'shopping', purchase: 'shopping', send_email: 'email',
   book_appointment: 'doctor', create_reminder: 'reminder',
   create_bill: 'bill', mark_bill_paid: 'bill', create_travel_plan: 'travel',
+  create_shortcut: 'shortcut', run_shortcut: 'shortcut',
+  create_scheduled_task: 'scheduled',
 }
 const DANGEROUS_INTENTS: Record<string, string[]> = {
   add_to_cart: ['add_to_cart', 'requirements', 'select_variant'],
@@ -65,6 +75,9 @@ const DANGEROUS_INTENTS: Record<string, string[]> = {
   create_bill: ['bill_create'],
   mark_bill_paid: ['bill_mark_paid'],
   create_travel_plan: ['travel_search'],
+  create_shortcut: ['shortcut_create'],
+  run_shortcut: ['shortcut_run'],
+  create_scheduled_task: ['scheduled_create'],
 }
 
 /**
@@ -89,6 +102,11 @@ export function clarificationGateQuestion(
     return 'Maine ye samjha hai, par pakka nahi hai — sahi hai? Thoda saaf bata do, galat kaam nahi karungi.'
   }
   const dangerous = route.dangerous_action || null
+  // Buyer guide bina category ke panel par girta tha — pehle sawaal.
+  if ((intent === 'buyer_guide' || route.route === 'buyer_guide')
+    && !(route.slots as Record<string, unknown> | undefined)?.category) {
+    return 'Kis cheez ka buyer guide banau? Cheez ka naam bata do.'
+  }
   if (dangerous && (route.conditions?.length ?? 0) > 0) {
     return 'Ye kaam shart par hai — shart pakki ho jaye to batao, phir haan lekar hi aage badhungi. Sahi hai?'
   }
@@ -117,6 +135,21 @@ export function clarificationGateQuestion(
     if (dangerous === 'create_travel_plan'
       && (!slots.destination || !slots.travel_date || !(slots.travel_mode || slots.mode))) {
       return 'Yatra ke liye kahan, kis tareekh ko aur train/flight/hotel — thoda saaf bata do.'
+    }
+    if (dangerous === 'create_shortcut'
+      && (!slots.shortcut_goal || !(slots.trigger_phrase || slots.shortcut_name))) {
+      return !slots.shortcut_goal
+        ? 'Shortcut me kaunsa kaam rakhu? Kaam bata do.'
+        : "Shortcut kis bol par chalau? Ek chhota bol bata do, jaise 'subah wala kaam'."
+    }
+    if (dangerous === 'run_shortcut' && !slots.shortcut_phrase && !route.heard) {
+      return 'Kaunsa saved shortcut chalau? Uska bol bata do.'
+    }
+    if (dangerous === 'create_scheduled_task'
+      && (!slots.schedule_title || !slots.run_at)) {
+      return !slots.schedule_title
+        ? 'Kaunsa kaam schedule karun? Kaam ka naam bata do.'
+        : 'Schedule kis samay chalun? Din aur baje bata do, andaza nahi lagaungi.'
     }
     if (dangerous === 'send_email' && !slots.recipient && !activeMatches) {
       return 'Email kisko bhejun? Naam bata do, galat bande ko nahi bhejungi.'
@@ -307,6 +340,12 @@ export function autoWorkflowReason(
   // Yatra bhi workflow nahi banti — confirmation wala apna raasta hai,
   // warna double-plan aur booking ka khatra hoga.
   if (travelSectionFromBrain(route.intent || '', route.route)) return null
+  // Shortcut/scheduled/buyer-guide bhi workflow nahi bante — inka
+  // confirmation/panel wala apna raasta hai, warna dangerous kaam
+  // bina haan workflow me ghus sakta tha.
+  if (parityActionFromBrain(route.intent || '', route.route, route.dangerous_action)) {
+    return null
+  }
   const tools = planToolSteps(route)
   if (!tools.length) return null
   const intent = route.intent || ''
@@ -349,6 +388,7 @@ export type BrainTurnDecision =
   | { kind: 'unique'; section: UniqueSection }
   | { kind: 'reminder_bill'; section: ReminderBillSection }
   | { kind: 'travel'; section: TravelMode | 'travel' }
+  | { kind: 'parity'; action: ParityAction }
   | { kind: 'general' }
 
 /**
@@ -373,6 +413,14 @@ export function decideBrainTurn(
 
   const intent = route.intent || ''
   const continuation = INTENT.continuation.test(intent)
+
+  // Shortcut/scheduled/buyer-guide: brain ka naya route yahi rukta
+  // hai — jawab par girna band. Dangerous create/run/schedule App
+  // me confirmation gate ke baad hi asal API bulata hai; list aur
+  // buyer-guide panel seedha khulta hai. Sabse pehle isliye ki
+  // ek turn me ek hi raasta chale.
+  const parityAction = parityActionFromBrain(intent, route.route, route.dangerous_action)
+  if (parityAction) return { kind: 'parity', action: parityAction }
 
   // Vaani ki khaas madad: review_trust/price_guardian/form_help intent par sahi
   // panel khulega. Emergency/negated/clarification upar pehle hi ruk chuke
@@ -501,6 +549,12 @@ export function slotsLabel(slots: BrainSlots | null | undefined): string | null 
   if (slots.travellers) parts.push(`log: ${slots.travellers}`)
   if (slots.nights) parts.push(`raat: ${slots.nights}`)
   if (slots.budget_inr) parts.push(`yatra budget: ₹${slots.budget_inr}`)
+  if (slots.shortcut_name) parts.push(`shortcut naam: ${slots.shortcut_name}`)
+  if (slots.trigger_phrase) parts.push(`bol: "${slots.trigger_phrase}"`)
+  if (slots.shortcut_goal) parts.push(`shortcut kaam: ${slots.shortcut_goal}`)
+  if (slots.shortcut_phrase) parts.push(`chalane wala bol: "${slots.shortcut_phrase}"`)
+  if (slots.schedule_title) parts.push(`schedule kaam: ${slots.schedule_title}`)
+  if (slots.run_at) parts.push(`schedule samay: ${slots.run_at}`)
   return parts.length ? parts.join(', ') : null
 }
 

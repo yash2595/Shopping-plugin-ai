@@ -71,6 +71,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
   conversation = [], ledger = [], onShortcutLedger, refinementChips = [], emailDraft, emailStage, emailStatus, healthStatus, integrationBusy = false, healthChips = [], healthSummary, healthStage, reviewCard, onDismissReviewCard, onDismissEmailDraft, onDismissHealthSummary, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onRestoreShopping, onContinueShopping, onVoiceTurn, onStopShopping, onInterruptShopping,
   brainRoute, workflow, workflowBusy, workflowError, onStartWorkflow, onConfirmWorkflowStep, onCancelWorkflow,
   onSubmitFeedback, onSearchKnowledge, onListFeedback, onLedger, onShortcutsChanged, onSiteRulesChanged,
+  shortcutScheduleRefresh = 0, buyerGuideSeed = null,
 }) => {
   const [heard, setHeard] = useState('')
   const [typedText, setTypedText] = useState('')
@@ -109,6 +110,13 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
   const voiceHandlers = useRef({ speechConsent, onVoiceTurn, onStopShopping, onInterruptShopping, onVoiceListening })
   useEffect(() => { voiceHandlers.current = { speechConsent, onVoiceTurn, onStopShopping, onInterruptShopping, onVoiceListening } }, [speechConsent, onVoiceTurn, onStopShopping, onInterruptShopping, onVoiceListening])
   const mounted = useRef(true)
+  const buyerGuideRef = useRef<HTMLDivElement | null>(null)
+  // Brain se buyer guide khule to panel sirf bhara na rahe, saamne
+  // bhi aaye — nonce badla matlab naya seed aaya hai.
+  useEffect(() => {
+    if (!buyerGuideSeed?.nonce) return
+    buyerGuideRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [buyerGuideSeed?.nonce])
   const listening = useRef(false)
   const voice = useRef<VoiceConversation | null>(null)
   const stopRecognition = useCallback(() => { voice.current?.stop(false) }, [])
@@ -654,7 +662,7 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
         {reminderBillPanel}
         {travelPanel}
         <Suspense fallback={<p className="text-xs text-neutral-400">Grocery wala hissa khul raha hai…</p>}><GroceryListPanel brainRoute={brainRoute} onLedger={(phase, message) => onLedger?.(phase, 'grocery', message)} /></Suspense>
-        <Suspense fallback={<p className="text-xs text-neutral-400">Save kiya kaam wala hissa khul raha hai…</p>}><ShortcutSchedulePanel onLedger={onShortcutLedger} onShortcutsChanged={onShortcutsChanged} /></Suspense>
+        <Suspense fallback={<p className="text-xs text-neutral-400">Save kiya kaam wala hissa khul raha hai…</p>}><ShortcutSchedulePanel onLedger={onShortcutLedger} onShortcutsChanged={onShortcutsChanged} refreshNonce={shortcutScheduleRefresh} /></Suspense>
         <Suspense fallback={<p className="text-xs text-neutral-400">Feedback wala hissa khul raha hai…</p>}>
         <FeedbackKnowledgePanel conversation={conversation} analysisConsent={analysisConsent}
           onSubmitFeedback={onSubmitFeedback} onSearchKnowledge={onSearchKnowledge}
@@ -745,14 +753,20 @@ export const SaarthiPanel: React.FC<SaarthiPanelProps> = ({
           <p className="text-neutral-300">{runtimeReply.market_result.message}</p>
           <p className="text-neutral-500">Sirf wahi dukaanen dekhi hain jo set aur check ki gayi hain. Delivery kharch ya offer milega ya nahi — ye pata na ho to "sabse sasta" pakka nahi bol sakti.</p>
         </section>}
+        <div ref={buyerGuideRef}>
         <Suspense fallback={<p className="text-xs text-neutral-400">Buyer guide wala hissa khul raha hai…</p>}>
         <BuyerGuidePanel
+          key={buyerGuideSeed?.nonce ?? 0}
           marketResult={runtimeReply?.market_result ?? null}
-          category={runtimeReply?.market_draft?.product_name ?? runtimeReply?.market_result?.discovery?.query ?? null}
-          budgetMax={runtimeReply?.market_draft?.budget ? Number(runtimeReply.market_draft.budget) || null
-            : runtimeReply?.market_result?.max_total ? Number(runtimeReply.market_result.max_total) || null : null}
+          category={buyerGuideSeed?.category
+            ?? runtimeReply?.market_draft?.product_name
+            ?? runtimeReply?.market_result?.discovery?.query ?? null}
+          budgetMax={buyerGuideSeed ? buyerGuideSeed.budgetMax
+            : runtimeReply?.market_draft?.budget ? Number(runtimeReply.market_draft.budget) || null
+              : runtimeReply?.market_result?.max_total ? Number(runtimeReply.market_result.max_total) || null : null}
         />
         </Suspense>
+        </div>
         <details className="text-xs text-neutral-300 space-y-3">
           <summary className="cursor-pointer font-semibold">Data, privacy aur meri yaadein · {location.protocol === 'chrome-extension:' ? 'Chrome extension me chal raha hai' : window.electronAPI ? 'Desktop app me chal raha hai' : 'Web preview me chal raha hai'}</summary>
           <button type="button" className="underline mt-2" onClick={async () => {

@@ -74,6 +74,7 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
   conversation, ledger, refinementChips, emailDraft, emailStage, emailStatus, healthStatus, integrationBusy, healthChips, healthSummary, healthStage, reviewCard, onDismissReviewCard, onDismissEmailDraft, onDismissHealthSummary, runtimeReply, onVoiceListening, analysis, analysisError, onAskShopping, onRestoreShopping, onContinueShopping, onVoiceTurn, onStopShopping, onInterruptShopping,
   brainRoute, workflow, workflowBusy, workflowError, onStartWorkflow, onConfirmWorkflowStep, onCancelWorkflow,
   onSubmitFeedback, onSearchKnowledge, onListFeedback, onLedger, onShortcutsChanged, onSiteRulesChanged, onShortcutLedger,
+  shortcutScheduleRefresh, buyerGuideSeed,
 }) => {
   const activeTab = tabs.find((t) => t.id === activeTabId) || tabs[0]
   const extensionMode = location.protocol === 'chrome-extension:'
@@ -196,6 +197,8 @@ export const BrowserShell: React.FC<BrowserShellProps> = ({
             onLedger={onLedger}
             onShortcutLedger={onShortcutLedger}
             onShortcutsChanged={onShortcutsChanged}
+            shortcutScheduleRefresh={shortcutScheduleRefresh}
+            buyerGuideSeed={buyerGuideSeed}
             onSiteRulesChanged={onSiteRulesChanged}
             events={agentEvents}
             runState={agentRunState}

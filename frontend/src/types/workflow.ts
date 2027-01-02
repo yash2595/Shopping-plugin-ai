@@ -19,7 +19,7 @@ export type BrainSource =
 
 export type BrainRouteName =
   | 'shopping' | 'email' | 'doctor' | 'form' | 'reminder' | 'bill' | 'travel'
-  | 'emergency' | 'general'
+  | 'emergency' | 'general' | 'shortcut' | 'scheduled' | 'buyer_guide'
 
 export type DangerousAction =
   | 'add_to_cart'
@@ -87,6 +87,16 @@ export interface BrainSlots {
   servings?: string | number | null
   have_at_home?: string[] | null
   excluded?: string[] | null
+  /** Shortcut slots (backend BrainSlotsRead): naam, chalane wala
+   *  bol, kaam, aur run-by-phrase ke liye poora bola hua bol. */
+  shortcut_name?: string | null
+  trigger_phrase?: string | null
+  shortcut_goal?: string | null
+  shortcut_phrase?: string | null
+  /** Scheduled slots: kaam ka naam + timezone-aware ISO run_at;
+   *  recurrence upar wala slot hai (none/daily/weekly). */
+  schedule_title?: string | null
+  run_at?: string | null
 }
 
 export const EMPTY_BRAIN_SLOTS: BrainSlots = {
@@ -447,6 +457,13 @@ export const DANGEROUS_ACTION_LABELS: Record<string, string> = {
   send_email: 'Email bhejna',
   book_appointment: 'Appointment book karna',
   delete: 'Delete karna',
+  create_reminder: 'Reminder banana',
+  create_bill: 'Bill note karna',
+  mark_bill_paid: 'Bill paid mark karna',
+  create_travel_plan: 'Yatra plan banana',
+  create_shortcut: 'Shortcut banana',
+  run_shortcut: 'Saved shortcut chalana',
+  create_scheduled_task: 'Scheduled task banana',
 }
 
 export const PENDING_TOOL_LABELS: Record<PendingActionTool, string> = {

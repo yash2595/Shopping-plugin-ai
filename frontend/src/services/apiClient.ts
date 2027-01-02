@@ -17,7 +17,10 @@ import type {
 } from '../types/workflow.ts'
 import { normalizeBrainRoute } from './brainTurn.ts'
 import type { VoiceStatusInfo } from './voiceConversation.ts'
-import type { FeedbackCreate, FeedbackRead, KnowledgeAnswer } from './feedbackKnowledge.ts'
+import {
+  normalizeFeedbackRoute,
+  type FeedbackCreate, type FeedbackRead, type KnowledgeAnswer,
+} from './feedbackKnowledge.ts'
 import {
   ACCOUNT_DELETE_CONFIRMATION,
   exportFilenameFromContentDisposition,
@@ -921,7 +924,9 @@ export class ShoppingApiClient {
     if (payload.verdict === 'incorrect' && !payload.correction?.trim() && !payload.reason?.trim()) {
       throw new ApiError('Galat feedback ke saath sahi jawab ya wajah zaroori hai — kuch bheja nahi gaya.', 422)
     }
-    const value = await this.runtimeJson<FeedbackRead>('/v1/feedback', 'POST', payload)
+    const value = await this.runtimeJson<FeedbackRead>('/v1/feedback', 'POST', {
+      ...payload, route: normalizeFeedbackRoute(payload.route),
+    })
     if (!value || typeof value !== 'object' || typeof value.id !== 'string' || !value.id
         || (value.verdict !== 'correct' && value.verdict !== 'incorrect')) {
       throw new ApiError('Feedback ka jawab samajh nahi aaya.', 502)
@@ -1546,8 +1551,11 @@ export class ShoppingApiClient {
       reviews: reviews.map((review) => ({
         rating: review.rating,
         text: review.text.trim(),
-        ...(review.verified !== undefined ? { verified: review.verified === true } : {}),
-        ...(review.date ? { date: review.date } : {}),
+        // Backend CapturedReviewInput ke asal naam — verified/date
+        // bhejne par extra=forbid se 422 aata tha.
+        ...(review.verifiedPurchase !== undefined
+          ? { verified_purchase: review.verifiedPurchase === true } : {}),
+        ...(review.reviewedAt ? { reviewed_at: review.reviewedAt } : {}),
       })),
     }
     const result = normalizeReviewTrust(
@@ -1577,7 +1585,9 @@ export class ShoppingApiClient {
     return result
   }
 
-  /** Buyer pasand server par save (feedback record, alag route).
+  /** Buyer pasand server par save (feedback record; route backend
+   *  enum wala 'general', pehchan correction ke prefix se — dekho
+   *  buyerGuide.ts).
    *  Save fail ho to caller imaandaar note dikhayega. */
   async saveBuyerFeedback(title: string, kind: 'not_interested' | 'more_like_this'): Promise<void> {
     await this.submitFeedback({
@@ -1763,6 +1773,39 @@ export class ShoppingApiClient {
     return result
   }
 
+  /** POST /v1/form-saathi/sessions/{id}/answer {skip:true} — optional
+   *  sawaal khaali chhodna. Ye bhi pending confirmation par rukega;
+   *  haan confirm-field se jayegi tabhi skip final hoga. */
+  async skipFormField(sessionId: string, fieldId: string): Promise<FormSession> {
+    if (!sessionId?.trim() || !fieldId?.trim()) {
+      throw new ApiError('Form ya sawaal ki id khaali hai. Kuch bheja nahi gaya.', 422)
+    }
+    const result = normalizeFormSession(await this.uniqueJson(
+      `/v1/form-saathi/sessions/${encodeURIComponent(sessionId.trim())}/answer`, 'POST',
+      { field_id: fieldId.trim(), skip: true }))
+    if (!result) throw new ApiError('Sawaal chhodne ke baad ka haal samajh nahi aaya. Dobara check karo.', 502)
+    return result
+  }
+
+  /**
+   * POST /v1/form-saathi/sessions/{id}/confirm-field {confirmed} —
+   * har jawab ke baad backend awaiting_field_confirmation par rukta
+   * hai; haan (true) par jawab final hokar agla sawaal, na (false)
+   * par wahi sawaal dobara. Ye call na ho to pehle jawab par hi
+   * form atak jata tha. Boolean na ho to request bheji hi nahi jati.
+   */
+  async confirmFormField(sessionId: string, confirmed: boolean): Promise<FormSession> {
+    if (!sessionId?.trim()) throw new ApiError('Form ki id khaali hai.', 422)
+    if (typeof confirmed !== 'boolean') {
+      throw new ApiError('Haan ya na saaf bolo — kuch bheja nahi gaya.', 422)
+    }
+    const result = normalizeFormSession(await this.uniqueJson(
+      `/v1/form-saathi/sessions/${encodeURIComponent(sessionId.trim())}/confirm-field`, 'POST',
+      { confirmed }))
+    if (!result) throw new ApiError('Haan/na ke baad ka haal samajh nahi aaya. Dobara check karo.', 502)
+    return result
+  }
+
   /**
    * POST /v1/form-saathi/sessions/{id}/confirm-submit — exact phrase bina
    * submit-ready nahi. Khaali phrase par request bheje bina 422; galat
@@ -1775,7 +1818,7 @@ export class ShoppingApiClient {
     }
     const result = normalizeFormSession(await this.uniqueJson(
       `/v1/form-saathi/sessions/${encodeURIComponent(sessionId.trim())}/confirm-submit`, 'POST',
-      { confirmation: confirmation.trim() }))
+      { confirmation_phrase: confirmation.trim() }))
     if (!result) throw new ApiError('Confirm ka jawab samajh nahi aaya — submit-ready hua ya nahi, pakka nahi hai.', 502)
     return result
   }
@@ -1833,8 +1876,8 @@ export class ShoppingApiClient {
   ): Promise<ReminderRead> {
     this.requireConfirmed(options?.confirmed === true, 'reminder banana')
     const title = payload.title?.trim() || ''
-    if (!title || title.length > 300) {
-      throw new ApiError('Reminder ka naam likho — kuch bheja nahi gaya.', 422)
+    if (!title || title.length > 200) {
+      throw new ApiError('Reminder ka naam likho, 200 akshar tak — kuch bheja nahi gaya.', 422)
     }
     const remindMs = Date.parse(payload.remind_at || '')
     if (!Number.isFinite(remindMs)) {
@@ -1860,8 +1903,8 @@ export class ShoppingApiClient {
     const cleanId = this.boundedRowId(id, 'Reminder')
     const body: Record<string, string> = {}
     if (patch.title !== undefined) {
-      if (!patch.title.trim() || patch.title.trim().length > 300) {
-        throw new ApiError('Reminder ka naam khaali nahi ho sakta — kuch bheja nahi gaya.', 422)
+      if (!patch.title.trim() || patch.title.trim().length > 200) {
+        throw new ApiError('Reminder ka naam khaali ya 200 akshar se lamba nahi ho sakta — kuch bheja nahi gaya.', 422)
       }
       body.title = patch.title.trim()
     }
@@ -1916,8 +1959,8 @@ export class ShoppingApiClient {
   ): Promise<BillRead> {
     this.requireConfirmed(options?.confirmed === true, 'bill note karna')
     const name = payload.name?.trim() || ''
-    if (!name || name.length > 300) {
-      throw new ApiError('Bill/recharge ka naam likho — kuch bheja nahi gaya.', 422)
+    if (!name || name.length > 200) {
+      throw new ApiError('Bill/recharge ka naam likho, 200 akshar tak — kuch bheja nahi gaya.', 422)
     }
     if (payload.kind !== 'bill' && payload.kind !== 'recharge') {
       throw new ApiError('Kism chuno — bill ya recharge. Kuch bheja nahi gaya.', 422)
@@ -1929,8 +1972,8 @@ export class ShoppingApiClient {
       throw new ApiError('Dohraav chuno — sirf ek baar, har hafte ya har mahine. Kuch bheja nahi gaya.', 422)
     }
     if (payload.amount_inr !== undefined
-      && (!Number.isFinite(payload.amount_inr) || payload.amount_inr < 0 || payload.amount_inr > 100_000_000)) {
-      throw new ApiError('Rakam sahi nahi lagi — rakam khaali bhi chhod sakte hain, main invent nahi karungi. Kuch bheja nahi gaya.', 422)
+      && (!Number.isFinite(payload.amount_inr) || payload.amount_inr <= 0 || payload.amount_inr > 100_000_000)) {
+      throw new ApiError('Rakam 0 se badi likho, ya khaali chhod do — main invent nahi karungi. Kuch bheja nahi gaya.', 422)
     }
     const result = normalizeBill(await this.reminderBillJson('/v1/bills', 'POST', {
       name,
@@ -1952,21 +1995,18 @@ export class ShoppingApiClient {
     const cleanId = this.boundedRowId(id, 'Bill')
     const body: Record<string, string | number | null> = {}
     if (patch.name !== undefined) {
-      if (!patch.name.trim() || patch.name.trim().length > 300) {
-        throw new ApiError('Bill ka naam khaali nahi ho sakta — kuch bheja nahi gaya.', 422)
+      if (!patch.name.trim() || patch.name.trim().length > 200) {
+        throw new ApiError('Bill ka naam khaali ya 200 akshar se lamba nahi ho sakta — kuch bheja nahi gaya.', 422)
       }
       body.name = patch.name.trim()
     }
-    if (patch.kind !== undefined) {
-      if (patch.kind !== 'bill' && patch.kind !== 'recharge') {
-        throw new ApiError('Kism chuno — bill ya recharge. Kuch bheja nahi gaya.', 422)
-      }
-      body.kind = patch.kind
-    }
+    // kind/status yahan bhejte hi nahi: backend BillUpdate me ye
+    // field hain hi nahi, bhejne par 422 aata tha. Kism badalna ho
+    // to bill mita kar naya jodna hoga; "bhar diya" mark-paid se hai.
     if (patch.amount_inr !== undefined) {
       if (patch.amount_inr !== null
-        && (!Number.isFinite(patch.amount_inr) || patch.amount_inr < 0 || patch.amount_inr > 100_000_000)) {
-        throw new ApiError('Rakam sahi nahi lagi — kuch bheja nahi gaya.', 422)
+        && (!Number.isFinite(patch.amount_inr) || patch.amount_inr <= 0 || patch.amount_inr > 100_000_000)) {
+        throw new ApiError('Rakam 0 se badi likho, ya khaali karke rakam hata do. Kuch bheja nahi gaya.', 422)
       }
       body.amount_inr = patch.amount_inr === null
         ? null : Math.round(patch.amount_inr * 100) / 100
@@ -1984,12 +2024,6 @@ export class ShoppingApiClient {
       body.recurrence = patch.recurrence
     }
     if (patch.note !== undefined) body.note = patch.note.trim().slice(0, 1000)
-    if (patch.status !== undefined) {
-      if (!patch.status.trim() || patch.status.trim().length > 40) {
-        throw new ApiError('Bill ki haalat sahi nahi lagi — kuch bheja nahi gaya.', 422)
-      }
-      body.status = patch.status.trim()
-    }
     if (!Object.keys(body).length) {
       throw new ApiError('Badalna kya hai, pehle wo bolo — kuch bheja nahi gaya.', 422)
     }

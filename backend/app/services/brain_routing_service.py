@@ -259,6 +259,42 @@ class BackendRuleRouter:
 
     @staticmethod
     def _explicit_route(text: str):
+        # Parity pehle: shortcut/schedule/buyer-guide apni route
+        # hai — "mera subah wala kaam chalao" reminder nahi,
+        # "schedule karo" reminder_create nahi. Slots yahan nahi
+        # bante; asal slots ai brain ke deterministic raaste se
+        # aate hain, ye sirf brain na mile tab ka labelled fallback hai.
+        if re.search(
+            r"\bschedule\s+(?:karo|kar\s+do|karna|banao|set\s+karo|lagao)\b"
+            r"|\bscheduled\s+task\b",
+            text,
+        ):
+            return (
+                "scheduled",
+                "scheduled_create",
+                "Scheduled task banane ki baat lagti hai.",
+                "Message me schedule karne ke shabd mile.",
+            )
+        if re.search(r"\bbuyer\s+guide\b|\bbuying\s+guide\b", text):
+            return (
+                "buyer_guide",
+                "buyer_guide",
+                "Buyer guide ki baat lagti hai.",
+                "Message me buyer guide ke shabd mile.",
+            )
+        if re.search(r"\bshortcut\b", text) or re.search(
+            r"\b\w+\s+(?:wala|wali|wale)\s+kaam\s+(?:mat\s+)?(?:chalao|chala\s+do)\b",
+            text,
+        ):
+            run = bool(
+                re.search(r"\b(?:chalao|chala\s+do|run\s+karo|shuru\s+karo)\b", text)
+            )
+            return (
+                "shortcut",
+                "shortcut_run" if run else "shortcut_create",
+                "Saved shortcut ki baat lagti hai.",
+                "Message me shortcut/saved kaam ke shabd mile.",
+            )
         # Calendar pehle: "doctor ki yaad dila" reminder hai, doctor
         # appointment nahi; "bill kitna hai" shopping price nahi.
         # Slots yahan nahi bante (backend-rules contract khaali hai);
@@ -363,8 +399,8 @@ class AiBrainRouter:
             if route == "social":
                 route = "general"
             if route not in (
-                "shopping", "email", "doctor", "reminder", "bill", "travel",
-                "emergency", "general",
+                "shopping", "email", "doctor", "form", "reminder", "bill", "travel",
+                "emergency", "general", "shortcut", "scheduled", "buyer_guide",
             ):
                 raise ValueError(f"unknown brain route: {route}")
             return _result(

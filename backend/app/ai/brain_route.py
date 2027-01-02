@@ -34,12 +34,14 @@ configured provider ko jata hai (Ollama local ho to machine par hi
 rehta hai; cloud fallback par bhi sirf explicit opt-in ke saath).
 
 Live provider (asli Gemini key / chalta Ollama) is module ke tests se
-siddh nahi hota: fake transport se test hai, live NOT VERIFIED hai jab
-tak asli provider se na chalaya jaye.
+siddh nahi hota: fake transport se test hai. Health ka
+``live_provider_verified`` asal model ki safal call ke baad hi True
+hota hai (process-local saboot); usse pehle imaandaar False hai.
 """
 
 import datetime
 import logging
+import re
 import threading
 import time
 import uuid
@@ -64,10 +66,14 @@ _SYNTHETIC_INTENT = {
     "travel": ("travel", "travel_search"),
     "emergency": ("emergency", "emergency"),
     "general": ("general", "general_question"),
+    "shortcut": ("shortcut", "shortcut_create"),
+    "scheduled": ("scheduled", "scheduled_create"),
+    "buyer_guide": ("buyer_guide", "buyer_guide"),
 }
 
 _CONTINUATION_FLOW = (
     "shopping", "email", "doctor", "form", "reminder", "bill", "travel", "general",
+    "shortcut", "scheduled", "buyer_guide",
 )
 
 
@@ -92,6 +98,21 @@ class BrainStats:
         self.last_latency_ms: Optional[float] = None
         self.model_attempt_count = 0
         self.by_provider: dict[str, dict] = {}
+        # Asal model ki safal call ka saboot (process-local, start
+        # se). Pehle live_provider_verified hardcoded False tha,
+        # asal call ke baad bhi — ab safal asal call hi ise True
+        # karti hai, rules/demo/fake-label kabhi nahi.
+        self.live_provider_verified = False
+        self.live_provider_verified_provider: Optional[str] = None
+        self.live_provider_verified_at: Optional[str] = None
+
+    def record_live_provider_verified(self, provider: str) -> None:
+        with self._lock:
+            self.live_provider_verified = True
+            self.live_provider_verified_provider = provider
+            self.live_provider_verified_at = datetime.datetime.now(
+                datetime.timezone.utc
+            ).isoformat()
 
     def record_fallback(self, reason: str) -> None:
         with self._lock:
@@ -170,6 +191,11 @@ class BrainStats:
             return {
                 "fallback_count": self.fallback_count,
                 "last_fallback_reason": self.last_fallback_reason,
+                "live_provider_verified": self.live_provider_verified,
+                "live_provider_verified_provider": (
+                    self.live_provider_verified_provider
+                ),
+                "live_provider_verified_at": self.live_provider_verified_at,
                 "model_route_count": self.model_route_count,
                 "rules_route_count": self.rules_route_count,
                 "emergency_route_count": self.emergency_route_count,
@@ -462,6 +488,17 @@ def _gate_question(
         return "Yatra ke liye kahan jana hai aur kis tareekh ko? Thoda saaf bata do."
     if intent_name == "requirements" and not slots.get("category"):
         return "Kya chahiye batao: phone, shoes, kapde, ya kuch aur?"
+    if intent_name == "shortcut_create" and not (
+        slots.get("shortcut_goal")
+        and (slots.get("trigger_phrase") or slots.get("shortcut_name"))
+    ):
+        return "Kaunsa kaam shortcut me rakhu, aur kis bol par chalau?"
+    if intent_name == "scheduled_create" and not (
+        slots.get("schedule_title") and slots.get("run_at")
+    ):
+        return "Kaunsa kaam, kis samay schedule karun? Kaam aur samay bata do."
+    if intent_name == "buyer_guide" and not slots.get("category"):
+        return "Kis cheez ka buyer guide banau? Cheez ka naam bata do."
     if dangerous_action == "send_email" and not slots.get("recipient"):
         return "Email kisko bhejun? Naam bata do, galat bande ko nahi bhejunga."
     if contract.get("alternatives") or confidence < 0.55:
@@ -576,6 +613,86 @@ def _result_dict(
             "note": None,
         },
     }
+
+
+# Model kabhi-kabhi jawab me "maine yaad rakh liya" bol deta hai,
+# jabki capture consent band hone se kuch store hi nahi karta
+# (captured=[]). Jawab capture ke baad sach se milaya jata hai:
+# jhootha daava screen par kabhi nahi rahega.
+_MEMORY_CLAIM = re.compile(
+    r"\b(?:maine\s+)?yaad\s+(?:rakh|kar)\s+(?:liya|li|liye|liya\s+hai)\b"
+    r"|\b(?:note|save|store)\s+kar\s+(?:liya|li)\b"
+    r"|\bi(?:'ve| have)?\s+(?:remembered|saved|noted|stored)\b"
+    r"|याद\s+रख\s+लिया|नोट\s+कर\s+लिया",
+    re.I,
+)
+
+
+def _strip_memory_claim(text: Optional[str], truth: str) -> Optional[str]:
+    """Daave wala vakya hatao, sach wala jodo. Baaki jawab bacha rahe."""
+    if not text:
+        return text
+    pattern = _MEMORY_CLAIM
+    if not pattern.search(text):
+        return text
+    sentences = [
+        part.strip()
+        for part in re.split(r"(?<=[.!?।])\s+", text.strip())
+        if part.strip() and not pattern.search(part)
+    ]
+    sentences.append(truth)
+    return " ".join(sentences)[:2000]
+
+
+def _reconcile_memory_claim(result: dict) -> dict:
+    """Capture ke baad jawab ko asal haalat se milao.
+
+    captured khaali hai aur summary bhi nahi bani, par jawab me
+    "yaad rakh liya" hai to wo jhooth hai: consent band ho to
+    sach ye hai ki izaazat band hai, yaad nahi rakha, chaaho to
+    on karo. Consent on par bhi store na hua ho to wahi sach
+    bolenge, daava nahi.
+    """
+    capture = result.get("memory_capture") or {}
+    if capture.get("captured") or capture.get("summary_updated"):
+        return result
+    pattern = _MEMORY_CLAIM
+    fields = [
+        result.get("understood"),
+        result.get("answer"),
+        result.get("reason"),
+        (result.get("white_box") or {}).get("understood"),
+        (result.get("white_box") or {}).get("done"),
+        (result.get("white_box") or {}).get("doing"),
+    ]
+    if not any(field and pattern.search(field) for field in fields):
+        return result
+    if not capture.get("memory_enabled"):
+        truth = (
+            "Sach ye hai: memory ki izaazat band hai, isliye maine "
+            "ye yaad nahi rakha. Chaaho to memory ki izaazat on kar "
+            "do, phir yaad rakh lunga."
+        )
+    else:
+        truth = (
+            "Sach ye hai: is baar ye baat yaad me store nahi hui, "
+            "isliye yaad rakhne ka daava nahi karunga."
+        )
+    result["understood"] = _strip_memory_claim(result.get("understood"), truth)
+    if result.get("answer"):
+        result["answer"] = _strip_memory_claim(result["answer"], truth)
+    if result.get("reason"):
+        result["reason"] = _strip_memory_claim(result["reason"], truth)
+    white_box = result.get("white_box") or {}
+    for key in ("understood", "done", "doing"):
+        if white_box.get(key):
+            white_box[key] = _strip_memory_claim(white_box[key], truth)
+    if white_box:
+        result["white_box"] = white_box
+    # Note bhi sach bole, khaali ya aadha nahi.
+    capture = {**capture, "note": truth}
+    result["memory_capture"] = capture
+    return result
 
 
 class ModelBrainRouter:
@@ -724,6 +841,10 @@ class ModelBrainRouter:
                         "baat se kuch store nahi kiya."
                     ),
                 }
+        # Jawab capture se pehle banta hai; capture ke baad use
+        # asal haalat se milao taaki "yaad rakh liya" jhootha
+        # daava consent band par screen par na rahe.
+        result = _reconcile_memory_claim(result)
         self.stats.record_source(result["brain_source"])
         return result
 
@@ -980,9 +1101,17 @@ class ModelBrainRouter:
         route = "general" if intent.skill == "social" else intent.skill
         if route not in (
             "shopping", "email", "doctor", "form", "reminder", "bill", "travel",
-            "emergency", "general",
+            "emergency", "general", "shortcut", "scheduled", "buyer_guide",
         ):
             raise ValueError(f"unknown brain route: {route}")
+        # Asal model ki safal call ka saboot health ke liye: sirf
+        # tab jab provider asal ho aur jawab model se aaya ho
+        # (brain ya khula jawab). Rules/demo/fallback par kabhi nahi.
+        if info.get("is_real_model") and not info.get("is_mock") and (
+            result.source == "model"
+            or (answer or {}).get("source") == "model"
+        ):
+            self.stats.record_live_provider_verified(info["provider"])
         if unconfigured:
             reason = (
                 "Asli model configured nahi hai (PROVIDER_NOT_CONFIGURED), "
@@ -1162,10 +1291,25 @@ def brain_eval_score() -> Optional[dict]:
     return score
 
 
-def brain_health(settings) -> dict:
+def brain_health(settings, stats: BrainStats = brain_stats) -> dict:
     """GET /health ke liye brain status: provider, mock/asli, fallback
-    count, eval score (uplabdh ho to). Secret kabhi nahi."""
+    count, eval score (uplabdh ho to). Secret kabhi nahi.
+
+    ``live_provider_verified`` hardcoded nahi hai: asal model ki
+    safal call ke baad hi True hota hai, aur sirf usi provider ke
+    liye jiski call safal hui thi — provider badal jaye to purana
+    saboot naye provider ka daava nahi banta. Eval score ka apna
+    ``live_provider_verified`` False hi rehta hai, kyunki eval
+    fake/recorded provider par chalta hai.
+    """
     info = brain_provider_info(settings)
+    snapshot = stats.snapshot()
+    verified = bool(
+        snapshot["live_provider_verified"]
+        and info["is_real_model"]
+        and not info["is_mock"]
+        and snapshot["live_provider_verified_provider"] == info["provider"]
+    )
     return {
         "provider": info["provider"],
         "model": info["model"],
@@ -1177,7 +1321,7 @@ def brain_health(settings) -> dict:
         "environment": settings.ENV,
         "max_attempts": settings.AI_BRAIN_MAX_ATTEMPTS,
         "timeout_seconds": settings.AI_CORE_TIMEOUT_SECONDS,
-        **brain_stats.snapshot(),
+        **snapshot,
         "eval": brain_eval_score(),
-        "live_provider_verified": False,
+        "live_provider_verified": verified,
     }

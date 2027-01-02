@@ -414,6 +414,58 @@ test('fixture backend: bill jodo/list/bhar diya/mitao, rakam khaali to bheja nah
   assert.equal(calls.length, 4)
 })
 
+test('bill edit: kind/status payload me nahi, rakam 0 aur lamba naam frontend roke', async () => {
+  const { client, calls } = harness((url, method, body) => {
+    const payload = body ? JSON.parse(body) : {}
+    if (url.endsWith('/v1/bills/b1') && method === 'PATCH') {
+      // Backend BillUpdate: name/amount_inr/due_date/recurrence/note hi.
+      // kind/status extra=forbid se 422 deta tha.
+      assert.deepEqual(Object.keys(payload).sort(),
+        ['amount_inr', 'due_date', 'name', 'note', 'recurrence'])
+      return Response.json({
+        id: 'b1', kind: 'bill', status: 'pending',
+        created_at: istIso(2026, 12, 25, 10), ...payload,
+      })
+    }
+    return Response.json({}, { status: 404 })
+  })
+  const updated = await client.updateBill('b1', {
+    name: 'Bijli ka bill', amount_inr: 900, due_date: '2027-01-15',
+    recurrence: 'monthly', note: '',
+  })
+  assert.equal(updated.amount_inr, 900)
+  assert.equal(calls.length, 1)
+
+  // Rakam 0 (backend gt=0) aur 200 se lamba naam (backend max 200):
+  // request bheje bina frontend rokega.
+  const longName = 'x'.repeat(201)
+  await assert.rejects(client.createBill(
+    { name: 'Bijli', kind: 'bill', amount_inr: 0, due_date: '2027-01-15', recurrence: 'none' },
+    { confirmed: true }), /0 se badi/)
+  await assert.rejects(client.updateBill('b1', { amount_inr: 0 }), /0 se badi/)
+  await assert.rejects(client.createBill(
+    { name: longName, kind: 'bill', due_date: '2027-01-15', recurrence: 'none' },
+    { confirmed: true }), /200 akshar/)
+  await assert.rejects(client.updateBill('b1', { name: longName }), /200 akshar/)
+  await assert.rejects(client.createReminder(
+    { title: longName, remind_at: istIso(2026, 12, 26, 9), recurrence: 'none' },
+    { confirmed: true }), /200 akshar/)
+  await assert.rejects(client.updateReminder('r1', { title: longName }), /200 akshar/)
+  assert.equal(calls.length, 1)
+
+  // Brain/text se 0 rakam aaye to draft me rakam note hi nahi hoti.
+  const brainZero = billDraftFromBrain(
+    { intent: 'add_bill', slots: { bill_name: 'Bijli ka bill', amount_inr: 0, due_date: '2027-01-15', kind: 'bill' } },
+    'bijli bill jod do', NOW)
+  assert.equal(brainZero.ok, true)
+  if (brainZero.ok) assert.equal(brainZero.draft.amountInr, null)
+
+  const panel = source('src/components/saarthi/ReminderBillPanel.tsx')
+  assert.match(panel, /id="reminder-title"[^>]*maxLength=\{200\}/)
+  assert.match(panel, /id="bill-name"[^>]*maxLength=\{200\}/)
+  assert.doesNotMatch(panel, /updateBill\(editingBillId, \{[^}]*kind:/)
+})
+
 test('confirmation bina create/delete/mark nahi — request bheji hi nahi jati', async () => {
   const { client, calls } = harness(() => Response.json({}))
   await assert.rejects(

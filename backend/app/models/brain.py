@@ -34,8 +34,8 @@ MEMORY_KINDS = ("preference", "conversation_summary")
 MEMORY_SOURCES = ("user", "assistant", "system")
 FEEDBACK_VERDICTS = ("correct", "incorrect")
 BRAIN_ROUTES = (
-    "shopping", "email", "doctor", "reminder", "bill", "travel",
-    "emergency", "general",
+    "shopping", "email", "doctor", "form", "reminder", "bill", "travel",
+    "emergency", "general", "shortcut", "scheduled", "buyer_guide",
 )
 
 
@@ -183,8 +183,9 @@ class Feedback(Base):
         ),
         CheckConstraint(
             "route IS NULL OR route IN "
-            "('shopping', 'email', 'doctor', 'reminder', 'bill', "
-            "'travel', 'emergency', 'general')",
+            "('shopping', 'email', 'doctor', 'form', 'reminder', 'bill', "
+            "'travel', 'emergency', 'general', 'shortcut', 'scheduled', "
+            "'buyer_guide')",
             name="ck_feedback_route",
         ),
         Index("ix_feedback_user_created", "user_id", "created_at"),

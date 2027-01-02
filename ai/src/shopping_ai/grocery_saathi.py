@@ -452,6 +452,9 @@ class GroceryUnderstanding:
     allergy: tuple[str, ...] = ()
     cart_requested: bool = False
     purchase_requested: bool = False
+    # Sirf-list wali baat ke item ("aata, chawal, dal, doodh"):
+    # intent=grocery_list, dish/servings hamesha None.
+    items: tuple[str, ...] = ()
 
 
 def _norm(message: str) -> str:
@@ -628,6 +631,218 @@ def _parse_have_and_excluded(
     return tuple(dict.fromkeys(have)), tuple(dict.fromkeys(excluded)), partial
 
 
+# Sirf-list wali grocery: recipe ki samagri ke alawa roz ke rashan
+# ki cheezein jo kisi ek dish ki nahi hain (doodh, cheeni, chai...).
+# "aata, chawal, dal, doodh" par pehle dish poochha/invent hota
+# tha — list ko list samajhna hi sahi hai.
+_EXTRA_GROCERY_ITEMS: dict[str, tuple[str, ...]] = {
+    "aata": ("aata", "atta", "gehun ka aata"),
+    "chawal": ("chawal", "rice"),
+    "dal": ("dal", "daal"),
+    "doodh": ("doodh", "milk"),
+    "cheeni": ("cheeni", "chini", "shakkar", "sugar"),
+    "namak": ("namak", "salt"),
+    "tel": ("tel", "oil", "sarso ka tel"),
+    "ghee": ("ghee",),
+    "sabzi": ("sabzi", "sabji", "vegetables"),
+    "pyaaz": ("pyaaz", "pyaz", "onion"),
+    "tamatar": ("tamatar", "tomato"),
+    "aloo": ("aloo", "potato"),
+    "dahi": ("dahi", "curd"),
+    "paneer": ("paneer",),
+    "anda": ("anda", "ande", "egg", "eggs"),
+    "bread": ("bread", "double roti"),
+    "chai patti": ("chai patti", "chai", "tea"),
+    "coffee": ("coffee",),
+    "masala": ("masala", "garam masala", "haldi", "mirch", "lal mirch"),
+    "besan": ("besan",),
+    "maida": ("maida",),
+    "suji": ("suji", "rava"),
+    "poha": ("poha", "chivda"),
+    "chana": ("chana", "kabuli chana", "chole"),
+    "rajma": ("rajma",),
+    "moongphali": ("moongphali", "peanut", "peanuts"),
+    "biscuit": ("biscuit", "biscuits"),
+    "sabun": ("sabun", "soap"),
+    "shampoo": ("shampoo",),
+    "toothpaste": ("toothpaste", "manjan"),
+    "detergent": ("detergent", "kapde dhone ka powder"),
+    "nimbu": ("nimbu", "lemon"),
+    "hari mirch": ("hari mirch",),
+    "adrak": ("adrak", "ginger"),
+    "lahsun": ("lahsun", "garlic"),
+    "dhaniya": ("dhaniya", "hara dhaniya"),
+    "makhan": ("makhan", "butter"),
+    "malai": ("malai", "cream"),
+    "khichdi ka saaman": ("khichdi ka saaman",),
+}
+
+
+def _grocery_item_lexicon() -> dict[str, tuple[str, ...]]:
+    # Roz ke rashan ke naam pehle jeette hain: user "aata/chawal/
+    # dal" bole to label wahi hai, recipe wala "atta/basmati
+    # chawal/arhar dal" nahi.
+    lexicon: dict[str, tuple[str, ...]] = {
+        label: aliases for label, aliases in _EXTRA_GROCERY_ITEMS.items()
+    }
+    covered = {alias for aliases in lexicon.values() for alias in aliases}
+    for item in _ALL_INGREDIENTS.values():
+        aliases = tuple(alias for alias in item.aliases if alias not in covered)
+        if not aliases:
+            continue
+        label = item.name.split(" (")[0].casefold()
+        lexicon[label] = tuple(dict.fromkeys((*lexicon.get(label, ()), *aliases)))
+        covered.update(aliases)
+    return lexicon
+
+
+_LIST_FILLER = {
+    "chahiye", "lena", "hai", "hain", "le", "aana", "ana", "bhi",
+    "wala", "wali", "wale", "mujhe", "humein", "hamein", "please",
+    "zara", "thoda", "aur", "and", "me", "mein", "list", "grocery",
+    "rashan", "kirana", "shopping", "ka", "ki", "ke", "ko", "se",
+    "banao", "bana", "do", "dena", "likh", "note", "kar", "karo",
+    "cart", "dal", "daal", "add", "rakho", "order",
+}
+_QTY_RE = re.compile(
+    r"^(\d+(?:\.\d+)?\s*(?:kg|kilo|gram|g|litre|liter|l|ml|packet|"
+    r"dozen|piece|pcs)?)\s+(.+)$"
+)
+
+
+def _list_item_label(segment: str, lexicon: dict) -> tuple[str, bool] | None:
+    """Ek tukda -> (label, jaani-pehchani grocery hai ya nahi)."""
+    cleaned = " ".join(segment.strip(" .!?।:;-").split())
+    if not cleaned:
+        return None
+    qty = ""
+    match = _QTY_RE.match(cleaned)
+    if match and not cleaned[0].isalpha():
+        qty = match.group(1).strip()
+        cleaned = match.group(2).strip()
+    # Poora tukda hi jaani cheez ho to filler wala niyam use nahi
+    # khayega: "dal" cart wali kriya bhi hai aur list ka item bhi.
+    for label, aliases in lexicon.items():
+        if cleaned in aliases:
+            return (f"{qty} {label}".strip(), True)
+    words = [w for w in cleaned.split() if w not in _LIST_FILLER]
+    if not words:
+        return None
+    core = " ".join(words)
+    for label, aliases in lexicon.items():
+        for alias in sorted(aliases, key=len, reverse=True):
+            if core == alias or core.startswith(alias + " ") or core.endswith(" " + alias):
+                rest = core.replace(alias, " ").split()
+                if all(w in _LIST_FILLER or w.isdigit() for w in rest):
+                    return (f"{qty} {label}".strip(), True)
+    # Anjaana chhota tukda bhi list ka item ho sakta hai, par sirf
+    # tab jab baaki list jaani-pehchani grocery ho (caller dekhta hai).
+    if len(words) <= 3 and not re.search(
+        r"\b(?:banana|banani|recipe|bhej|mail|doctor|reminder|bill|"
+        r"train|flight|hotel|form|phone|shoes|jute|kapde|laptop)\b",
+        core,
+    ):
+        return (f"{qty} {core}".strip(), False)
+    return None
+
+
+def understand_grocery_list(message: str) -> GroceryUnderstanding | None:
+    """Sirf cheezon ki list boli gayi ho to grocery_list, warna None.
+
+    "aata, chawal, dal, doodh" list hai — dish nahi poochhenge,
+    dish invent nahi karenge, servings nahi maangenge. Dish ke
+    saath recipe wali baat ("biryani banani hai, chawal ghar me
+    hai") yahan nahi aati, wo grocery_recipe hi rehti hai.
+    """
+    text = _norm(message)
+    if not text or len(text) > 2000:
+        return None
+    # Dish + banane ka sanket ho to recipe hai, list nahi.
+    recipe = _find_recipe(_CART_VERB.sub(" ", text))
+    if recipe is not None and (
+        _RECIPE_CUE.search(text) or _parse_servings(text)[0] is not None
+    ):
+        return None
+    explicit_cue = bool(
+        _GROCERY_CUE.search(text)
+        or re.search(r"\b(?:list|rashan|kirana|grocery)\b", text)
+    )
+    body = text
+    body = re.sub(
+        r"^(?:mujhe|humein|hamein)?\s*(?:grocery|rashan|kirana|shopping)?\s*"
+        r"(?:list\s*(?:hai|banao|bana do|likho|me|mein)?\s*[:\-]?\s*)",
+        "",
+        body,
+    )
+    body = re.sub(r"\b(?:cart me|cart mein)\b[^,]*$", "", body)
+    segments = [
+        part.strip()
+        for part in re.split(r",|;|\baur\b|\band\b|\n", body)
+        if part.strip()
+    ]
+    lexicon = _grocery_item_lexicon()
+    items: list[str] = []
+    known = 0
+    for segment in segments:
+        if re.search(r"\b(?:allergy|parhez)\b", segment):
+            continue  # allergy jaankari hai, list ka item nahi
+        parsed = _list_item_label(segment, lexicon)
+        if parsed is None:
+            continue
+        label, is_known = parsed
+        if label not in items:
+            items.append(label)
+            known += 1 if is_known else 0
+    if known < 3 and not (explicit_cue and known >= 2 and len(items) >= 2):
+        # Bina comma wali list sirf pakke sanket par: "rashan me
+        # aata chawal dal doodh chahiye".
+        if not explicit_cue:
+            return None
+        scanned: list[str] = []
+        for label, aliases in lexicon.items():
+            if any(_alias_re(alias).search(text) for alias in aliases):
+                if label not in scanned:
+                    scanned.append(label)
+        # Dish ke naam wala shabd (dal tadka) item nahi hai.
+        if len(scanned) < 3:
+            return None
+        items, known = scanned, len(scanned)
+    if len(items) < 2:
+        return None
+    negated = bool(
+        re.search(
+            r"\b(?:list|grocery|rashan)\s+(?:mat|nahi|nahin)\b"
+            r"|\b(?:mat|nahi|nahin)\s+(?:banao|banana|likho)\b[^,]{0,20}\blist\b",
+            text,
+        )
+    )
+    allergy = extract_allergy(message)
+    cart_requested = bool(_CART_CUE.search(text)) and not _CART_NEGATED.search(text)
+    understood = (
+        "Samajh gaya, grocery list nahi banani hai. Kuch nahi karunga."
+        if negated
+        else "Samajh gaya, ye grocery list hai: " + ", ".join(items) + ". "
+        "Koi dish nahi maan raha, list ko list hi rakha hai."
+    )
+    slots: dict = {"grocery_items": ", ".join(items), "category": "grocery"}
+    if allergy:
+        slots["allergy"] = ", ".join(allergy)
+        slots["excluded_ingredients"] = ", ".join(allergy)
+    return GroceryUnderstanding(
+        intent="grocery_list",
+        negated=negated,
+        slots=slots,
+        understood=understood,
+        clarification=None,
+        complete=not negated,
+        excluded=allergy,
+        allergy=allergy,
+        cart_requested=cart_requested and not negated,
+        purchase_requested=bool(_PURCHASE_CUE.search(text)) and not negated,
+        items=tuple(items),
+    )
+
+
 def understand_grocery(message: str) -> GroceryUnderstanding | None:
     """Recipe/grocery ki baat hai to structured samajh, warna None.
 
@@ -638,6 +853,12 @@ def understand_grocery(message: str) -> GroceryUnderstanding | None:
     text = _norm(message)
     if not text or len(text) > 2000:
         return None
+    # Sirf list pehle: "aata, chawal, dal, doodh" par dish nahi
+    # poochhenge. Dish+recipe wali baat list parser khud chhod
+    # deta hai, wo neeche grocery_recipe banti hai.
+    grocery_list = understand_grocery_list(message)
+    if grocery_list is not None:
+        return grocery_list
     recipe = _find_recipe(_CART_VERB.sub(" ", text))
     # Dish ke saath "4 logo ke liye" bhi banane ka sanket hai:
     # "paneer butter masala 4 logo ke liye, pyaaz nahi dalna".

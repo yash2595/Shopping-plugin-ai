@@ -13,8 +13,12 @@ export type UniqueSection = 'review_trust' | 'price_guardian' | 'form_help' | 'c
 export interface ReviewTrustInput {
   rating: number
   text: string
-  verified?: boolean
-  date?: string
+  /** Backend CapturedReviewInput.verified_purchase — purana naam
+   *  `verified` bhejne par extra=forbid se 422 aata tha. */
+  verifiedPurchase?: boolean
+  /** Backend CapturedReviewInput.reviewed_at (ISO tareekh/samay) —
+   *  purana naam `date` bhi 422 deta tha. */
+  reviewedAt?: string
 }
 
 /** Sanket ki pakkad: 'pakka' sirf jab backend khud high/strong bole,
@@ -82,11 +86,24 @@ export interface FormSummaryRow {
   maskedValue: string
 }
 
+/** Jawab ke baad backend awaiting_field_confirmation par rukta hai:
+ *  pending_confirmation me masked jawab + "Sahi hai?" prompt aata hai.
+ *  Haan/na confirm-field se jayegi, tabhi jawab final hoga. */
+export interface FormPendingConfirmation {
+  fieldId: string
+  label: string
+  /** Backend masked bhejta hai; skip par null. Plain value kabhi nahi. */
+  maskedValue: string | null
+  skipped: boolean
+  prompt: string
+}
+
 export interface FormSession {
   id: string
   template: string
   status: string
   currentField: FormField | null
+  pendingConfirmation: FormPendingConfirmation | null
   answeredCount: number | null
   totalCount: number | null
   summary: FormSummaryRow[]
@@ -176,6 +193,10 @@ export interface UniqueClient {
   startPageFormSession: (fields: PageFormFieldPayload[], sourceUrl: string) => Promise<FormSession>
   getFormSession: (sessionId: string) => Promise<FormSession>
   answerFormField: (sessionId: string, fieldId: string, value: string) => Promise<FormSession>
+  /** Optional sawaal khaali chhodna — ye bhi pending confirmation se guzrega. */
+  skipFormField: (sessionId: string, fieldId: string) => Promise<FormSession>
+  /** Pending jawab par haan (true) / na (false) — POST confirm-field. */
+  confirmFormField: (sessionId: string, confirmed: boolean) => Promise<FormSession>
   confirmFormSubmit: (sessionId: string, confirmation: string) => Promise<FormSession>
 }
 
@@ -360,11 +381,14 @@ export function normalizeFormSession(value: unknown): FormSession | null {
       if (!entry) continue
       const label = firstText(entry, ['label', 'question', 'field_id', 'field'], 200)
       const masked = firstText(entry, ['masked_value', 'value_masked', 'value', 'answer'], 300)
-      if (label && masked) {
+      // Skip kiye field ka masked_value backend null bhejta hai —
+      // row phir bhi summary me rahegi, warna summary khaali dikh
+      // kar confirm wala raasta band ho jata tha.
+      if (label && (masked || entry.skipped === true)) {
         summary.push({
           fieldId: firstText(entry, ['field_id', 'id', 'field'], 100) || label,
           label,
-          maskedValue: masked,
+          maskedValue: masked || 'Khaali chhoda hai',
         })
       }
     }
@@ -378,12 +402,25 @@ export function normalizeFormSession(value: unknown): FormSession | null {
     }
   }
   const progress = asRecord(row.progress) || {}
+  const pendingRow = asRecord(row.pending_confirmation)
+  const pendingLabel = pendingRow
+    && firstText(pendingRow, ['label', 'question', 'field_id', 'field'], 200)
+  const pendingConfirmation: FormPendingConfirmation | null = pendingRow && pendingLabel
+    ? {
+        fieldId: firstText(pendingRow, ['field_id', 'id', 'field'], 100) || pendingLabel,
+        label: pendingLabel,
+        maskedValue: firstText(pendingRow, ['masked_value', 'value_masked'], 300),
+        skipped: pendingRow.skipped === true,
+        prompt: firstText(pendingRow, ['prompt_hi', 'prompt', 'question_hi'], 400) || '',
+      }
+    : null
   return {
     id,
     template: firstText(row, ['template_id', 'template'], 40) || 'general',
     status,
     currentField: normalizeFormField(
       row.current_field ?? row.next_field ?? row.current_question ?? row.field),
+    pendingConfirmation,
     answeredCount: firstNum(row, ['answered_count', 'answered'])
       ?? firstNum(progress, ['answered', 'answered_count', 'done']),
     totalCount: firstNum(row, ['total_count', 'total_fields', 'total'])
@@ -392,8 +429,8 @@ export function normalizeFormSession(value: unknown): FormSession | null {
     confirmationPhrase: firstText(row, [
       'confirmation_phrase', 'required_confirmation', 'confirm_phrase', 'confirmation_text',
     ], 120),
-    submitReady: row.submit_ready === true || status === 'submit_ready'
-      || status === 'ready_to_submit',
+    submitReady: row.ready_to_submit === true || row.submit_ready === true
+      || status === 'submit_ready' || status === 'ready_to_submit',
     submitted: row.submitted === true || status === 'submitted',
     message: firstText(row, ['note_hi', 'message', 'spoken_text', 'speech_text'], 800) || '',
   }

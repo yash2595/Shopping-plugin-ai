@@ -526,7 +526,10 @@ export function billNameFromText(text: string): { name: string; kind: BillKind }
 export function amountFromText(text: string): number | null {
   const q = cleanQuery(text).replace(/,/g, '')
   const scaled = /(\d+(?:\.\d+)?)\s*(hazar|thousand)\b/.exec(q)
-  if (scaled) return Math.round(Number(scaled[1]) * 1000)
+  if (scaled) {
+    const value = Math.round(Number(scaled[1]) * 1000)
+    return value > 0 ? value : null
+  }
   const withUnit = /(?:₹|rs\.?|rupaye|rupees)\s*(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*(?:₹|rs\.?|rupaye|rupees|ka|ki)\b/.exec(q)
   if (withUnit) {
     const value = Number(withUnit[1] || withUnit[2])
@@ -686,11 +689,14 @@ export function billDraftFromBrain(
   const brainDue = slotText(slots, ['due_date', 'due'])
   const brainRecurrence = slotText(slots, ['recurrence', 'repeat'])
   const rawAmount = slots.amount_inr ?? slots.amount
-  const brainAmount = typeof rawAmount === 'number' && Number.isFinite(rawAmount) && rawAmount >= 0
+  // Rakam 0 backend nahi leta (gt=0) — 0 aaye to rakam note hi nahi,
+  // invent bhi nahi; summary me "rakam note nahi hai" saaf dikhega.
+  const parsedAmount = typeof rawAmount === 'number' && Number.isFinite(rawAmount)
     ? rawAmount
     : typeof rawAmount === 'string' && rawAmount.trim() && Number.isFinite(Number(rawAmount.replace(/[₹,]/g, '')))
       ? Number(rawAmount.replace(/[₹,]/g, ''))
       : null
+  const brainAmount = parsedAmount !== null && parsedAmount > 0 ? parsedAmount : null
 
   const named = billNameFromText(text)
   const name = brainName || named?.name

@@ -388,6 +388,7 @@ export const UniqueSaarthiPanel: React.FC<UniqueSaarthiPanelProps> = ({
           // verified bharna waisa ka waisa sach rehta hai.
           try {
             await client.answerFormField(backendSessionId, field.field_key, value)
+            await client.confirmFormField(backendSessionId, true)
           } catch {
             setChakkarStatus('Page par bhar kar check kar liya, par server par record nahi gaya. Page wala bharna sach hai, server par ye jawab nahi pahuncha.')
             onLedger?.('failed', 'Form: server par record nahi gaya, page par bharna check ho chuka hai.')
@@ -465,9 +466,15 @@ export const UniqueSaarthiPanel: React.FC<UniqueSaarthiPanelProps> = ({
     setSession(next)
     setAnswer('')
     if (next.submitReady || next.submitted) setConfirmStage('done')
-    else if (!next.currentField) setConfirmStage((stage) => stage === 'done' ? 'summary' : stage)
+    else if (next.pendingConfirmation || next.status === 'awaiting_field_confirmation') {
+      setConfirmStage('summary')
+    } else if (!next.currentField) setConfirmStage((stage) => stage === 'done' ? 'summary' : stage)
     else setConfirmStage('summary')
   }
+
+  const pendingConfirmation = session?.pendingConfirmation || null
+  const awaitingFieldConfirm = !!pendingConfirmation
+    || session?.status === 'awaiting_field_confirmation'
 
   const sessionFieldId = session?.currentField?.fieldId
   useEffect(() => {
@@ -504,17 +511,76 @@ export const UniqueSaarthiPanel: React.FC<UniqueSaarthiPanelProps> = ({
     try {
       const next = await client.answerFormField(session.id, field.fieldId, answer.trim())
       applySession(next)
-      setFormStatus(next.message || (next.currentField
-        ? 'Jawab note ho gaya. Agla sawaal neeche hai.'
-        : 'Saare sawaal ho gaye. Neeche summary dhyaan se padho.'))
-      onLedger?.('verified', next.currentField
-        ? 'Form ka jawab note ho gaya, agla sawaal dikh raha hai.'
-        : 'Form ke sawaal poore ho gaye — masked summary jaanch ke liye dikh rahi hai.')
+      // Jawab abhi final nahi hai — backend haan/na ka intezaar kar
+      // raha hai. "Note ho gaya" bolna jhooth hota; haan/nahi neeche hai.
+      if (next.pendingConfirmation || next.status === 'awaiting_field_confirmation') {
+        setFormStatus(next.pendingConfirmation?.prompt
+          || next.message
+          || 'Jawab suna hai — sahi hai to haan bolo, galat hai to nahi. Haan bina jawab final nahi hoga.')
+        onLedger?.('needs_input', `Form: "${field.label}" ka jawab suna, sahi hai ya nahi poochh rahi hoon. Jawab abhi final nahi hai.`)
+      } else {
+        setFormStatus(next.message || (next.currentField
+          ? 'Jawab note ho gaya. Agla sawaal neeche hai.'
+          : 'Saare sawaal ho gaye. Neeche summary dhyaan se padho.'))
+        onLedger?.('verified', next.currentField
+          ? 'Form ka jawab note ho gaya, agla sawaal dikh raha hai.'
+          : 'Form ke sawaal poore ho gaye — masked summary jaanch ke liye dikh rahi hai.')
+      }
     } catch (error) {
       const message = uniqueErrorMessage(error, 'Form ka jawab')
       setFormError(message); setFormStatus('')
       onLedger?.('failed', message)
     } finally { setFormBusy(false) }
+  }
+
+  const skipAnswer = async () => {
+    if (formBusy || !session?.currentField || session.currentField.required) return
+    const field = session.currentField
+    setFormBusy(true); setFormError('')
+    setFormStatus('Sawaal chhodne ko bol rahi hoon…')
+    onLedger?.('doing', `Form: "${field.label}" khaali chhodne ko kaha.`)
+    try {
+      const next = await client.skipFormField(session.id, field.fieldId)
+      applySession(next)
+      setFormStatus(next.pendingConfirmation?.prompt
+        || next.message
+        || 'Ye sawaal khaali chhod dun? Sahi hai to haan bolo.')
+      onLedger?.('needs_input', `Form: "${field.label}" khaali chhodna hai ya nahi, haan/na poochh rahi hoon.`)
+    } catch (error) {
+      const message = uniqueErrorMessage(error, 'Sawaal chhodna')
+      setFormError(message); setFormStatus('')
+      onLedger?.('failed', message)
+    } finally { setFormBusy(false) }
+  }
+
+  /** Pending jawab par haan/na — yahi confirm-field call pehle gayab
+   *  thi, isliye pehle jawab ke baad form atak jata tha. */
+  const confirmField = async (confirmed: boolean) => {
+    if (formBusy || !session || inFlightRef.current.has('form-confirm-field')) return
+    const label = pendingConfirmation?.label || 'pichhla sawaal'
+    inFlightRef.current.add('form-confirm-field')
+    setFormBusy(true); setFormError('')
+    setFormStatus(confirmed ? 'Haan bhej rahi hoon…' : 'Nahi bhej rahi hoon — wahi sawaal dobara aayega…')
+    onLedger?.('doing', `Form: "${label}" par ${confirmed ? 'haan' : 'nahi'} bheja.`)
+    try {
+      const next = await client.confirmFormField(session.id, confirmed)
+      applySession(next)
+      if (!confirmed) {
+        setFormStatus(next.message || 'Theek hai, wahi sawaal dobara. Jawab phir se batao.')
+        onLedger?.('needs_input', `Form: "${label}" ka jawab sahi nahi tha, wahi sawaal dobara poochh rahi hoon.`)
+      } else if (next.currentField) {
+        setFormStatus(next.message || 'Jawab pakka ho gaya. Agla sawaal neeche hai.')
+        onLedger?.('verified', `Form: "${label}" ka jawab haan ke baad pakka ho gaya, agla sawaal dikh raha hai.`)
+      } else {
+        setFormStatus(next.message || 'Saare sawaal ho gaye. Neeche summary dhyaan se padho.')
+        onLedger?.('verified', 'Form ke saare jawab haan ke baad pakke ho gaye — masked summary jaanch ke liye dikh rahi hai.')
+      }
+    } catch (error) {
+      // Session pending hi rahega, haan/na dobara dab sakta hai.
+      const message = uniqueErrorMessage(error, 'Haan/na bhejna')
+      setFormError(message); setFormStatus('')
+      onLedger?.('failed', message)
+    } finally { inFlightRef.current.delete('form-confirm-field'); setFormBusy(false) }
   }
 
   const phrase = session?.confirmationPhrase || FALLBACK_CONFIRM_PHRASE
@@ -1126,7 +1192,7 @@ export const UniqueSaarthiPanel: React.FC<UniqueSaarthiPanelProps> = ({
             {formBusy ? 'Ek minute…' : session ? 'Naya form shuru karo' : 'Form shuru karo'}
           </button>
           {statusBlock(formStatus, formError)}
-          {session?.currentField && (
+          {session?.currentField && !awaitingFieldConfirm && (
             <div className="space-y-2">
               {session.answeredCount !== null && session.totalCount !== null && (
                 <p className="text-neutral-300">
@@ -1168,12 +1234,56 @@ export const UniqueSaarthiPanel: React.FC<UniqueSaarthiPanelProps> = ({
               {session.currentField.sensitive && (
                 <p className="text-neutral-300">Ye jaankari chhupa kar likhi jayegi aur summary me aadhi hi dikhegi.</p>
               )}
-              <button type="button" className={bigButton} disabled={formBusy} onClick={() => void submitAnswer()}>
-                {formBusy ? 'Bhej rahi hoon…' : 'Jawab bhejo, agla sawaal'}
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={bigButton} disabled={formBusy} onClick={() => void submitAnswer()}>
+                  {formBusy ? 'Bhej rahi hoon…' : 'Jawab bhejo'}
+                </button>
+                {!session.currentField.required && (
+                  <button type="button" className={plainButton} disabled={formBusy}
+                    onClick={() => void skipAnswer()}>
+                    Ye sawaal chhod do
+                  </button>
+                )}
+              </div>
+              <p className="text-neutral-300">
+                Jawab bhejne ke baad main suna hua jawab dikha kar
+                poochhungi — haan bologe tabhi jawab pakka hoga.
+              </p>
             </div>
           )}
-          {session && !session.currentField && (
+          {session && awaitingFieldConfirm && (
+            <div className="space-y-2" aria-live="polite">
+              <p className="text-lg font-semibold text-neutral-50">
+                {pendingConfirmation?.prompt
+                  || 'Jawab suna hai — sahi hai? Haan ya na bolo.'}
+              </p>
+              {pendingConfirmation && (
+                <p className="text-neutral-200">
+                  {pendingConfirmation.label}:{' '}
+                  {pendingConfirmation.skipped
+                    ? 'khaali chhoda jayega'
+                    : pendingConfirmation.maskedValue
+                      ? maskSensitiveValue(pendingConfirmation.maskedValue)
+                      : 'jawab chhupa kar rakha hai'}
+                </p>
+              )}
+              <p className="text-neutral-300">
+                Jawab abhi pakka nahi hai. Haan bologe tabhi aage
+                badhungi, nahi bologe to wahi sawaal dobara aayega.
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={bigButton} disabled={formBusy}
+                  onClick={() => void confirmField(true)}>
+                  {formBusy ? 'Ek minute…' : 'Haan, sahi hai'}
+                </button>
+                <button type="button" className={plainButton} disabled={formBusy}
+                  onClick={() => void confirmField(false)}>
+                  Nahi, galat hai — dobara bataungi
+                </button>
+              </div>
+            </div>
+          )}
+          {session && !session.currentField && !awaitingFieldConfirm && (
             <div className="space-y-3">
               <p className="text-lg font-semibold text-neutral-50">Summary — dhyaan se padho</p>
               {session.summary.length > 0 ? (

@@ -4,7 +4,8 @@ import test from 'node:test'
 import { normalizeGroceryPlan, GROCERY_PANEL_NOTE } from '../src/utils/groceryList.ts'
 import { detectWakeWord, WAKE_WORD_NOTE } from '../src/utils/wakeWord.ts'
 import {
-  buyerFeedbackFromRecords, buyerFeedbackCorrection, offersFromMarketResult,
+  BUYER_FEEDBACK_ROUTE, buyerFeedbackFromRecords, buyerFeedbackCorrection,
+  offersFromMarketResult,
 } from '../src/utils/buyerGuide.ts'
 import { createTabWork, planTabGroup } from '../src/utils/multiTab.ts'
 import { extractShoppingListings, retailerProfile } from '../src/utils/offerExtractor.ts'
@@ -58,10 +59,16 @@ test('buyer rating page saboot se, feedback server record se wapas', () => {
   const { offers } = offersFromMarketResult(result)
   assert.equal(offers[0].rating, 4.3)
   assert.equal(offers[0].ratingCount, 1200)
+  // Backend BrainRoute enum me 'buyer_guide' nahi hai — route
+  // 'general' jata hai, pehchan correction ke prefix se hoti hai.
+  assert.equal(BUYER_FEEDBACK_ROUTE, 'general')
+  assert.equal(buyerFeedbackCorrection('Ghadi A', 'more_like_this'),
+    'buyer_guide:more_like_this:Ghadi A')
   const feedback = buyerFeedbackFromRecords([
-    { route: 'buyer_guide', correction: buyerFeedbackCorrection('Ghadi A', 'more_like_this') },
+    { route: 'general', correction: buyerFeedbackCorrection('Ghadi A', 'more_like_this') },
     { route: 'general', correction: 'not_interested:Ghadi A' },
-    { route: 'buyer_guide', correction: buyerFeedbackCorrection('Ghadi B', 'not_interested') },
+    { route: 'shopping', correction: buyerFeedbackCorrection('Ghadi C', 'not_interested') },
+    { route: 'general', correction: buyerFeedbackCorrection('Ghadi B', 'not_interested') },
   ])
   assert.deepEqual(feedback.moreLikeThis, ['Ghadi A'])
   assert.deepEqual(feedback.notInterested, ['Ghadi B'])

@@ -76,7 +76,7 @@ test('har feature ledger me hai — shortcuts aur grocery samet', () => {
     assert.match(shortcut, new RegExp(`say\\('${phase}'|say\\([^)]*'${phase}'`), phase)
   }
   assert.match(src('src/components/saarthi/SaarthiPanel.tsx'),
-    /<ShortcutSchedulePanel onLedger=\{onShortcutLedger\} onShortcutsChanged=\{onShortcutsChanged\} \/>/)
+    /<ShortcutSchedulePanel onLedger=\{onShortcutLedger\} onShortcutsChanged=\{onShortcutsChanged\} refreshNonce=\{shortcutScheduleRefresh\} \/>/)
   // Grocery brain intent alag skill se ledger me, cart par haan gate.
   const app = src('src/App.tsx')
   assert.match(app, /route\.intent === 'grocery_recipe'/)

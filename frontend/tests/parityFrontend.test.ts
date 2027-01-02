@@ -411,7 +411,7 @@ test('parity jawab jaanch: gadbad list screen par nahi, samay imaandaar', () => 
 
 test('parity panel wiring: server/local dono label, shortcut screen par', () => {
   const panel = src('src/components/saarthi/SaarthiPanel.tsx')
-  assert.match(panel, /<ShortcutSchedulePanel onLedger=\{onShortcutLedger\} onShortcutsChanged=\{onShortcutsChanged\} \/>/)
+  assert.match(panel, /<ShortcutSchedulePanel onLedger=\{onShortcutLedger\} onShortcutsChanged=\{onShortcutsChanged\} refreshNonce=\{shortcutScheduleRefresh\} \/>/)
   const site = src('src/components/saarthi/SitePermissionsPanel.tsx')
   assert.match(site, /listSitePermissions/)
   assert.match(site, /setSitePermission/)

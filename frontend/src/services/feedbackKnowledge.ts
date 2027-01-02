@@ -59,6 +59,21 @@ export interface KnowledgeAnswer {
 
 const bounded = (value: string, max: number) => value.trim().slice(0, max)
 
+/** Backend BrainRoute enum (schemas/feedback.py) — isse bahar ka
+ *  route bhejne par 422 aata hai, isliye anjaan route 'general'
+ *  ban jata hai; feedback phir bhi save hota hai, jhootha route
+ *  daava nahi banta. */
+export const BACKEND_FEEDBACK_ROUTES = [
+  'shopping', 'email', 'doctor', 'form', 'reminder', 'bill',
+  'travel', 'emergency', 'general', 'shortcut', 'scheduled', 'buyer_guide',
+] as const
+
+export function normalizeFeedbackRoute(route: string | null | undefined): string {
+  const clean = (route || '').trim().toLowerCase()
+  return (BACKEND_FEEDBACK_ROUTES as readonly string[]).includes(clean)
+    ? clean : 'general'
+}
+
 /**
  * Feedback payload banao ya imaandaar wajah ke saath roko.
  * incorrect par correction ya reason me se kam se kam ek zaroor hai.
@@ -86,7 +101,7 @@ export function buildFeedbackPayload(input: {
   return {
     payload: {
       verdict: input.verdict,
-      route: bounded(input.route || 'general', 60) || 'general',
+      route: normalizeFeedbackRoute(input.route),
       user_message: userMessage,
       assistant_response: assistantResponse,
       ...(correction ? { correction } : {}),

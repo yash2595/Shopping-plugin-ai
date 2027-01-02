@@ -438,6 +438,10 @@ _SLOT_KEYS = {
     "return_date", "travellers", "nights", "budget_inr",
     # Grocery/recipe slots.
     "dish", "servings", "have_at_home", "excluded_ingredients",
+    "allergy", "grocery_items",
+    # Shortcut/scheduled slots (parity confirmation contract).
+    "shortcut_name", "trigger_phrase", "shortcut_goal", "shortcut_phrase",
+    "schedule_title", "run_at",
 }
 
 
@@ -502,6 +506,14 @@ def test_model_contract_slots_actions_from_real_intent(monkeypatch):
         "servings": None,
         "have_at_home": None,
         "excluded_ingredients": None,
+        "allergy": None,
+        "grocery_items": None,
+        "shortcut_name": None,
+        "trigger_phrase": None,
+        "shortcut_goal": None,
+        "shortcut_phrase": None,
+        "schedule_title": None,
+        "run_at": None,
     }
     assert isinstance(result["slots"]["budget"], float)
     assert result["actions"] == []

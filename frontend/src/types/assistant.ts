@@ -73,6 +73,10 @@ export interface ShoppingPanelIntegration {
     skill: import('../skills/saarthiSkills.ts').SkillId, message: string) => void
   /** Save kiye kaam ki taaza list — boli hui line se wahi kaam chale. */
   onShortcutsChanged?: (rows: import('./parity.ts').ShortcutRead[]) => void
+  /** Bolkar shortcut/schedule bane/chale to panel list taaza ho. */
+  shortcutScheduleRefresh?: number
+  /** Brain buyer-guide seed: panel category/budget ke saath khule. */
+  buyerGuideSeed?: { category: string; budgetMax: number | null; nonce: number } | null
   /** Site niyam ki taaza list — band site asal navigation par bhi ruke. */
   onSiteRulesChanged?: (rules: import('../utils/sitePermissions.ts').SitePermissionRule[]) => void
   refinementChips?: Array<{ key: string; label: string; value: string }>

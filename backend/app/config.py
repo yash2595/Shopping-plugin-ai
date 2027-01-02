@@ -168,8 +168,8 @@ class Settings(BaseSettings):
     # Live eval ka sach (2026-12-28): purana gemini-2.5-flash naye
     # users ke liye band hai, isliye default gemini-3.5-flash-lite
     # hai. Live score full 17/48, rules 18/48 — model abhi rules se
-    # aage nahi hai; health me live_provider_verified imaandaari se
-    # False rehta hai, jhootha true kabhi nahi.
+    # aage nahi hai; health me live_provider_verified asal model
+    # ki safal call ke baad hi True hota hai, jhootha true kabhi nahi.
     GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     # Gemini awaaz (STT/TTS): wahi ek GEMINI_API_KEY, sirf server .env se.
     # Model/voice naam khaali ya whitespace wale nahi chalenge (validator).

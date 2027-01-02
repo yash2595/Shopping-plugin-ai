@@ -54,6 +54,14 @@ Skill = Literal[
     "emergency",
     "general",
     "social",
+    # Parity kaam apni route hai: shortcut banana/chalana reminder ya
+    # general nahi hai, schedule karna reminder nahi hai, aur buyer
+    # guide aam shopping requirements se alag panel hai. Live audit
+    # me ye teeno galat route par ja rahe the kyunki brain me inki
+    # pehchan hi nahi thi.
+    "shortcut",
+    "scheduled",
+    "buyer_guide",
 ]
 DangerousAction = Literal[
     "add_to_cart",
@@ -64,6 +72,11 @@ DangerousAction = Literal[
     "create_bill",
     "mark_bill_paid",
     "create_travel_plan",
+    # Shortcut/schedule banana ya shortcut chalana state badalta
+    # hai: sirf proposal, confirmation gate ke peeche.
+    "create_shortcut",
+    "run_shortcut",
+    "create_scheduled_task",
 ]
 
 BRAIN_INTENTS = (
@@ -95,6 +108,16 @@ BRAIN_INTENTS = (
     "price_guardian",
     # parity round: recipe se grocery list/cart (shopping)
     "grocery_recipe",
+    # Sirf list boli gayi ho ("aata, chawal, dal, doodh") to wo
+    # list hai, dish nahi: grocery_list, dish invent kabhi nahi.
+    "grocery_list",
+    # parity: saved shortcut + scheduled task + buyer guide
+    "shortcut_create",
+    "shortcut_run",
+    "shortcut_list",
+    "scheduled_create",
+    "scheduled_list",
+    "buyer_guide",
     # baaki skills
     "form_help",
     # calendar: reminder + bill/recharge (proposal, confirmation ke baad API)
@@ -116,6 +139,12 @@ BRAIN_INTENTS = (
 BrainIntentName = Literal[BRAIN_INTENTS]  # type: ignore[valid-type]
 
 _SKILL_FOR_INTENT = {
+    "shortcut_create": "shortcut",
+    "shortcut_run": "shortcut",
+    "shortcut_list": "shortcut",
+    "scheduled_create": "scheduled",
+    "scheduled_list": "scheduled",
+    "buyer_guide": "buyer_guide",
     "form_help": "form",
     "reminder_create": "reminder",
     "reminder_list": "reminder",
@@ -182,6 +211,21 @@ class BrainSlots(Contract):
     # recipe se bahar ki cheez (doodh/anda) bhi yahan record hoti
     # hai, slot null nahi rehta.
     allergy: ShortText | None = None
+    # Sirf-list wali grocery: user ke bole hue item, comma se jude
+    # ("aata, chawal, dal, doodh"). Dish/servings iske saath invent
+    # nahi hote — list list hi rehti hai.
+    grocery_items: ShortText | None = None
+    # Shortcut slots: naam, chalane wala bol (trigger_phrase),
+    # kaam (shortcut_goal); shortcut_phrase run-by-phrase ke liye
+    # user ka poora bola hua bol hai ("mera subah wala kaam chalao").
+    shortcut_name: ShortText | None = None
+    trigger_phrase: ShortText | None = None
+    shortcut_goal: ShortText | None = None
+    shortcut_phrase: ShortText | None = None
+    # Scheduled task slots: kaam ka naam + Asia/Kolkata aware ISO
+    # run_at; recurrence upar wala slot hi hai (daily/weekly/none).
+    schedule_title: ShortText | None = None
+    run_at: ShortText | None = None
 
     @model_validator(mode="after")
     def canonical_values(self):
@@ -953,6 +997,31 @@ Skill pehchano: shopping, email, doctor, form, reminder, bill, travel, emergency
   dish+servings pakke hon tabhi dangerous_action=add_to_cart +
   requires_confirmation=true; kharidna/purchase kabhi propose mat
   karo, "order kar do" par bhi nahi — checkout user khud karega.
+- Shortcut: "shortcut banao" = shortcut_create (skill=shortcut);
+  "mera subah wala kaam chalao" / saved kaam chalane ki baat =
+  shortcut_run (skill=shortcut, reminder_list KABHI nahi);
+  "mere shortcut batao" = shortcut_list. Banana/chalana state
+  badalta hai: dangerous_action=create_shortcut/run_shortcut +
+  requires_confirmation=true, proposal only. Kaam/bol saaf na ho
+  to clarification_question, invent mat karo.
+- Scheduled task: "roz subah 8 baje schedule karo" /
+  "har hafte ye kaam schedule kar do" = scheduled_create
+  (skill=scheduled, reminder_create KABHI nahi jab schedule bola
+  gaya ho). Slots schedule_title + run_at (Asia/Kolkata aware
+  ISO) + recurrence (daily/weekly/none). Samay aur kaam dono
+  saaf hon to dangerous_action=create_scheduled_task +
+  requires_confirmation=true aur bekaar clarification nahi;
+  kami ho to wahi ek sawaal.
+- Buyer guide: "buyer guide banao" / "kharidne ki guide do" =
+  buyer_guide (skill=buyer_guide). Slots category + budget
+  (bola hua budget hamesha bharo, jaise budget 50000 par
+  budget=50000, null kabhi nahi) + use_case. Ye salah hai,
+  dangerous proposal nahi.
+- Grocery list: sirf cheezon ki list boli jaye ("aata, chawal,
+  dal, doodh") to grocery_list (skill=shopping),
+  slots.grocery_items me wahi item comma se jude. Dish mat
+  poochho, dish invent mat karo, servings mat maango — list ko
+  list hi samjho. Recipe/dish boli jaye tabhi grocery_recipe.
 - Form saathi: "form bharne me madad karo" / "college form samjhao" /
   "sarkari form bharna hai" = form_help (skill=form). College/sarkari/
   general bola ho to form_kind slot me rakho, warna khaali. Form submit
@@ -1041,7 +1110,9 @@ Skill pehchano: shopping, email, doctor, form, reminder, bill, travel, emergency
   email_send, doctor_advice, doctor_appointment, form_help,
   reminder_create, reminder_list, bill_create, bill_query,
   bill_mark_paid, travel_search, emergency, general_question,
-  review_trust, review_verdict, price_guardian, grocery_recipe, open_offer,
+  review_trust, review_verdict, price_guardian, grocery_recipe, grocery_list,
+  shortcut_create, shortcut_run, shortcut_list, scheduled_create,
+  scheduled_list, buyer_guide, open_offer,
   scroll_to_reviews, scroll_up, scroll_down, analyze_reviews, unknown.
   SOCIAL INTENT (pakki): sirf salaam/haal-chaal/alvida ("Hi Vaani",
   "hello Vaani", "namaste Vaani", "ram ram bhai, kaise ho") =
@@ -3566,6 +3637,9 @@ _SKILL_LABEL = {
     "travel": "yatra (travel)",
     "general": "sawaal",
     "social": "baat-cheet",
+    "shortcut": "shortcut",
+    "scheduled": "scheduled task",
+    "buyer_guide": "buyer guide",
 }
 
 
@@ -3601,7 +3675,358 @@ def _task_complete(intent: BrainIntent) -> bool:
         if slots.travel_mode == "hotel":
             return bool(slots.destination and slots.nights)
         return bool(slots.travel_mode and slots.origin and slots.destination)
+    if intent.intent == "shortcut_create":
+        return bool(slots.shortcut_goal and (slots.trigger_phrase or slots.shortcut_name))
+    if intent.intent == "scheduled_create":
+        return bool(slots.schedule_title and slots.run_at)
+    if intent.intent == "buyer_guide":
+        return bool(slots.category)
     return True
+
+
+# --- Parity deterministic pehchan (shortcut/scheduled/buyer guide) --
+# Live audit: "shortcut banao" general gaya, "mera subah wala kaam
+# chalao" reminder_list bana, "roz subah 8 baje schedule karo"
+# reminder_create + bekaar clarification aaya, buyer guide me
+# budget 50000 slot null raha. Ye kaam saaf shabdon me bole jate
+# hain, isliye pehchan deterministic hai — model ki galat route
+# yahan nahi jeetegi, aur adhura kaam clarification par rukega,
+# poora kaam confirmation gate (dangerous proposal) par.
+_SHORTCUT_WORD = re.compile(r"\bshortcut\b")
+_SCHEDULE_CUE = re.compile(
+    r"\bschedule\s+(?:karo|kar\s+do|karna|banao|bana\s+do|set\s+karo|lagao|laga\s+do)\b"
+    r"|\bscheduled\s+task\b|\bschedule\s+karna\s+hai\b"
+    r"|\bkaam\s+schedule\b"
+)
+_BUYER_GUIDE_CUE = re.compile(
+    r"\bbuyer\s+guide\b|\bbuying\s+guide\b"
+    r"|\bkharidne\s+ki\s+guide\b|\bkharidari\s+guide\b"
+)
+_RUN_CUE = re.compile(
+    r"\b(?:chalao|chala\s+do|run\s+karo|run\s+kar\s+do|shuru\s+karo|"
+    r"start\s+karo|chalana\s+hai)\b"
+)
+_CREATE_CUE = re.compile(
+    r"\b(?:banao|bana\s+do|banana\s+hai|create\s+karo|save\s+karo|"
+    r"save\s+kar\s+do|rakho|rakh\s+lo|lagao|laga\s+do)\b"
+)
+_LIST_CUE = re.compile(
+    r"\b(?:batao|dikhao|list|kaun\s+se|kaunse|mere|meri)\b"
+)
+
+
+def _parity_negated(text: str, verbs: str) -> bool:
+    return bool(
+        re.search(rf"\b(?:mat|nahi|nahin)\s+(?:{verbs})\b", text)
+        or re.search(rf"\b(?:{verbs})\s+(?:mat|nahi|nahin)\b", text)
+        or re.search(r"\b(?:shortcut|schedule|buyer\s+guide)\s+(?:mat|nahi|nahin)\b", text)
+    )
+
+
+def _quoted(text: str) -> list[str]:
+    return [
+        part.strip()
+        for part in re.findall(r"['\"‘’“”]([^'\"‘’“”]{2,120})['\"‘’“”]", text)
+        if part.strip()
+    ]
+
+
+def _clean_parity_title(text: str) -> str:
+    cleaned = re.sub(r"[^a-z0-9\s]", " ", text)
+    cleaned = re.sub(
+        r"\b(?:roz|har\s+roz|har\s+din|daily|har\s+hafte|weekly|"
+        r"subah|dopahar|shaam|sham|raat|kal|parso|aaj|agle|"
+        r"somvaar|mangalvaar|budhvaar|guruvaar|shukravaar|shanivaar|ravivaar|"
+        r"schedule|scheduled|task|karo|kar|do|banao|bana|set|lagao|laga|"
+        r"baje|bajkar|minute|ghante|baad|please|zara|mujhe|mera|meri|"
+        r"ye|yeh|wo|woh|kaam)\b",
+        " ",
+        cleaned,
+    )
+    cleaned = re.sub(r"\b\d{1,2}(?::\d{2})?\b", " ", cleaned)
+    return " ".join(cleaned.split()).strip()
+
+
+def _deterministic_parity_intent(message: str, *, now=None) -> BrainIntent | None:
+    """Shortcut/scheduled/buyer-guide/grocery-list ki pakki pehchan.
+
+    Sirf saaf sanket par chalta hai; baaki baat model/rules ki hai.
+    Emergency isse pehle jeet chuki hoti hai (caller pakka karta hai).
+    """
+    text = " ".join(normalize_hinglish(message).split())
+    if not text:
+        return None
+    conditions = _extract_conditions(text)
+    excluded = _extract_excluded(text)
+
+    def build(skill, intent, *, slots, dangerous, understood, clarification=None,
+              negated=False, confidence=0.92):
+        return BrainIntent(
+            skill=skill,
+            intent=intent,
+            slots=slots,
+            negated=negated,
+            dangerous_action=None if negated else dangerous,
+            requires_confirmation=bool(dangerous) and not negated,
+            goal=understood.rstrip("."),
+            conditions=conditions,
+            excluded_constraints=excluded,
+            confidence=confidence,
+            understood=understood[:300],
+            clarification_question=clarification,
+        )
+
+    # Grocery sirf-list: dish invent/poochhna band. Recipe wali
+    # baat list parser khud chhod deta hai.
+    from shopping_ai.grocery_saathi import understand_grocery_list
+
+    grocery_list = understand_grocery_list(message)
+    if grocery_list is not None:
+        understood = grocery_list.understood
+        if grocery_list.purchase_requested and not grocery_list.negated:
+            understood += (
+                " Kharidna main nahi karunga; list/cart tak madad "
+                "karunga, checkout tum khud karoge."
+            )
+        return build(
+            "shopping",
+            "grocery_list",
+            slots=BrainSlots.model_validate(
+                {
+                    key: value
+                    for key, value in grocery_list.slots.items()
+                    if key in {"grocery_items", "category", "allergy", "excluded_ingredients"}
+                }
+            ),
+            dangerous=(
+                "add_to_cart"
+                if grocery_list.cart_requested and grocery_list.complete
+                else None
+            ),
+            understood=understood,
+            negated=grocery_list.negated,
+        )
+
+    # Scheduled pehle: "schedule karo" reminder nahi hai, chahe
+    # samay roz subah 8 baje hi kyun na ho.
+    if _SCHEDULE_CUE.search(text):
+        if _LIST_CUE.search(text) and not re.search(
+            r"\bschedule\s+(?:karo|kar|banao|set|lagao)", text
+        ):
+            return build(
+                "scheduled",
+                "scheduled_list",
+                slots=BrainSlots(),
+                dangerous=None,
+                understood="Samajh gaya, tumhare scheduled task dekhne hain.",
+            )
+        from shopping_ai.calendar_saathi import parse_schedule_when
+
+        when = parse_schedule_when(message, now=now)
+        title = _clean_parity_title(text)
+        # "news schedule karo roz subah 8 baje" me title news hai;
+        # sirf samay bola ho to title khaali — invent nahi hoga.
+        slots = BrainSlots(
+            schedule_title=title or None,
+            run_at=when["run_at"],
+            recurrence=when["recurrence"],
+        )
+        negated = _parity_negated(text, r"schedule\s+(?:karo|kar|banao|lagao)|karo|banao")
+        if negated:
+            return build(
+                "scheduled",
+                "scheduled_create",
+                slots=slots,
+                dangerous=None,
+                understood="Samajh gaya, schedule nahi karna hai. Kuch nahi karunga.",
+                negated=True,
+            )
+        clarification = when["problem"]
+        if clarification is None and not when["run_at"]:
+            clarification = (
+                "Schedule kis samay chalun? Din aur baje bata do, andaza nahi lagaunga."
+            )
+        if clarification is None and not title:
+            clarification = (
+                "Samay samajh gaya, par kaunsa kaam schedule karun? "
+                "Kaam ka naam bata do."
+            )
+        repeat = {"daily": "roz", "weekly": "har hafte"}.get(
+            when["recurrence"], "ek baar"
+        )
+        understood = (
+            f"Samajh gaya, '{title}' {repeat} schedule karna hai. "
+            "Confirm karne par hi schedule banega."
+            if title
+            else f"Samajh gaya, {repeat} schedule karna hai, kaam ka naam baki hai."
+        )
+        return build(
+            "scheduled",
+            "scheduled_create",
+            slots=slots,
+            # Uljha samay (problem) ho to proposal bhi rukta hai;
+            # sirf kami ho to proposal record + sawaal, gate band.
+            dangerous=None if when["problem"] else "create_scheduled_task",
+            understood=understood,
+            clarification=clarification,
+        )
+
+    # Buyer guide: budget bola ho to slot me hamesha aayega.
+    if _BUYER_GUIDE_CUE.search(text):
+        ruled = _rules_slots(text, message, None)
+        budget = ruled.budget or explicit_budget(message, None) or explicit_budget(text, None)
+        category = ruled.category
+        if category in {"guide", "buyer", "buying"}:
+            category = None
+        negated = _parity_negated(text, r"banao|bana|do|dikhao")
+        slots = BrainSlots(
+            category=category,
+            budget=budget,
+            use_case=ruled.use_case,
+            colour=ruled.colour,
+            size=ruled.size,
+            brand=ruled.brand,
+            material=ruled.material,
+            recipient=ruled.recipient,
+        )
+        if negated:
+            return build(
+                "buyer_guide",
+                "buyer_guide",
+                slots=slots,
+                dangerous=None,
+                understood="Samajh gaya, buyer guide nahi chahiye.",
+                negated=True,
+            )
+        budget_text = f" budget ₹{int(budget):,} ke andar" if budget else ""
+        understood = (
+            f"Samajh gaya, {category} ka buyer guide chahiye{budget_text}. "
+            "Saboot wale options se salah dunga, keemat invent nahi karunga."
+            if category
+            else f"Samajh gaya, buyer guide chahiye{budget_text}."
+        )
+        return build(
+            "buyer_guide",
+            "buyer_guide",
+            slots=slots,
+            dangerous=None,
+            understood=understood,
+            clarification=(
+                None
+                if category
+                else "Kis cheez ka buyer guide banau? Cheez ka naam bata do."
+            ),
+        )
+
+    # Shortcut: shabd saaf ho, ya saved kaam chalane wala bol
+    # ("mera subah wala kaam chalao") — reminder_list kabhi nahi.
+    run_phrase = bool(
+        re.search(
+            r"\b(?:mera|meri|mere)?\s*\w+\s+(?:wala|wali|wale)\s+kaam\s+"
+            r"(?:mat\s+|nahi\s+)?"
+            r"(?:chalao|chala\s+do|run\s+karo|shuru\s+karo|start\s+karo)\b",
+            text,
+        )
+        or re.search(r"\bmera\s+kaam\s+(?:mat\s+)?(?:chalao|chala\s+do)\b", text)
+    )
+    if _SHORTCUT_WORD.search(text) or run_phrase:
+        if _SHORTCUT_WORD.search(text) and _LIST_CUE.search(text) and not (
+            _CREATE_CUE.search(text) or _RUN_CUE.search(text)
+        ):
+            return build(
+                "shortcut",
+                "shortcut_list",
+                slots=BrainSlots(),
+                dangerous=None,
+                understood="Samajh gaya, tumhare saved shortcut dekhne hain.",
+            )
+        if run_phrase or (
+            _SHORTCUT_WORD.search(text) and _RUN_CUE.search(text)
+            and not _CREATE_CUE.search(text)
+        ):
+            negated = _parity_negated(text, r"chalao|chala|run|shuru|start")
+            return build(
+                "shortcut",
+                "shortcut_run",
+                slots=BrainSlots(shortcut_phrase=message.strip()[:500]),
+                dangerous=None if negated else "run_shortcut",
+                understood=(
+                    "Samajh gaya, shortcut nahi chalana hai."
+                    if negated
+                    else "Samajh gaya, tumhara saved shortcut chalana hai. "
+                    "Confirm karne par hi chalega."
+                ),
+                negated=negated,
+            )
+        # Shortcut banana: kaam (goal) aur bol (trigger) dono chahiye.
+        quoted = _quoted(message)
+        trigger = quoted[0] if quoted else None
+        name = None
+        name_match = re.search(
+            r"\bnaam\s+(?:rakho\s+)?['\"]?([a-z][a-z\s]{1,40}?)(?:['\"]|\s+rakho|\s*$)",
+            text,
+        ) or re.search(r"\b([a-z][a-z\s]{1,40}?)\s+naam\s+ka\s+shortcut\b", text)
+        if name_match:
+            name = " ".join(name_match.group(1).split()[-4:]).strip() or None
+        goal = None
+        goal_match = re.search(r"\bshortcut\s+banao\s*(?:jo|:|-)\s*(.+)$", text) or re.search(
+            r"^(.+?)\s+ka\s+shortcut\s+(?:banao|bana\s+do|save\s+karo)\b", text
+        )
+        if goal_match:
+            goal_text = goal_match.group(1)
+            if trigger:
+                # "'subah wala' bol par news dikhane ka shortcut" me
+                # bol goal ka hissa nahi hai.
+                goal_text = re.sub(
+                    r"['\"][^'\"]*['\"]\s*(?:bol\s+par|bol\s+pe)?",
+                    " ",
+                    goal_text,
+                )
+            goal = _clean_parity_title(goal_text) or None
+            if goal and goal in {"mera", "meri", "ek", "naya"}:
+                goal = None
+        slots = BrainSlots(
+            shortcut_name=name,
+            trigger_phrase=trigger,
+            shortcut_goal=goal,
+        )
+        negated = _parity_negated(text, r"banao|bana|save|rakho")
+        if negated:
+            return build(
+                "shortcut",
+                "shortcut_create",
+                slots=slots,
+                dangerous=None,
+                understood="Samajh gaya, shortcut nahi banana hai.",
+                negated=True,
+            )
+        clarification = None
+        if not goal and not trigger and not name:
+            clarification = (
+                "Kaunsa kaam shortcut me rakhu, aur kis bol par chalau? "
+                "Jaise: 'subah wala' bol par news dikhana."
+            )
+        elif not goal:
+            clarification = "Shortcut me kaunsa kaam rakhu? Kaam bata do."
+        elif not trigger and not name:
+            clarification = (
+                "Shortcut kis bol par chalau? Ek chhota bol bata do, "
+                "jaise 'subah wala kaam'."
+            )
+        return build(
+            "shortcut",
+            "shortcut_create",
+            slots=slots,
+            dangerous="create_shortcut",
+            understood=(
+                f"Samajh gaya, '{goal}' ka shortcut banana hai. "
+                "Confirm karne par hi banega."
+                if goal
+                else "Samajh gaya, shortcut banana hai."
+            ),
+            clarification=clarification,
+        )
+    return None
 
 
 async def _compound_intent(message, *, awaiting, active_flow, now, history=()):
@@ -4808,6 +5233,13 @@ async def _rules_classify_impl(
             clarification_question=clarification,
         )
 
+    # Parity deterministic pehchan calendar/shopping se pehle:
+    # shortcut/schedule/buyer-guide/grocery-list saaf sanket par
+    # apni route par jayenge, reminder/general par nahi.
+    parity = _deterministic_parity_intent(raw_message, now=now)
+    if parity is not None:
+        return parity.model_copy(update={"correction": correction}) if correction else parity
+
     # --- Layman irada: aam bhasha me bola kaam (2026-12-27) ---
     # Uljhan saaf ho to guess nahi, sawaal: "wo kaam ho gaya kya",
     # "kuch chahiye tha yaad nahi", "paisa bhej dun kya usko".
@@ -5198,7 +5630,16 @@ async def _rules_classify_impl(
         grocery_slots = {
             key: value
             for key, value in grocery.slots.items()
-            if key in {"dish", "servings", "have_at_home", "excluded_ingredients", "allergy"}
+            if key
+            in {
+                "dish",
+                "servings",
+                "have_at_home",
+                "excluded_ingredients",
+                "allergy",
+                "grocery_items",
+                "category",
+            }
         }
         understood_grocery = grocery.understood
         if grocery.purchase_requested and not grocery.negated:
@@ -5212,7 +5653,7 @@ async def _rules_classify_impl(
             )
         return make(
             "shopping",
-            "grocery_recipe",
+            grocery.intent,
             slots=BrainSlots.model_validate(grocery_slots),
             correction=correction,
             negated=grocery.negated,
@@ -6407,10 +6848,27 @@ def _enrich_intent(intent: BrainIntent, message: str) -> BrainIntent:
         "excluded_constraints": excluded,
         "conditions": conditions,
     }
-    if intent.intent == "reminder_create" and not slots.recurrence:
-        # Ek-baar wala reminder recurrence=none hai, khaali nahi.
+    if intent.intent in {"reminder_create", "scheduled_create"} and not slots.recurrence:
+        # Ek-baar wala reminder/schedule recurrence=none hai, khaali nahi.
         updates["slots"] = slots.model_copy(update={"recurrence": "none"})
         slots = updates["slots"]
+    # Budget slot-bharai: model bola hua budget chhod de (buyer
+    # guide me budget 50000 null reh gaya tha) to deterministic
+    # parser se wahi rakam bharo — invent nahi, user ke shabd hain.
+    # Uljhan wali rakam ("2000 ya 3000") explicit_budget khud
+    # None deta hai, wahan guess nahi hoga.
+    if (
+        intent.skill in {"shopping", "buyer_guide"}
+        and slots.budget is None
+        and not re.search(r"\b\d[\d,]*\s+ya\s+\d[\d,]*\b", text)
+    ):
+        spoken_budget = explicit_budget(message, None) or explicit_budget(text, None)
+        if spoken_budget is not None:
+            current = updates.get("slots", slots)
+            updates["slots"] = current.model_copy(update={"budget": spoken_budget})
+            slots = updates["slots"]
+            if not any(item.startswith("budget ") for item in constraints):
+                updates["constraints"] = (*constraints, f"budget {spoken_budget}")
     # Recipient gayab repair (convention): baat me "X ko / X ke liye"
     # saaf ho aur model ne recipient chhod diya ho to wahi bharo —
     # invent nahi, user ke shabd hi hain. Sambodhan recipient nahi.
@@ -6472,6 +6930,10 @@ _DANGEROUS_FOR_INTENT = {
     "travel_search": {"create_travel_plan"},
     # Grocery cart tak hi jata hai; purchase is intent se kabhi nahi.
     "grocery_recipe": {"add_to_cart"},
+    "grocery_list": {"add_to_cart"},
+    "shortcut_create": {"create_shortcut"},
+    "shortcut_run": {"run_shortcut"},
+    "scheduled_create": {"create_scheduled_task"},
 }
 # Skill ke apne action slots. Dusri skill ke action slot saath aaye to
 # samajh me gadbad hai (jaise email intent par yatra ke slots).
@@ -6489,6 +6951,24 @@ _ACTION_SLOTS = {
         "have_at_home",
         "excluded_ingredients",
         "allergy",
+        "grocery_items",
+    },
+    "shortcut": {
+        "shortcut_name",
+        "trigger_phrase",
+        "shortcut_goal",
+        "shortcut_phrase",
+    },
+    "scheduled": {"schedule_title", "run_at", "recurrence"},
+    "buyer_guide": {
+        "category",
+        "budget",
+        "use_case",
+        "colour",
+        "size",
+        "brand",
+        "material",
+        "recipient",
     },
     "email": {"recipient", "subject"},
     "doctor": {"symptom", "recipient"},
@@ -6570,9 +7050,27 @@ def _incomplete_question(intent: BrainIntent, *, context_ok: bool) -> str | None
             return "Kya banana hai? Dish ka naam bata do, galat dish ki list nahi banaunga."
         if not slots.servings:
             return "Kitne logo ke liye banana hai? Sankhya bata do, matra usi hisaab se dunga."
+    # Grocery list par dish/servings ka sawaal kabhi nahi: list
+    # list hai. Shortcut/schedule/buyer-guide ki kami wahi
+    # poochho jo asal me baki hai, bekaar sawaal nahi.
+    if intent.intent == "shortcut_create" and not intent.clarification_question:
+        if not slots.shortcut_goal:
+            return "Kaunsa kaam shortcut me rakhu, aur kis bol par chalau?"
+        if not slots.trigger_phrase and not slots.shortcut_name:
+            return "Shortcut kis bol par chalau? Ek chhota bol bata do."
+    if intent.intent == "scheduled_create" and not intent.clarification_question:
+        if not slots.schedule_title:
+            return "Kaunsa kaam schedule karun? Kaam ka naam bata do."
+        if not slots.run_at:
+            return "Schedule kis samay chalun? Din aur baje bata do."
+    if intent.intent == "buyer_guide" and not intent.clarification_question:
+        if not slots.category:
+            return "Kis cheez ka buyer guide banau? Cheez ka naam bata do."
     if dangerous in ("add_to_cart", "purchase"):
-        # Grocery me dish hi cheez ki pehchan hai, category nahi.
-        grocery_ok = intent.intent == "grocery_recipe" and bool(slots.dish)
+        # Grocery me dish/list hi cheez ki pehchan hai, category nahi.
+        grocery_ok = (
+            intent.intent == "grocery_recipe" and bool(slots.dish)
+        ) or (intent.intent == "grocery_list" and bool(slots.grocery_items))
         if not slots.category and not grocery_ok and intent.ordinal is None and not context_ok:
             return "Kaunsi cheez cart/order karun? Naam bata do, galat cheez nahi lunga."
     if (
@@ -7157,6 +7655,7 @@ class BrainInterpreter:
             literal = await BasicInterpreter().interpret(message, awaiting)
             deterministic = (
                 parse_referential(message) is not None
+                or _deterministic_parity_intent(message) is not None
                 or new_feature_intent(message) is not None
                 or understand_calendar(message) is not None
                 or understand_travel(message) is not None
@@ -7225,6 +7724,50 @@ class BrainInterpreter:
                 if intent.intent == "emergency" and not detect_emergency(message):
                     raise ProviderError("MODEL_INVALID_OUTPUT")
                 intent = _enrich_intent(intent, message)
+                # Parity deterministic pehchan model ki galat route
+                # par jeet-ti hai (live audit: shortcut general,
+                # saved kaam reminder_list, schedule reminder_create
+                # gaya tha). Model ke bhare hue asal slot (history
+                # se aaya title/category/budget) kami bhar sakte
+                # hain, taaki bekaar clarification na aaye.
+                parity = _deterministic_parity_intent(message)
+                if parity is not None and not (
+                    intent.alternatives or intent.confidence < 0.55
+                ):
+                    merged = parity.slots.model_dump(exclude_none=True)
+                    model_slots = intent.slots
+                    if parity.intent == "scheduled_create":
+                        if not merged.get("schedule_title") and model_slots.reminder_title:
+                            merged["schedule_title"] = model_slots.reminder_title
+                        if not merged.get("run_at") and model_slots.remind_at:
+                            merged["run_at"] = model_slots.remind_at
+                    if parity.intent == "buyer_guide":
+                        for key in ("category", "budget", "use_case", "brand"):
+                            if not merged.get(key) and getattr(model_slots, key):
+                                merged[key] = getattr(model_slots, key)
+                    if parity.intent == "shortcut_create":
+                        if not merged.get("shortcut_goal") and model_slots.reminder_title:
+                            merged["shortcut_goal"] = model_slots.reminder_title
+                    parity = parity.model_copy(
+                        update={"slots": BrainSlots.model_validate(merged)}
+                    )
+                    complete = _task_complete(parity) and not parity.negated
+                    if complete and parity.clarification_question:
+                        dangerous_for = {
+                            "shortcut_create": "create_shortcut",
+                            "scheduled_create": "create_scheduled_task",
+                        }.get(parity.intent)
+                        parity = parity.model_copy(
+                            update={
+                                "clarification_question": None,
+                                "dangerous_action": dangerous_for
+                                or parity.dangerous_action,
+                                "requires_confirmation": bool(
+                                    dangerous_for or parity.dangerous_action
+                                ),
+                            }
+                        )
+                    intent = _enrich_intent(parity, message)
                 # Model guardrails (model ko bypass nahi, suraksha hai):
                 # 1. Saaf mana ke khilaf dangerous/action -> invalid
                 #    output, imaandaar rules fallback. Aadhi mana aadhi
@@ -7274,6 +7817,11 @@ class BrainInterpreter:
                         r"|\b\w+\s+se\s+\w+\b.{0,40}\b(train|flight)\b"
                         r"|\b(plan\s+banao|yatra\s+plan)\b"
                     ),
+                    "create_shortcut": r"\bshortcut\b",
+                    "run_shortcut": (
+                        r"\bshortcut\b|\bwala\s+kaam\s+(?:chalao|chala)\b"
+                    ),
+                    "create_scheduled_task": r"\bschedule\b",
                 }
                 clauses = [
                     part.strip()

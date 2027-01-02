@@ -22,6 +22,9 @@ export interface ShortcutSchedulePanelProps {
   /** Bolne wali line asal me mile, isliye save kiye kaam App ko bhi
    *  diye jate hain — boli hui line wahi kaam chalati hai. */
   onShortcutsChanged?: (rows: ShortcutRead[]) => void
+  /** Bolkar shortcut/schedule bane/chale to App ye badha deta hai,
+   *  list server se taaza ho jati hai — purani list nahi tikti. */
+  refreshNonce?: number
   client?: Pick<ShoppingApiClient,
     'listShortcuts' | 'createShortcut' | 'runShortcut' | 'runShortcutByPhrase' | 'deleteShortcut'
     | 'listScheduledTasks' | 'createScheduledTask'
@@ -44,6 +47,7 @@ export const ShortcutSchedulePanel: React.FC<ShortcutSchedulePanelProps> = ({
   client = apiClient,
   onLedger,
   onShortcutsChanged,
+  refreshNonce = 0,
 }) => {
   const say = (phase: LedgerPhase, message: string) => onLedger?.(phase, message)
   const [source, setSource] = useState<'loading' | 'server' | 'offline'>('loading')
@@ -108,6 +112,15 @@ export const ShortcutSchedulePanel: React.FC<ShortcutSchedulePanelProps> = ({
       .finally(() => { if (!cancelled) setBusy(false) })
     return () => { cancelled = true }
   }, [client])
+
+  // Bolkar bana/chala kaam panel list me bhi dikhe: App refresh
+  // nonce badhaye to server se dobara list aati hai.
+  const seenRefresh = useRef(refreshNonce)
+  useEffect(() => {
+    if (refreshNonce === seenRefresh.current) return
+    seenRefresh.current = refreshNonce
+    void load(true)
+  }, [refreshNonce, load])
 
   const fail = (error: unknown, fallback: string) => {
     if (!mounted.current) return

@@ -1150,6 +1150,57 @@ def _bill(text: str, now: datetime, negated: bool) -> CalendarUnderstanding:
     )
 
 
+def parse_schedule_when(message: str, *, now: datetime | None = None) -> dict:
+    """Scheduled task ka samay: wahi ghadi jo reminder ki hai.
+
+    Returns {run_at, recurrence, problem}: run_at Asia/Kolkata
+    aware ISO ya None, recurrence none/daily/weekly (scheduled
+    task monthly nahi chalta, wo problem bankar sawaal banega),
+    problem uljhe/beete samay ki wajah ya None. Andaza kabhi nahi:
+    "roz subah 8 baje" ka aaj ka 8 beet chuka ho to kal ka 8 hai,
+    kyunki roz wala kaam aage ke din se shuru hota hai.
+    """
+    text = _norm(message)
+    now = (now or datetime.now(IST)).astimezone(IST)
+    when = _parse_when(text, now)
+    if when.problem:
+        return {"run_at": None, "recurrence": when.recurrence, "problem": when.problem}
+    if when.recurrence == "monthly":
+        return {
+            "run_at": None,
+            "recurrence": "monthly",
+            "problem": (
+                "Scheduled task roz ya hafte par chal sakta hai, "
+                "mahine wala abhi nahi. Roz ya hafte me se kaunsa rakhein?"
+            ),
+        }
+    moment = None
+    if when.relative is not None:
+        moment = now + when.relative
+    elif when.hour is not None:
+        day = when.day or now.date()
+        moment = datetime(day.year, day.month, day.day, when.hour, when.minute, tzinfo=IST)
+        if moment <= now:
+            if when.recurrence == "daily":
+                moment += timedelta(days=1)
+            elif when.recurrence == "weekly":
+                moment += timedelta(days=7)
+            else:
+                return {
+                    "run_at": None,
+                    "recurrence": when.recurrence,
+                    "problem": (
+                        f"Ye samay ({_fmt_moment(moment)} IST) beet chuka hai. "
+                        "Kal ke liye karun, ya koi aur samay batao?"
+                    ),
+                }
+    return {
+        "run_at": moment.isoformat() if moment is not None else None,
+        "recurrence": when.recurrence,
+        "problem": None,
+    }
+
+
 def understand_calendar(
     message: str, *, now: datetime | None = None
 ) -> CalendarUnderstanding | None:

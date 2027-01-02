@@ -111,6 +111,22 @@ class BrainSlotsRead(BaseSchema):
     servings: Optional[int] = Field(default=None, ge=1, le=50)
     have_at_home: Optional[str] = None
     excluded_ingredients: Optional[str] = None
+    allergy: Optional[str] = None
+    # Sirf-list wali grocery ke item, comma se jude. Dish/servings
+    # iske saath null rehte hain — list ko list hi samjha gaya hai.
+    grocery_items: Optional[str] = None
+    # Shortcut slots: naam/bol/kaam, aur run-by-phrase ke liye
+    # user ka poora bola hua bol. Frontend confirm karke inhi se
+    # /v1/shortcuts ya /v1/shortcuts/run-by-phrase bulata hai.
+    shortcut_name: Optional[str] = None
+    trigger_phrase: Optional[str] = None
+    shortcut_goal: Optional[str] = None
+    shortcut_phrase: Optional[str] = None
+    # Scheduled task slots: kaam ka naam + Asia/Kolkata aware ISO
+    # run_at; recurrence upar wala slot hai. Confirm ke baad hi
+    # /v1/scheduled-tasks banta hai.
+    schedule_title: Optional[str] = None
+    run_at: Optional[str] = None
 
 
 class BrainActionRead(BaseSchema):
@@ -198,6 +214,14 @@ def brain_intent_contract(intent) -> dict:
             "servings": getattr(slots, "servings", None),
             "have_at_home": getattr(slots, "have_at_home", None),
             "excluded_ingredients": getattr(slots, "excluded_ingredients", None),
+            "allergy": getattr(slots, "allergy", None),
+            "grocery_items": getattr(slots, "grocery_items", None),
+            "shortcut_name": getattr(slots, "shortcut_name", None),
+            "trigger_phrase": getattr(slots, "trigger_phrase", None),
+            "shortcut_goal": getattr(slots, "shortcut_goal", None),
+            "shortcut_phrase": getattr(slots, "shortcut_phrase", None),
+            "schedule_title": getattr(slots, "schedule_title", None),
+            "run_at": getattr(slots, "run_at", None),
         },
         "actions": (
             []

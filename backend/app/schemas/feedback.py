@@ -9,6 +9,10 @@ from app.schemas.common import BaseSchema
 BrainRoute = Literal[
     "shopping", "email", "doctor", "form", "reminder", "bill", "travel",
     "emergency", "general",
+    # Parity route bhi asal route hain: buyer_guide par pasand/
+    # feedback save hona chahiye tha, enum me na hone se wo gir
+    # jata tha. Shortcut/scheduled bhi apni route hai.
+    "shortcut", "scheduled", "buyer_guide",
 ]
 
 

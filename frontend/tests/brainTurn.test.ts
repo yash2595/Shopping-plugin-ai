@@ -238,6 +238,21 @@ test('feedback payload: galat par correction/reason zaroor, sahi par saaf payloa
     userMessage: 'hi', assistantResponse: 'hello',
   })
   assert.ok('payload' in good && !('correction' in good.payload))
+  // Parity route (shortcut/scheduled/buyer_guide) ab backend enum
+  // me asal route hain — feedback wahi route lekar jata hai.
+  // Enum se bahar ka route (review_trust) 'general' ban jata hai.
+  const parityRoute = buildFeedbackPayload({
+    verdict: 'correct', route: 'buyer_guide',
+    userMessage: 'ghadi', assistantResponse: 'ye lo',
+  })
+  assert.ok('payload' in parityRoute)
+  if ('payload' in parityRoute) assert.equal(parityRoute.payload.route, 'buyer_guide')
+  const unknownRoute = buildFeedbackPayload({
+    verdict: 'correct', route: 'review_trust',
+    userMessage: 'ghadi', assistantResponse: 'ye lo',
+  })
+  assert.ok('payload' in unknownRoute)
+  if ('payload' in unknownRoute) assert.equal(unknownRoute.payload.route, 'general')
   assert.match(FEEDBACK_NO_CONSENT, /bheja nahi gaya/)
   assert.match(KNOWLEDGE_NO_CONSENT, /bheji nahi gayi/)
 })

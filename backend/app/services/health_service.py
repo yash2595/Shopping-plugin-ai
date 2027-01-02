@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 class HealthRepository:
     # Bump with each migration. Readiness integration tests catch a stale revision.
     # Keep this independent of working directory and source-only migration files.
-    required_revision = "l9f0a1b2c3d4"
+    required_revision = "m0a1b2c3d4e5"
 
     def schema_ready(self, db: Session) -> bool:
         actual = set(db.execute(text("SELECT version_num FROM alembic_version")).scalars())

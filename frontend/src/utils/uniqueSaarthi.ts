@@ -45,7 +45,7 @@ export interface ParsedReviews {
 /**
  * Har line ek review. Rating in roopon me chalega:
  * "5 - bahut acha", "5 star: acha", "4★ theek hai", "3/5 average",
- * "5 stars, verified, battery achi" (verified shabd ho to verified=true).
+ * "5 stars, verified, battery achi" (verified shabd ho to verifiedPurchase=true).
  * Rating bina wali line guess nahi hogi — skipped me ginti hogi.
  */
 export function parsePastedReviews(raw: string): ParsedReviews {
@@ -64,7 +64,7 @@ export function parsePastedReviews(raw: string): ParsedReviews {
     reviews.push({
       rating: Number(match[1]),
       text: cleaned.slice(0, MAX_REVIEW_TEXT),
-      ...(verified ? { verified: true } : {}),
+      ...(verified ? { verifiedPurchase: true } : {}),
     })
     if (reviews.length >= MAX_REVIEWS) break
   }
@@ -84,6 +84,10 @@ export function validateReviews(reviews: ReviewTrustInput[]): string | null {
     }
     if (!review.text.trim() || review.text.length > MAX_REVIEW_TEXT) {
       return 'Ek review khaali ya bahut lamba hai. Use theek karke dobara try karo — kuch bheja nahi gaya.'
+    }
+    if (review.reviewedAt !== undefined
+      && !Number.isFinite(Date.parse(review.reviewedAt))) {
+      return 'Ek review ki tareekh samajh nahi aayi. Tareekh theek karke dobara try karo — kuch bheja nahi gaya.'
     }
   }
   return null
